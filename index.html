@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.37</title>
+<title>Остров Заката — версия 1.2.38</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -963,7 +963,7 @@ html:not(.startup-ready) body{background-size:contain}
           <button class="btn" id="b-auto" type="button">Авто</button>
           <button class="btn" id="b-lvl" type="button">Глубина</button>
           <button class="btn" id="b-menu" type="button">Меню</button>
-          <button class="btn" id="b-map" type="button" title="Карта королевства" aria-label="Карта королевства">▣</button><button class="btn" id="b-full" type="button" aria-label="Во весь экран">⛶</button>
+          <button class="btn" id="b-map" type="button" title="Карта мира" aria-label="Открыть карту мира"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/><path d="M12 9c0 1.5-2 3.5-2 3.5S8 10.5 8 9a2 2 0 0 1 4 0z" fill="currentColor" stroke="none"/></svg></button><button class="btn" id="b-full" type="button" aria-label="Во весь экран">⛶</button>
         </div>
       </div>
 
@@ -1070,8 +1070,9 @@ html:not(.startup-ready) body{background-size:contain}
 #campaignMap .campaignStatus,#campaignMap .campaignNextHint{margin:4px 0;font-size:12px}
 #campaignMap footer{margin-top:4px}
 #mDepth,#nb-back{display:none!important}
-#b-map{position:fixed!important;right:68px;top:24%;z-index:60;width:38px;height:38px;padding:0!important;background:#241912!important;border:1px solid #d5a35b!important;border-radius:8px!important;color:#f6d69d!important;font-size:24px!important;line-height:1!important}
-@media(max-width:700px){#campaignMap{padding:5px}#campaignMap .campaignCard{height:calc(100dvh - 10px);padding:8px}#campaignMap .campaignNode strong{display:none}#campaignMap .campaignNode{min-width:31px;padding:5px!important}#campaignMap .campaignLead{font-size:11px}#b-map{right:60px;top:29%;width:42px;height:42px}}
+#b-map{position:fixed!important;right:16px!important;bottom:16px!important;top:auto!important;left:auto!important;z-index:60;width:42px;height:42px;padding:0!important;display:grid;place-items:center;background:rgba(30,21,17,.88)!important;border:1px solid rgba(216,166,99,.8)!important;border-radius:13px!important;color:#f6d69d!important;box-shadow:0 3px 12px #0008!important;line-height:1!important}
+#b-map svg{display:block;pointer-events:none}
+@media(max-width:700px){#campaignMap{padding:5px}#campaignMap .campaignCard{height:calc(100dvh - 10px);padding:8px}#campaignMap .campaignNode strong{display:none}#campaignMap .campaignNode{min-width:31px;padding:5px!important}#campaignMap .campaignLead{font-size:11px}#b-map{right:10px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;width:40px;height:40px}}
 
 #campaignMap .campaignWorld::before,#campaignMap .campaignWorld::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;transition:opacity .6s}
 #campaignMap .campaignWorld::before{background:linear-gradient(180deg,rgba(7,12,22,.86),rgba(17,21,30,.63) 36%,transparent 68%)}
@@ -1101,6 +1102,7 @@ html:not(.startup-ready) body{background-size:contain}
       <div class="welcome-extras" id="welcomeExtras" hidden>
         <div class="wbtns start-utility-actions"><button type="button" class="btn" id="wRules">Правила</button><button type="button" class="btn" id="wFull">⛶ На весь экран</button></div>
         <label class="welcome-autofs"><input type="checkbox" id="wAutoFs"> Полный экран при старте</label>
+        <button type="button" class="wlink" id="wRestore" hidden>Восстановить прежний прогресс</button>
         <button type="button" class="wlink" id="wNew" hidden>Начать заново</button>
         <button type="button" class="wlink wheart" id="wSupBtn">♥ Поддержать игру</button>
         <p class="wshare">Получил игру? Очень прошу: скинь её друзьям! 🙏</p>
@@ -2044,7 +2046,9 @@ html:not(.startup-ready) body{background-size:contain}
     var wallGeo = new THREE.BoxGeometry(2.7, 1.9, 2.45), roofGeo = new THREE.ConeGeometry(2.05, 1.65, 4), doorGeo = new THREE.BoxGeometry(0.62, 1.22, 0.12), windowGeo = new THREE.BoxGeometry(0.32, 0.36, 0.08);
     track(wallMat); track(roofMat); track(doorMat); track(windowMat); track(wallGeo); track(roofGeo); track(doorGeo); track(windowGeo);
     [[-4.9,-4.9],[4.9,-4.9],[-4.9,4.9],[4.9,4.9]].forEach(function (pt, i) {
-      var x = FIRE.x + pt[0], z = FIRE.z + pt[1], h = H(x,z), house = new THREE.Group();
+       var x = FIRE.x + pt[0], z = FIRE.z + pt[1];
+       if (P.portal && Math.hypot(x - P.portal.x, z - P.portal.z) < 7) return;
+       var h = H(x,z), house = new THREE.Group();
       house.position.set(x,h,z); house.rotation.y = Math.atan2(-pt[0],-pt[1]);
       var walls = new THREE.Mesh(wallGeo, wallMat); walls.position.y = 0.95; walls.castShadow = walls.receiveShadow = true; house.add(walls);
       var roof = new THREE.Mesh(roofGeo, roofMat); roof.position.y = 2.58; roof.rotation.y = Math.PI / 4; roof.castShadow = roof.receiveShadow = true; house.add(roof);
@@ -8986,7 +8990,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function welcomePlay() {}
     function welcomePause() {}
     function showRules(on) { main.hidden = on; rl.hidden = !on; if (on) welcomePause(); else if (!fromMenu) welcomePlay(); }
-    function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : 'Начать сюжет'; if (menuMode) welcomePause(); else welcomePlay(); }
+     function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : (hadSave ? 'Продолжить путь' : 'Начать сюжет'); if (menuMode) welcomePause(); else welcomePlay(); }
     function close() { w.hidden = true; welcomePause(); S.paused = fromMenu ? prev : false; sfxInit(); try { window.__musicStart && window.__musicStart(); } catch (e) {} }
     var cr = $('create'), cg = 'm', cc = 'wanderer', c2 = '';
     function crRender() {
@@ -9103,7 +9107,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     $('cGo').addEventListener('click', function () { try { S.hname = String($('cName').value || '').replace(/[<>&"]/g, '').trim().slice(0, 16); } catch (eN) {} cr.hidden = true; document.body.classList.remove('creating'); try { resize(); } catch (eR) {} if (radius0) radius = radius0; grantStarterLoadout(); saveDirty = true; close(); storyShow(); });
     var welcomeExtras = $('welcomeExtras'), welcomeMenuToggle = $('welcomeMenuToggle');
     welcomeMenuToggle.addEventListener('click', function () { welcomeExtras.hidden = !welcomeExtras.hidden; welcomeMenuToggle.setAttribute('aria-expanded', welcomeExtras.hidden ? 'false' : 'true'); });
-    $('wStart').addEventListener('click', function () { welcomePause(); if (fromMenu) { close(); return; } if (hadSave) { try { localStorage.setItem(SAVE_KEY + '-before-story', localStorage.getItem(SAVE_KEY)); localStorage.removeItem(SAVE_KEY); localStorage.setItem('sunset-start-story', '1'); } catch (e) {} window.__noSave = true; hardReload('Начинается новая история.'); return; } crOpen(); }); $('wRStart').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else close(); });
+     $('wStart').addEventListener('click', function () { welcomePause(); if (fromMenu || hadSave) { close(); return; } crOpen(); }); $('wRStart').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else close(); });
+     try { var oldSave = JSON.parse(localStorage.getItem(SAVE_KEY + '-before-story') || 'null'); $('wRestore').hidden = !(oldSave && oldSave.v === 1 && oldSave.S && oldSave.S.eq); } catch (e) { $('wRestore').hidden = true; }
+     $('wRestore').addEventListener('click', function () { try { var previous = localStorage.getItem(SAVE_KEY + '-before-story'); var parsed = JSON.parse(previous || 'null'); if (!parsed || parsed.v !== 1 || !parsed.S || !parsed.S.eq) { toast('Прежнее сохранение не найдено', '#ffb0a0'); return; } var current = localStorage.getItem(SAVE_KEY); if (current) localStorage.setItem(SAVE_KEY + '-before-restore', current); localStorage.setItem(SAVE_KEY, previous); window.__noSave = true; location.reload(); } catch (e) { toast('Не удалось восстановить сохранение', '#ffb0a0'); } });
     $('wRules').addEventListener('click', function () { welcomeExtras.hidden = true; welcomeMenuToggle.setAttribute('aria-expanded', 'false'); showRules(true); }); $('wBack').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else showRules(false); });
     (function () {
       var cb = $('wAutoFs'), on = true; try { on = localStorage.getItem('sunset-autofs') !== '0'; } catch (e) {}
@@ -9127,8 +9133,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-  var VERSION = '1.2.37';
+   var VERSION = '1.2.38';
   var LOG = [
+     ['1.2.38', '13 декабря 2026', ['Кнопка «Продолжить путь» больше не сбрасывает сохранение. Добавлено восстановление прежнего прогресса после ошибочного начала сюжета.', 'Дом убран с площадки портала в деревне.', 'Кнопка карты перенесена в правый нижний угол и получила новый значок.']],
     ['1.2.37', '13 декабря 2026', ['Новая большая рельефная карта с туманом войны, метками мест, перемещением и масштабированием.', 'Возврат и продвижение через порталы; прямые кнопки перехода убраны.', 'Очищенные сюжетные земли сохраняют результат, кристаллы не появляются повторно. Торговец получил отдельную заметную метку.', 'Меню упрощено: карта открывается кнопкой в игре, автоматическое сохранение оставлено, резервная копия перенесена в дополнительные действия.']],
     ['1.2.36', '13 декабря 2026', ['Перерисованы Староста и Дозорный: лица, волосы, одежда и разные силуэты.', 'Добавлены лёгкие движения ожидания, повороты головы, жест Старосты и качание фонаря Дозорного.']],
     ['1.2.35', '13 декабря 2026', ['В инвентаре собраны четыре главных действия: изучить книги, продать хлам, надеть лучшее и заточить выбранную надетую вещь.', 'Второстепенные действия с рюкзаком убраны в раскрываемое меню.']],
