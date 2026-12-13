@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.46</title>
+<title>Остров Заката — версия 1.2.47</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -761,6 +761,7 @@ body:not(.layEdit) > .laybar { display: none !important; }
 #welcome .start-utility-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
 #welcome .start-utility-actions .btn{min-height:42px;border:1px solid #96643c;border-radius:9px;background:linear-gradient(180deg,#493023,#2c1d17);color:#ffebd1;font-weight:600}
 #welcome .welcome-autofs{display:flex;align-items:center;justify-content:center;gap:7px;margin:12px 0 3px;color:#dfc7a8;font-size:13px}
+#welcome #wRestore{position:absolute;left:50%;bottom:clamp(104px,15vh,155px);transform:translateX(-50%);z-index:5;pointer-events:auto;max-width:min(420px,calc(100vw - 32px));padding:10px 16px;border:1px solid #e8ad69;border-radius:10px;background:rgba(35,21,17,.94);color:#ffe2ae;text-decoration:none;font:700 14px var(--font-body);box-shadow:0 6px 24px #000b}
 #welcome .welcome-extras .wlink{display:block;width:100%;margin:8px 0 0;padding:9px 10px;border:1px solid rgba(180,126,76,.45);border-radius:8px;color:#ffd69e;text-decoration:none}
 #welcome .welcome-extras .wheart{color:#ffb1d5;border-color:rgba(232,122,170,.45)}
 #welcome .welcome-extras .wshare{margin:10px 0 0;color:#d9c6a9;font-size:12px;line-height:1.4}
@@ -1098,11 +1099,11 @@ html:not(.startup-ready) body{background-size:contain}
       <h1>Остров Заката</h1>
       <p class="wsub">Гоблины захватили остров. Спустись всё глубже, собери снаряжение, прокачай навыки и приручи питомцев.</p>
       <div class="wbtns start-main-actions"><button type="button" class="btn go big start-cta" id="wStart">Начать путь</button></div>
+      <button type="button" class="wlink" id="wRestore" hidden>Восстановить прогресс</button>
       <button type="button" class="welcome-menu-toggle" id="welcomeMenuToggle" aria-expanded="false" aria-controls="welcomeExtras">☰ Меню</button>
       <div class="welcome-extras" id="welcomeExtras" hidden>
         <div class="wbtns start-utility-actions"><button type="button" class="btn" id="wRules">Правила</button><button type="button" class="btn" id="wFull">⛶ На весь экран</button></div>
         <label class="welcome-autofs"><input type="checkbox" id="wAutoFs"> Полный экран при старте</label>
-        <button type="button" class="wlink" id="wRestore" hidden>Восстановить прежний прогресс</button>
         <button type="button" class="wlink" id="wNew" hidden>Начать заново</button>
         <button type="button" class="wlink wheart" id="wSupBtn">♥ Поддержать игру</button>
         <p class="wshare">Получил игру? Очень прошу: скинь её друзьям! 🙏</p>
@@ -2914,12 +2915,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   /* ---- сохранение ---- */
   var GAME_MODE = (function () { try { return localStorage.getItem('sunset-mode') === 'travel' ? 'travel' : 'deep'; } catch (e) { return 'deep'; } })();
-  var SAVE_KEY = GAME_MODE === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1', saveDirty = false;
+  var SAVE_KEY = GAME_MODE === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1', saveDirty = false, saveReady = false;
+  function saveScore(d) { if (!d || d.v !== 1 || !d.S || !d.S.eq) return -1; return Math.max(1, +d.S.level || 1) * 1000000000 + Math.max(0, +d.S.kills || 0) * 100000 + Math.max(1, +d.depth || 1) * 100; }
+  function keepRecovery(raw) { try { var d = JSON.parse(raw), old = JSON.parse(localStorage.getItem(SAVE_KEY + '-recovery') || 'null'); if (saveScore(d) > saveScore(old)) localStorage.setItem(SAVE_KEY + '-recovery', raw); } catch (e) {} }
   function saveGame() {
-    saveDirty = false; if (window.__noSave) return;
+    saveDirty = false; if (window.__noSave || !saveReady) return;
     try {
       var d = { expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone };
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, depth: LV ? LV.depth : 1, S: d }));
+      var previousRaw = localStorage.getItem(SAVE_KEY), previous = null;
+      try { previous = JSON.parse(previousRaw || 'null'); } catch (e) {}
+      if (saveScore(previous) > 0) {
+        keepRecovery(previousRaw);
+        if ((+previous.S.level || 1) > (+d.level || 1) + 1 || (+previous.S.kills || 0) > (+d.kills || 0) + 15) return;
+      }
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, savedAt: Date.now(), depth: LV ? LV.depth : 1, S: d }));
     } catch (e) {}
   }
   function fixItem(q) { if (q.tier > 6) q.tier = 6; if (q.slot === 'weapon' && q.wt === undefined) q.wt = 0; if (q.slot === 'off' && q.ot === undefined) q.ot = 0; if (q.tier === 3 && q.set === undefined) q.set = 0; if (!q.aff) q.aff = []; q.plus = q.plus || 0; return q; }
@@ -2949,7 +2958,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       S.path = s.path === 'warrior' || s.path === 'mage' ? s.path : null;
       S.cls = CLSB[s.cls] ? s.cls : ''; S.cls2 = CLSB[s.cls2] && s.cls2 !== 'wanderer' && s.cls2 !== S.cls ? s.cls2 : ''; S.gen = s.gen === 'f' ? 'f' : 'm'; S.hname = typeof s.hname === 'string' ? s.hname.replace(/[<>&"]/g, '').slice(0, 16) : '';
       derive(); S.hp = S.maxHp; S.mp = S.maxMp;
-      return Math.max(1, Math.min(100000, d.depth | 0));
+      saveReady = true; return Math.max(1, Math.min(100000, d.depth | 0));
     } catch (e) { return 1; }
   }
 
@@ -3413,7 +3422,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (act === 'evo-ok') { applyEvo(); return; }
     else if (act === 'newgame') {
       if (!newGameArmed) { newGameArmed = true; setTimeout(function () { newGameArmed = false; if (!$('charPanel').hidden) renderChar(); }, 4000); }
-      else { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); return; }
+      else { try { var beforeNew = localStorage.getItem(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); localStorage.removeItem(SAVE_KEY); } catch (e) {} window.__noSave = true; location.reload(); return; }
     }
     refreshAll();
   }
@@ -8982,7 +8991,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else { confirmEl.hidden = true; S.paused = prePause; }
   }
   $('cNo').addEventListener('click', function () { askNew(false); });
-  $('cYes').addEventListener('click', function () { metaWipe(); window.__noSave = true; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} hardReload('Новая игра готова.'); });
+  $('cYes').addEventListener('click', function () { metaWipe(); window.__noSave = true; try { var beforeNew = localStorage.getItem(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); localStorage.removeItem(SAVE_KEY); } catch (er) {} hardReload('Новая игра готова.'); });
   confirmEl.addEventListener('click', function (ev) { if (ev.target === confirmEl) askNew(false); });
 
   /* ---- меню и громкость ---- */
@@ -9078,21 +9087,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   /* ================= СТАРТ ================= */
   var noSave = false; $('cYes').addEventListener('click', function () { noSave = true; });
-  window.addEventListener('beforeunload', function () { if (LV && !noSave) saveGame(); });
+  window.addEventListener('beforeunload', function () { if (LV && !noSave && !window.__noSave) saveGame(); });
   var startDepth = 1;
   var hadSaveAtLaunch = false;
   try { var launchSave = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); hadSaveAtLaunch = !!(launchSave && launchSave.v === 1 && launchSave.S && launchSave.S.eq); } catch (e) {}
   try {
     startDepth = loadGame();
+    hadSaveAtLaunch = saveReady;
     buildHero(S.path, S.look, S.tier);
     startLevel(startDepth, true);
     try { renderSkillBar(); } catch (eRb) {}
     try { bagUpAll(); } catch (eBu) {}
   } catch (stE) {
-    var hadBad = false;
-    try { var bad = localStorage.getItem(SAVE_KEY); if (bad) { hadBad = true; localStorage.setItem(SAVE_KEY + '-bad', bad); localStorage.removeItem(SAVE_KEY); } } catch (e2) {}
+    try { var bad = localStorage.getItem(SAVE_KEY); if (bad && !localStorage.getItem(SAVE_KEY + '-bad')) localStorage.setItem(SAVE_KEY + '-bad', bad); } catch (e2) {}
     try { perfErr && perfErr('start', stE); } catch (e3) {}
-    if (hadBad) { try { location.reload(); } catch (e4) {} }
+    setTimeout(function () { throw stE; }, 0);
     return;
   }
   if (isMobile) setTimeout(function () { toast('Слева джойстик, справа камера. Тап по мешку подбирает вещь', '#ffe08a'); }, 2500);
@@ -9240,12 +9249,34 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       storyIntro.querySelectorAll('.storyProgress i').forEach(function (el, i) { el.classList.toggle('on', i <= storyPage); });
       storyIntro.querySelector('#storyNext').textContent = storyPage === storyPages.length - 1 ? 'Выбрать отряд' : 'Далее →';
     }
-    $('cGo').addEventListener('click', function () { try { S.hname = String($('cName').value || '').replace(/[<>&"]/g, '').trim().slice(0, 16); } catch (eN) {} cr.hidden = true; document.body.classList.remove('creating'); try { resize(); } catch (eR) {} if (radius0) radius = radius0; grantStarterLoadout(); saveDirty = true; close(); storyShow(); });
+    $('cGo').addEventListener('click', function () { try { S.hname = String($('cName').value || '').replace(/[<>&"]/g, '').trim().slice(0, 16); } catch (eN) {} cr.hidden = true; document.body.classList.remove('creating'); try { resize(); } catch (eR) {} if (radius0) radius = radius0; grantStarterLoadout(); saveReady = true; saveDirty = true; close(); storyShow(); });
     var welcomeExtras = $('welcomeExtras'), welcomeMenuToggle = $('welcomeMenuToggle');
     welcomeMenuToggle.addEventListener('click', function () { welcomeExtras.hidden = !welcomeExtras.hidden; welcomeMenuToggle.setAttribute('aria-expanded', welcomeExtras.hidden ? 'false' : 'true'); });
      $('wStart').addEventListener('click', function () { welcomePause(); if (fromMenu || hadSave) { close(); return; } crOpen(); }); $('wRStart').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else close(); });
-     try { var oldSave = JSON.parse(localStorage.getItem(SAVE_KEY + '-before-story') || 'null'); $('wRestore').hidden = !(oldSave && oldSave.v === 1 && oldSave.S && oldSave.S.eq); } catch (e) { $('wRestore').hidden = true; }
-     $('wRestore').addEventListener('click', function () { try { var previous = localStorage.getItem(SAVE_KEY + '-before-story'); var parsed = JSON.parse(previous || 'null'); if (!parsed || parsed.v !== 1 || !parsed.S || !parsed.S.eq) { toast('Прежнее сохранение не найдено', '#ffb0a0'); return; } var current = localStorage.getItem(SAVE_KEY); if (current) localStorage.setItem(SAVE_KEY + '-before-restore', current); localStorage.setItem(SAVE_KEY, previous); window.__noSave = true; location.reload(); } catch (e) { toast('Не удалось восстановить сохранение', '#ffb0a0'); } });
+     function bestRecovery() {
+       var current = null, best = null;
+       try { current = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+       var keys = [SAVE_KEY + '-recovery', SAVE_KEY + '-before-share', SAVE_KEY + '-before-story', SAVE_KEY + '-before-restore', SAVE_KEY + '-bad'];
+       var other = SAVE_KEY === 'sunset-deep-mine-v1' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1';
+       keys.push(other, other + '-recovery', other + '-before-share', other + '-before-story', other + '-before-restore', other + '-bad');
+       keys.forEach(function (key) { try {
+         var raw = localStorage.getItem(key), d = JSON.parse(raw || 'null'), score = saveScore(d);
+         if (score <= saveScore(current) || (best && score <= best.score)) return;
+         best = { raw: raw, data: d, score: score, other: key.indexOf(other) === 0, emergency: /-bad$/.test(key) };
+       } catch (e) {} });
+       return best;
+     }
+     var recovery = bestRecovery();
+     $('wRestore').hidden = !recovery;
+     if (recovery) $('wRestore').textContent = '↶ Восстановить героя: ур. ' + (recovery.data.S.level || 1) + (recovery.other ? ' (другой режим)' : recovery.emergency ? ' (аварийная копия)' : ' · глубина ' + (recovery.data.depth || 1));
+     $('wRestore').addEventListener('click', function () { try {
+       var previous = bestRecovery(); if (!previous) { toast('Резервная копия не найдена', '#ffb0a0'); return; }
+       var current = localStorage.getItem(SAVE_KEY); if (current) localStorage.setItem(SAVE_KEY + '-before-restore', current);
+       var restored = previous.data;
+       if (previous.other || previous.emergency) { restored = JSON.parse(previous.raw); restored.depth = 1; if (previous.other && GAME_MODE === 'deep') restored.S.expedition = {anchors:{1:true},back:1,shops:{}}; }
+       localStorage.setItem(SAVE_KEY, JSON.stringify(restored));
+       noSave = true; window.__noSave = true; location.reload();
+     } catch (e) { toast('Не удалось восстановить сохранение', '#ffb0a0'); } });
     $('wRules').addEventListener('click', function () { welcomeExtras.hidden = true; welcomeMenuToggle.setAttribute('aria-expanded', 'false'); showRules(true); }); $('wBack').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else showRules(false); });
     (function () {
       var cb = $('wAutoFs'), on = true; try { on = localStorage.getItem('sunset-autofs') !== '0'; } catch (e) {}
@@ -9254,7 +9285,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       ['wStart', 'wRStart'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { if (cb && !cb.checked) return; var f = $('b-full'); if (f && !document.fullscreenElement && !document.webkitFullscreenElement) f.click(); }, true); });
     })();
     $('wFull').addEventListener('click', function () { var f = $('b-full'); if (f) f.click(); });
-    var armed = false; $('wNew').addEventListener('click', function () { if (!armed) { armed = true; $('wNew').textContent = 'Точно? Прогресс будет удалён. Нажмите ещё раз'; setTimeout(function () { armed = false; $('wNew').textContent = 'Начать заново'; }, 4000); return; } try { localStorage.removeItem(SAVE_KEY); } catch (e) {} noSave = true; location.reload(); });
+    var armed = false; $('wNew').addEventListener('click', function () { if (!armed) { armed = true; $('wNew').textContent = 'Точно? Прогресс будет удалён. Нажмите ещё раз'; setTimeout(function () { armed = false; $('wNew').textContent = 'Начать заново'; }, 4000); return; } try { var beforeNew = localStorage.getItem(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); localStorage.removeItem(SAVE_KEY); } catch (e) {} noSave = true; location.reload(); });
     $('mRules').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; open(true); });
     var sb = $('supBox'); function supOpen() { var wasP = S.paused; S.paused = true; sb.hidden = false; sb._p = wasP; if (SUPPORT_URL) { $('supLink').href = SUPPORT_URL; $('supLink').hidden = false; }
       if (SUPPORT_REQ) { $('supReq').textContent = SUPPORT_REQ; $('supReqBox').hidden = false; }
@@ -9269,8 +9300,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.46';
+   var VERSION = '1.2.47';
   var LOG = [
+    ['1.2.47', '14 декабря 2026', ['Защищено сохранение при запуске и смене режимов.', 'Добавлено восстановление доступных резервных копий персонажа.']],
      ['1.2.46', '13 декабря 2026', ['Книги помечены по назначению; фолианты экипировки требуют явной кнопки.', 'Торговец показывает сравнение по одному нажатию.', 'Карта позволяет перейти к пройденным сюжетным точкам и яснее показывает кристаллы.']],
      ['1.2.45', '13 декабря 2026', ['Товары торговца получили изображения и подсказки: оружие и броня сравниваются с надетыми вещами.', 'Старые сообщения чата можно скрыть на своём устройстве и вернуть обратно.']],
      ['1.2.44', '13 декабря 2026', ['Сокращено число обычных мешков с вещами на земле: лишние превращаются в золото, книги и редкие награды сохраняются.', 'Инвентарь перестал заново загружать изображение героя при каждом обновлении.', 'В меню добавлен отчёт о проблеме: комментарий игрока и диагностика одним файлом или копированием.']],
@@ -9942,13 +9974,24 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var src = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
         var destKey = m === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1';
         var dst = JSON.parse(localStorage.getItem(destKey) || 'null');
-        if (src && src.S) {
-          if (dst && dst.S && !localStorage.getItem(destKey + '-before-share')) localStorage.setItem(destKey + '-before-share', JSON.stringify(dst));
-          if (!dst || !dst.S) dst = {v:1, depth:1, S:{}};
-          var common = ['level','xp','kills','gold','itemId','eq','tier','path','look','warN','mageN','bag','bagMax','slotMax','skills','skT','skV','bar','auto','noAuto','lockSk','stash','pickOff','tele','autoM','opt','cls','cls2','gen','hname','pets','petAct','petTm','petChR','ach','cnt','art','fxl','buffs','bfAct','bfOff'];
-          common.forEach(function(k){ if (src.S[k] !== undefined) dst.S[k] = src.S[k]; });
-          if (m === 'deep' && !dst.S.expedition) dst.S.expedition = {anchors:{1:true},back:1,shops:{}};
-          localStorage.setItem(destKey, JSON.stringify(dst));
+        if (saveReady && saveScore(src) > 0) {
+          var srcLevel = +src.S.level || 1, dstLevel = dst && dst.S ? (+dst.S.level || 1) : 0;
+          var srcKills = +src.S.kills || 0, dstKills = dst && dst.S ? (+dst.S.kills || 0) : 0;
+          var transfer = !dst || !dst.S || srcLevel > dstLevel || (srcLevel === dstLevel && (srcKills > dstKills || (srcKills === dstKills && (+src.savedAt || 0) >= (+dst.savedAt || 0))));
+          if (transfer) {
+            if (saveScore(dst) > 0) {
+              if (!localStorage.getItem(destKey + '-before-share')) localStorage.setItem(destKey + '-before-share', JSON.stringify(dst));
+              var recoveryKey = destKey + '-recovery', earlier = null;
+              try { earlier = JSON.parse(localStorage.getItem(recoveryKey) || 'null'); } catch (x) {}
+              if (saveScore(dst) > saveScore(earlier)) localStorage.setItem(recoveryKey, JSON.stringify(dst));
+            }
+            if (!dst || !dst.S) dst = {v:1, depth:1, S:{}};
+            var common = ['level','xp','kills','gold','itemId','eq','tier','path','look','warN','mageN','bag','bagMax','slotMax','skills','skT','skV','bar','auto','noAuto','lockSk','stash','pickOff','tele','autoM','opt','cls','cls2','gen','hname','pets','petAct','petTm','petChR','ach','cnt','art','fxl','buffs','bfAct','bfOff'];
+            common.forEach(function(k){ if (src.S[k] !== undefined) dst.S[k] = src.S[k]; });
+            if (m === 'deep' && !dst.S.expedition) dst.S.expedition = {anchors:{1:true},back:1,shops:{}};
+            dst.savedAt = src.savedAt || Date.now();
+            localStorage.setItem(destKey, JSON.stringify(dst));
+          }
         }
         localStorage.setItem('sunset-mode', m);
       } catch (x) { console.warn('Сохранение при смене режима:', x); }
