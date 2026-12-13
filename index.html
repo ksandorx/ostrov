@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.38</title>
+<title>Остров Заката — версия 1.2.43</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1354,11 +1354,11 @@ html:not(.startup-ready) body{background-size:contain}
   var BIOMES = [
     { id: 'island', kind: 'island', title: 'Остров Заката', sub: 'Поверхность. Гоблины заняли остров.', dayL: 'Закат', nightL: 'Ночь',
       envA: DUSK, envB: NIGHT, floor: 0, rough: 0, wall: 0,
-      pal: { bed: 0x2c4a52, wet: 0xa89a78, shore: 0xe2cf9c, a: 0x4f8a3f, b: 0x38683a, rock: 0x85838a, peak: 0xc9c7cf, rockAt: 3.0, peakAt: 4.8, road: 0xb59a6a },
+      pal: { bed: 0x293f43, wet: 0x827561, shore: 0xb9a17c, a: 0x655b3c, b: 0x534d37, rock: 0x777069, peak: 0xa49a86, rockAt: 3.0, peakAt: 4.8, road: 0x8e7152 },
       liquid: { color: 0x2d7f93, spec: 0xffc8a0, op: 0.86, emis: 0, level: 0, size: 600, seg: 130 },
       mote: { color: 0xfff1a8, n: 70, size: 0.5, h: [0.6, 3.1], rise: 0, op: [0.45, 1] },
-      props: [['pine', 150], ['pine2', 40], ['autumn', 55], ['rock', 70], ['bush', 90], ['flower', 520]], rockCols: [0x77757c, 0x6a6870, 0x85838a],
-      cover: { kind: 'grass', n: 5200 }, tent: TENT_DEF,
+      props: [['pine', 180], ['pine2', 40], ['autumn', 50], ['rock', 90], ['bush', 75], ['flower', 160]], rockCols: [0x77716b, 0x655e5a, 0x8c8173],
+      cover: { kind: 'grass', n: 3900, cols: [0x827949, 0x6f7445, 0x9a7848, 0x595c3a, 0x9a693b] }, tent: TENT_DEF,
       gob: { name: 'Гоблин', boss: 'Вождь гоблинов', skin: 0x6fa33a, eye: 0xff3b2a, acc: 'none' },
       names: ['Тихая поляна', 'Грибная опушка', 'Заячья тропа', 'Старый колодец', 'Каменный круг', 'Дозорный холм', 'Волчий овраг', 'Заброшенная ферма', 'Туманная лощина', 'Западный берег'] },
     { id: 'mine', kind: 'cave', title: 'Верхняя шахта', sub: 'Деревянные крепи, ржавые рельсы и гоблины-шахтёры.', dayL: 'Лампы', nightL: 'Мрак',
@@ -1677,6 +1677,7 @@ html:not(.startup-ready) body{background-size:contain}
     if (Math.hypot(x - P.hub.x, z - P.hub.z) < 9) return false;
     if (P.mine && Math.hypot(x - P.mine.x, z - P.mine.z) < 8.5) return false;
     if (P.portal && Math.hypot(x - P.portal.x, z - P.portal.z) < 7.5) return false;
+    if (P.altar && Math.hypot(x - P.altar.x, z - P.altar.z) < 10.5) return false;
     if (nearAnyCamp(x, z, 6.8) || nearDock(x, z) || roadDist(x, z) < roadW) return false;
     var gx = Math.floor(x / 4), gz = Math.floor(z / 4), dx, dz, cell, k;
     for (dx = -1; dx <= 1; dx++) for (dz = -1; dz <= 1; dz++) {
@@ -1700,10 +1701,10 @@ html:not(.startup-ready) body{background-size:contain}
   }
   var STONE = [0x6a6a72, 0x5a5a62, 0x7a7a82];
   var PK = {
-    pine: function () { var pc = [0x2f6b43, 0x2a5e3f, 0x37784a]; return { s: [0.85, 1.8], gap: 3.6, obs: 0.5, hr: [0.95, 3.5], sl: 0.8, dens: 0.42, parts: [
-      { g: 'cyl', a: [0.12, 0.2, 0.9, 5], y: 0.4, col: [0x5a3b28] }, { g: 'cone', a: [1.0, 1.3, 7], y: 1.0, col: pc }, { g: 'cone', a: [0.78, 1.2, 7], y: 1.62, col: pc }, { g: 'cone', a: [0.56, 1.1, 7], y: 2.24, col: pc }] }; },
+    pine: function () { var pc = [0x263e2f, 0x304b38, 0x35513a]; return { s: [0.95, 1.85], gap: 3.6, obs: 0.5, hr: [0.95, 3.5], sl: 0.8, dens: 0.42, parts: [
+      { g: 'cyl', a: [0.14, 0.23, 1.25, 7], y: 0.59, col: [0x493729] }, { g: 'cone', a: [1.17, 1.15, 9], y: 1.20, col: pc }, { g: 'cone', a: [1.05, 1.18, 9], y: 1.77, col: pc, ci: 1 }, { g: 'cone', a: [0.88, 1.13, 9], y: 2.30, col: pc, ci: 2 }, { g: 'cone', a: [0.68, 0.98, 9], y: 2.80, col: pc }] }; },
     autumn: function () { return { s: [0.85, 1.6], gap: 3.8, obs: 0.5, hr: [0.95, 3.5], sl: 0.8, dens: 0.5, parts: [
-      { g: 'cyl', a: [0.12, 0.2, 0.9, 5], y: 0.4, col: [0x5a3b28] }, { g: 'ico', a: [0.95, 0], y: 1.5, sx: 1.1, sy: 0.95, col: [0xd9822b, 0xc2552a, 0xe0a030] }] }; },
+      { g: 'cyl', a: [0.13, 0.22, 1.35, 7], y: 0.62, col: [0x493729] }, { g: 'ico', a: [0.74, 1], x: -0.36, y: 1.55, col: [0xa7532c, 0xc17432, 0x9d602c] }, { g: 'ico', a: [0.72, 1], x: 0.42, y: 1.67, col: [0xd08b39, 0x9f4b29, 0xbb6a2c] }, { g: 'ico', a: [0.66, 1], y: 2.13, col: [0xb3652b, 0xc98b39, 0x985029] }] }; },
     rock: function (c) { return { s: [0.35, 1.3], gap: 2.4, obs: 0.8, obsMin: 0.7, hr: [-0.2, 5.5], sl: 1.0, parts: [{ g: 'dod', a: [1], y: 0.2, sy: 0.65, col: c, rz: 0.4, rx: 0.3 }] }; },
     stalag: function (c) { return { s: [0.7, 2.0], gap: 3.2, obs: 0.55, hr: [1, 5.2], sl: 0.9, parts: [{ g: 'cone', a: [0.6, 3.0, 5], y: 1.4, col: c, sx: 0.8, sz: 0.8 }] }; },
     timber: function () { return { s: [0.9, 1.25], gap: 4.8, obs: 0, obsList: [[-1.15, 0, 0.3], [1.15, 0, 0.3]], hr: [1, 4.5], sl: 0.6, parts: [
@@ -1835,6 +1836,23 @@ html:not(.startup-ready) body{background-size:contain}
 
   /* ================= ПОВЕРХНОСТЬ ================= */
   var liquidMesh = null, liquidMat = null, liquidBase = null;
+  function villageTexture(kind) {
+    var canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+    var ctx=canvas.getContext('2d'),rr=mulberry(kind==='soil'?38902:kind==='wall'?91327:75291);
+    if(kind==='soil'){
+      ctx.fillStyle='#ded8c4';ctx.fillRect(0,0,256,256);
+      for(var i=0;i<3800;i++){var x=rr()*256,y=rr()*256,s=0.4+rr()*2.2;ctx.fillStyle=rr()<0.45?'rgba(75,63,45,.20)':'rgba(255,244,211,.25)';ctx.fillRect(x,y,s,s);}
+      for(var j=0;j<90;j++){var lx=rr()*256,ly=rr()*256;ctx.fillStyle=['#a37b45','#b38950','#7c7549','#9b6039'][Math.floor(rr()*4)];ctx.save();ctx.translate(lx,ly);ctx.rotate(rr()*6.28);ctx.fillRect(-2,-0.5,4,1.4);ctx.restore();}
+    }else if(kind==='wall'){
+      ctx.fillStyle='#d5c9ab';ctx.fillRect(0,0,256,256);
+      for(var k=0;k<3000;k++){ctx.fillStyle=rr()<0.5?'rgba(51,42,30,.14)':'rgba(255,245,219,.22)';ctx.fillRect(rr()*256,rr()*256,1+rr()*3,1+rr()*3);}
+      for(var a=0;a<15;a++){ctx.strokeStyle='rgba(77,65,48,.15)';ctx.beginPath();var ax=rr()*256,ay=rr()*256;ctx.moveTo(ax,ay);ctx.lineTo(ax+rr()*14-7,ay+rr()*16);ctx.stroke();}
+    }else{
+      ctx.fillStyle='#49372d';ctx.fillRect(0,0,256,256);
+      for(var row=0;row<20;row++)for(var col=-1;col<13;col++){var xx=col*24+(row%2)*12+rr()*3,yy=row*14+rr()*2;ctx.fillStyle=['#5f4b39','#6d5440','#4b3b32','#76583f','#55483a'][Math.floor(rr()*5)];ctx.fillRect(xx,yy,23,13);ctx.strokeStyle='rgba(19,15,12,.55)';ctx.strokeRect(xx,yy,23,13);ctx.fillStyle='rgba(216,182,124,.12)';ctx.fillRect(xx+2,yy+2,18,1);}
+    }
+    var tex=track(new THREE.CanvasTexture(canvas));tex.wrapS=tex.wrapT=THREE.RepeatWrapping;if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;
+  }
   function buildTerrain() {
     var b = P.b, pal = b.pal, seg = P.seg || (document.body.classList.contains('lite') ? 100 : isMobile ? 115 : 150);
     var g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, seg, seg);
@@ -1863,7 +1881,9 @@ html:not(.startup-ready) body{background-size:contain}
       tcol[ti * 3] = cTmp.r; tcol[ti * 3 + 1] = cTmp.g; tcol[ti * 3 + 2] = cTmp.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
-    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.95, metalness: 0 });
+    var soilTex=b.kind==='island'&&P.depth<=3?villageTexture('soil'):null;
+    if(soilTex)soilTex.repeat.set(Math.max(8,Math.round(HALF/2)),Math.max(8,Math.round(HALF/2)));
+    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, map:soilTex, flatShading: false, roughness: 0.95, metalness: 0 });
     var terrain = new THREE.Mesh(g, mat);
     terrain.receiveShadow = true; terrain.castShadow = !isMobile;
     track(g); track(mat); W(terrain);
@@ -2039,23 +2059,52 @@ html:not(.startup-ready) body{background-size:contain}
     emberVel[i] = [(rand() - 0.5) * 0.5, 0.8 + rand() * 1.3, (rand() - 0.5) * 0.5]; emberLife[i] = 0;
   }
   function buildPrologueVillage() {
-    var wallMat = new THREE.MeshStandardMaterial({ color: 0x59402d, roughness: 1, flatShading: true });
-    var roofMat = new THREE.MeshStandardMaterial({ color: 0x713b2c, roughness: 1, flatShading: true });
-    var doorMat = new THREE.MeshStandardMaterial({ color: 0x302018, roughness: 1, flatShading: true });
-    var windowMat = new THREE.MeshBasicMaterial({ color: 0xffc46d, fog: false });
-    var wallGeo = new THREE.BoxGeometry(2.7, 1.9, 2.45), roofGeo = new THREE.ConeGeometry(2.05, 1.65, 4), doorGeo = new THREE.BoxGeometry(0.62, 1.22, 0.12), windowGeo = new THREE.BoxGeometry(0.32, 0.36, 0.08);
-    track(wallMat); track(roofMat); track(doorMat); track(windowMat); track(wallGeo); track(roofGeo); track(doorGeo); track(windowGeo);
+    var wallMat=track(new THREE.MeshStandardMaterial({map:villageTexture('wall'),color:0xe9dec6,roughness:1}));
+    var roofMat=track(new THREE.MeshStandardMaterial({map:villageTexture('roof'),color:0xe6d4ba,roughness:1}));
+    var beamMat=track(new THREE.MeshStandardMaterial({color:0x493326,roughness:1}));
+    var stoneMat=track(new THREE.MeshStandardMaterial({color:0x817567,roughness:1}));
+    var doorMat=track(new THREE.MeshStandardMaterial({color:0x442d21,roughness:1}));
+    var windowMat=track(new THREE.MeshBasicMaterial({color:0xffc777,fog:false}));
+    var metalMat=track(new THREE.MeshStandardMaterial({color:0x332b25,metalness:.45,roughness:.7}));
+    var wallGeo=track(new THREE.BoxGeometry(3.1,2.1,2.7)),slopeGeo=track(new THREE.BoxGeometry(2.12,.14,3.35));
+    var beamGeo=track(new THREE.BoxGeometry(.13,2.12,.13)),railGeo=track(new THREE.BoxGeometry(3.2,.12,.13));
+    var windowGeo=track(new THREE.BoxGeometry(.56,.58,.06)),thinGeo=track(new THREE.BoxGeometry(.07,.58,.09));
+    var doorGeo=track(new THREE.BoxGeometry(.72,1.27,.09)),barrelGeo=track(new THREE.CylinderGeometry(.28,.31,.62,10));
+    var chimneyGeo=track(new THREE.BoxGeometry(.42,.95,.48)),stepGeo=track(new THREE.BoxGeometry(1.0,.13,.55));
+    function piece(root,geo,mat,x,y,z){var m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;}
+    function trimWindow(root,x,z){piece(root,windowGeo,windowMat,x,1.27,z);piece(root,thinGeo,beamMat,x,1.27,z+.055);piece(root,track(new THREE.BoxGeometry(.64,.06,.10)),beamMat,x,1.27,z+.055);}
     [[-4.9,-4.9],[4.9,-4.9],[-4.9,4.9],[4.9,4.9]].forEach(function (pt, i) {
-       var x = FIRE.x + pt[0], z = FIRE.z + pt[1];
-       if (P.portal && Math.hypot(x - P.portal.x, z - P.portal.z) < 7) return;
-       var h = H(x,z), house = new THREE.Group();
-      house.position.set(x,h,z); house.rotation.y = Math.atan2(-pt[0],-pt[1]);
-      var walls = new THREE.Mesh(wallGeo, wallMat); walls.position.y = 0.95; walls.castShadow = walls.receiveShadow = true; house.add(walls);
-      var roof = new THREE.Mesh(roofGeo, roofMat); roof.position.y = 2.58; roof.rotation.y = Math.PI / 4; roof.castShadow = roof.receiveShadow = true; house.add(roof);
-      var door = new THREE.Mesh(doorGeo, doorMat); door.position.set(0,0.61,1.27); house.add(door);
-      [-0.76,0.76].forEach(function (wx) { var win = new THREE.Mesh(windowGeo, windowMat); win.position.set(wx,1.2,1.26); house.add(win); });
-      if (i === 3) roof.rotation.z = -0.22;
-      W(house); addObs(x,z,1.45);
+      var x=FIRE.x+pt[0],z=FIRE.z+pt[1];
+      if(P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8.6)return;
+      var h=H(x,z),house=new THREE.Group();house.position.set(x,h,z);house.rotation.y=Math.atan2(-pt[0],-pt[1]);
+      piece(house,wallGeo,wallMat,0,1.12,0);
+      piece(house,track(new THREE.BoxGeometry(3.37,.28,2.92)),stoneMat,0,.10,0);
+      for(var side=-1;side<=1;side+=2){
+        for(var edge=-1;edge<=1;edge+=2)piece(house,beamGeo,beamMat,edge*1.52,1.13,side*1.34);
+        piece(house,railGeo,beamMat,0,2.12,side*1.35);
+        piece(house,railGeo,beamMat,0,.26,side*1.35);
+        if(side===1){
+          var brace=piece(house,track(new THREE.BoxGeometry(.11,1.48,.12)),beamMat,-1.05,1.25,1.39);brace.rotation.z=-.42;
+          brace=piece(house,track(new THREE.BoxGeometry(.11,1.48,.12)),beamMat,1.05,1.25,1.39);brace.rotation.z=.42;
+        }
+      }
+      var roofAngle=.49;
+      var left=piece(house,slopeGeo,roofMat,-.89,2.65,0);left.rotation.z=roofAngle;
+      var right=piece(house,slopeGeo,roofMat,.89,2.65,0);right.rotation.z=-roofAngle;
+      piece(house,track(new THREE.BoxGeometry(.19,.16,3.43)),beamMat,0,3.15,0);
+      for(var end=-1;end<=1;end+=2){
+        var shape=new THREE.Shape();shape.moveTo(-1.55,2.13);shape.lineTo(1.55,2.13);shape.lineTo(0,3.15);shape.closePath();
+        var gable=piece(house,track(new THREE.ShapeGeometry(shape)),wallMat,0,0,end*1.36);gable.material.side=THREE.DoubleSide;
+      }
+      piece(house,doorGeo,doorMat,0,.75,1.405);
+      piece(house,track(new THREE.SphereGeometry(.055,6,5)),metalMat,.25,.76,1.47);
+      trimWindow(house,-1.04,1.41);trimWindow(house,1.04,1.41);
+      piece(house,stepGeo,stoneMat,0,.08,1.73);
+      var chimney=piece(house,chimneyGeo,stoneMat,-.73,3.08,-.61);chimney.rotation.z=.035;
+      piece(house,track(new THREE.BoxGeometry(.56,.13,.60)),stoneMat,-.73,3.58,-.61);
+      var barrel=piece(house,barrelGeo,beamMat,1.92,.34,1.15);barrel.rotation.z=.05*i;
+      piece(house,track(new THREE.CylinderGeometry(.29,.29,.06,10)),metalMat,1.92,.61,1.15);
+      W(house);addObs(x,z,1.8);
     });
     var npcM = {
       elder: new THREE.MeshStandardMaterial({color:0x80503b,roughness:0.94,flatShading:true}),
@@ -2269,6 +2318,20 @@ html:not(.startup-ready) body{background-size:contain}
     var b = P.b, flagMat = new THREE.MeshStandardMaterial({ color: 0xb02a22, roughness: 1, flatShading: true, side: THREE.DoubleSide });
     var tentMats = b.tent.map(function (c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }); });
     track(flagMat); tentMats.forEach(track);
+    var villageTents=b.kind==='island'&&P.depth<=3, tentGeo=null,tentDoorGeo=null,tentDoorMat=null,tentPoleGeo=null;
+    if(villageTents){
+      var tentShape=new THREE.Shape();tentShape.moveTo(-1.1,0);tentShape.lineTo(1.1,0);tentShape.lineTo(0,1.75);tentShape.closePath();
+      tentGeo=track(new THREE.ExtrudeGeometry(tentShape,{depth:1.9,bevelEnabled:false}));tentGeo.translate(0,0,-.95);
+      var doorShape=new THREE.Shape();doorShape.moveTo(-.39,.02);doorShape.lineTo(.39,.02);doorShape.lineTo(0,1.12);doorShape.closePath();
+      tentDoorGeo=track(new THREE.ShapeGeometry(doorShape));tentDoorMat=track(new THREE.MeshStandardMaterial({color:0x241d19,side:THREE.DoubleSide,roughness:1}));
+      tentPoleGeo=track(new THREE.CylinderGeometry(.055,.075,2.1,6));
+    }
+    function addVillageTent(group,x,y,z,scale,mat){
+      var t=new THREE.Group();t.position.set(x,y,z);t.scale.setScalar(scale);group.add(t);
+      var canvas=new THREE.Mesh(tentGeo,mat);canvas.castShadow=true;canvas.receiveShadow=true;t.add(canvas);
+      var doorway=new THREE.Mesh(tentDoorGeo,tentDoorMat);doorway.position.z=.965;t.add(doorway);
+      var pole=new THREE.Mesh(tentPoleGeo,timberMat);pole.rotation.x=Math.PI/2;pole.position.y=1.72;pole.castShadow=true;t.add(pole);
+    }
     campLabelRoot = $('floaters'); camps = [];
     P.sites.forEach(function (st, i) {
       var campSteps = [0,2,5,9,15], campScale = Math.min(1, Math.max(0, (P.depth - 1) / 15));
@@ -2276,8 +2339,9 @@ html:not(.startup-ready) body{background-size:contain}
       var c = { idx: i, lvl: lvl, name: b.names[i % b.names.length], x: st.x, z: st.z, y: H(st.x, st.z), total: P.totals[i], boss: false, goblins: [], cleared: false, ease: easeAt(P.depth, i, P.sites.length) };
       if (P.largeRegion) c.story = FRONTIER_STORIES[i] || '';
       var g = new THREE.Group(); g.position.set(c.x, c.y, c.z); g.rotation.y = rand() * 6.28;
-      var tent = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.7, 5), tentMats[c.idx % 3]); tent.position.set(-1.6, 0.8, 0.4); tent.castShadow = true; g.add(tent);
-      var tent2 = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.3, 5), tentMats[(c.idx + 1) % 3]); tent2.position.set(1.7, 0.6, -0.9); tent2.castShadow = true; g.add(tent2);
+      if(villageTents){addVillageTent(g,-1.6,.02,.4,1,tentMats[c.idx%3]);addVillageTent(g,1.7,.02,-.9,.76,tentMats[(c.idx+1)%3]);}
+      else{var tent = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.7, 5), tentMats[c.idx % 3]); tent.position.set(-1.6, 0.8, 0.4); tent.castShadow = true; g.add(tent);
+      var tent2 = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.3, 5), tentMats[(c.idx + 1) % 3]); tent2.position.set(1.7, 0.6, -0.9); tent2.castShadow = true; g.add(tent2);}
       for (var q = 0; q < 6; q++) { var st2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), rockMat), an = q / 6 * 6.283; st2.position.set(Math.cos(an) * 0.5, 0.08, Math.sin(an) * 0.5); st2.rotation.set(q, q * 2, 0); g.add(st2); }
       c.flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 6), new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 0.92, fog: false })); c.flame.position.y = 0.45; g.add(c.flame);
       c.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff9a40, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8, fog: false })); c.glow.scale.set(2.4, 2.4, 1); c.glow.position.y = 0.7; g.add(c.glow);
@@ -2316,11 +2380,17 @@ html:not(.startup-ready) body{background-size:contain}
   function buildPortal() {
     var pp = P.portal, b = P.b, g = new THREE.Group(), y0 = H(pp.x, pp.z);
     g.position.set(pp.x, y0, pp.z); g.rotation.y = Math.atan2(P.hub.x - pp.x, P.hub.z - pp.z);
-    var stone = new THREE.MeshStandardMaterial({ color: 0x6a6a74, roughness: 1, flatShading: true }); track(stone);
+    var villageStone=b.kind==='island'&&P.depth<=3;
+    var stone = new THREE.MeshStandardMaterial({ color: villageStone?0x817666:0x6a6a74, roughness: 1, flatShading: !villageStone }); track(stone);
     var col = b.envA.light.clone().lerp(new THREE.Color(0xb090ff), 0.45);
     var add = function (geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
     add(new THREE.CylinderGeometry(3.3, 3.6, 0.35, 10), stone, 0, 0.17, 0); add(new THREE.CylinderGeometry(2.6, 2.8, 0.25, 10), stone, 0, 0.45, 0);
-    [-2.2, 2.2].forEach(function (x) { add(new THREE.BoxGeometry(0.7, 4.6, 0.7), stone, x, 2.7, 0); add(new THREE.BoxGeometry(1.0, 0.3, 1.0), stone, x, 5.1, 0); });
+    if(villageStone){
+      var archGeo=track(new THREE.BoxGeometry(.91,.70,.70));
+      var archDark=track(new THREE.MeshStandardMaterial({color:0x65594f,roughness:1}));
+      for(var ai=0;ai<16;ai++){var an=ai/16*Math.PI*2;var block=add(archGeo,ai%3===0?archDark:stone,Math.cos(an)*2.22,2.77+Math.sin(an)*2.22,0);block.rotation.z=an+Math.PI/2;}
+      for(var si=0;si<3;si++)add(track(new THREE.BoxGeometry(3.7-si*.35,.14,.62)),si%2?archDark:stone,0,.54+si*.13,2.45+si*.44);
+    }else[-2.2, 2.2].forEach(function (x) { add(new THREE.BoxGeometry(0.7, 4.6, 0.7), stone, x, 2.7, 0); add(new THREE.BoxGeometry(1.0, 0.3, 1.0), stone, x, 5.1, 0); });
     var ringMat = new THREE.MeshStandardMaterial({ color: 0x4a4a58, emissive: col, emissiveIntensity: 0, roughness: 0.6, flatShading: true }); track(ringMat);
     add(new THREE.TorusGeometry(2.0, 0.28, 8, 30), ringMat, 0, 2.75, 0);
     var runeMat = new THREE.MeshStandardMaterial({ color: 0x2a2a38, emissive: col, emissiveIntensity: 0, flatShading: true }); track(runeMat);
@@ -3290,7 +3360,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var nx = nextGoal();
     var crystalIndex=crystalIndexAtDepth(LV.depth), villagePrologue = S.prologueStage === 1 && LV.depth === 1, frontierMission = LV.frontierMission && !crystalFound(crystalIndex), outpostMission = LV.outpostMission && !S.firstOutpost, crystalTitle=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex].name:'', crystalNo=crystalIndex>=0?CRYSTAL_ORDINALS[crystalIndex].toLowerCase():'';
     $('qmini').textContent = LV.castle ? 'Королевская аудиенция' : frontierMission ? 'Сюжет · '+crystalTitle : outpostMission ? 'Сюжет · Перевал Стражей' : villagePrologue ? 'Пролог · оборона деревни' : 'Глубина ' + LV.depth + ' · ' + LV.clearedN + '/' + LV.n;
-    $('nextSlot').textContent = LV.castle ? (S.prologueStage < 4 ? 'Поговори с королём' : S.firstCrystal ? 'Первый кристалл найден' : 'Портал открыт · Серый рубеж') : frontierMission ? (LV.cleared ? 'Подбери '+crystalNo+' кристалл у алтаря' : LV.bossSpawned ? 'Победи предводителя' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови предводителя' : 'Очисти лагеря · ' + (LV.clearedN + 1) + '/' + LV.n) : outpostMission ? (LV.cleared ? 'Подними знамя аванпоста' : LV.bossSpawned ? 'Победи главаря перевала' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови главаря' : 'Очисти перевал · ' + (LV.clearedN + 1) + '/' + LV.n) : villagePrologue ? (LV.cleared ? 'Деревня спасена' : LV.bossSpawned ? 'Победи вожака у алтаря' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови вожака' : 'Отбей деревню · лагерь ' + (LV.clearedN + 1) + '/' + LV.n) : LV.cleared ? 'В портал!' : LV.bossSpawned ? 'Убить босса' : nx ? '№' + (nx.idx + 1) + ' ' + nx.name : '—';
+    $('nextSlot').textContent = LV.castle ? (S.prologueStage < 4 ? 'Поговори с королём' : S.firstCrystal ? 'Первый кристалл найден' : 'Портал открыт · Серый рубеж') : frontierMission ? (LV.cleared ? 'Подбери '+crystalNo+' кристалл у алтаря' : LV.bossSpawned ? 'Победи предводителя' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови предводителя' : 'Очисти лагеря · ' + (LV.clearedN + 1) + '/' + LV.n) : outpostMission ? (LV.cleared ? 'Подними знамя аванпоста' : LV.bossSpawned ? 'Победи главаря перевала' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови главаря' : 'Очисти перевал · ' + (LV.clearedN + 1) + '/' + LV.n) : villagePrologue ? (LV.cleared ? 'Деревня спасена' : LV.bossSpawned ? 'Победи вожака у алтаря' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови вожака' : 'Отбей деревню · лагерь ' + (LV.clearedN + 1) + '/' + LV.n) : LV.cleared ? 'В портал!' : LV.bossSpawned ? 'Убить босса' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови босса' : nx ? '№' + (nx.idx + 1) + ' ' + nx.name : 'Найди лагерь';
     if (frontierMission && LV.largeRegion && !LV.cleared && !LV.bossSpawned && LV.clearedN < LV.n && nx) $('nextSlot').textContent = 'Иди к лагерю: ' + nx.name + ' · ' + (LV.clearedN + 1) + '/' + LV.n;
   }
   function refreshAll() { refreshQuest(); renderOpen(); }
@@ -3321,7 +3391,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (act === 'learnall') learnUsefulBooks();
     else if (act === 'junk') { var jp = junkPreview(); if (jp[0] && sellConfirm('junk', jp[0], jp[1])) sellJunk(); }
     else if (act === 'markjunk') { sellMode = true; marks = {}; S.bag.forEach(function (q, i) { if (isJunk(q)) marks['b:' + i] = 1; }); toast('Отмечено на продажу. Лишнее можно снять нажатием, затем «Продать выбранные»', '#e0b04a'); }
-    else if (act === 'sellup') { var sp = sellPreview(+v); if (sp[0] && (v === '0' || sellConfirm('sellup:' + v, sp[0], sp[1]))) sellUpTo(+v); }
+    else if (act === 'sellup') { var sp = sellPreview(+v); if (sp[0]) sellUpTo(+v); }
     else if (act === 'equipbest') equipBest(false);
     else if (act === 'autoequip') return;
     else if (act === 'sellmode') { sellMode = v === '1'; marks = {}; }
@@ -8690,9 +8760,35 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else h+='<p class="note">Торговца на этой глубине нет. Ищите его на других уровнях.</p>';
     el.innerHTML=h;el.hidden=false;
   }
-  var merchantTag=null;
+  var merchantTag=null,merchantPos=null;
+  function buildMerchantCaravan(){
+    var offsets=[[5,2],[-5,2],[4,-5],[-4,-5],[0,6]],chosen=null;
+    for(var i=0;i<offsets.length;i++){var x=P.hub.x+offsets[i][0],z=P.hub.z+offsets[i][1];if(!canStand(x,z))continue;if(P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8)continue;if(returnPortal&&Math.hypot(x-returnPortal.x,z-returnPortal.z)<7)continue;chosen={x:x,z:z,y:H(x,z)};break;}
+    if(!chosen)chosen={x:P.hub.x-4,z:P.hub.z+2,y:H(P.hub.x-4,P.hub.z+2)};
+    var root=new THREE.Group();root.position.set(chosen.x,chosen.y,chosen.z);root.rotation.y=Math.atan2(P.hub.x-chosen.x,P.hub.z-chosen.z);W(root);
+    var hide=track(new THREE.MeshStandardMaterial({color:0x786952,roughness:1})),muzzle=track(new THREE.MeshStandardMaterial({color:0xb09b7e,roughness:1}));
+    var wood=track(new THREE.MeshStandardMaterial({color:0x58402c,roughness:1})),iron=track(new THREE.MeshStandardMaterial({color:0x3c3934,metalness:.3,roughness:.8}));
+    var cloth=track(new THREE.MeshStandardMaterial({color:0x806039,roughness:1})),skin=track(new THREE.MeshStandardMaterial({color:0xc9a17c,roughness:1}));
+    function part(geo,mat,x,y,z){track(geo);var m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;}
+    var body=part(new THREE.SphereGeometry(.66,12,9),hide,.70,1.05,0);body.scale.set(1.25,.68,.58);
+    for(var lx of [.2,1.15])for(var lz of [-.25,.25])part(new THREE.CylinderGeometry(.085,.12,.87,7),hide,lx,.44,lz);
+    var neck=part(new THREE.CylinderGeometry(.23,.28,.84,8),hide,1.35,1.35,0);neck.rotation.z=-.42;
+    var head=part(new THREE.SphereGeometry(.28,10,8),hide,1.57,1.65,0);head.scale.set(1.15,.88,.86);
+    var nose=part(new THREE.SphereGeometry(.19,9,7),muzzle,1.79,1.52,0);nose.scale.set(1.05,.72,.92);
+    for(var ez of [-.17,.17]){var ear=part(new THREE.ConeGeometry(.095,.4,7),hide,1.47,2.01,ez);ear.rotation.z=-.15;}
+    var tail=part(new THREE.CylinderGeometry(.035,.07,.63,6),hide,-.1,.95,0);tail.rotation.z=.55;
+    part(new THREE.BoxGeometry(1.45,.25,.96),wood,-1.06,.87,0);
+    for(var wz of [-.59,.59]){var wheel=part(new THREE.CylinderGeometry(.43,.43,.13,12),wood,-1.05,.47,wz);wheel.rotation.x=Math.PI/2;var hub=part(new THREE.CylinderGeometry(.13,.13,.15,10),iron,-1.05,.47,wz+(wz<0?-.08:.08));hub.rotation.x=Math.PI/2;}
+    for(var bz of [-.3,.28]){var sack=part(new THREE.SphereGeometry(.34,9,7),cloth,-1.2,1.22,bz);sack.scale.set(1,.7,.8);}
+    part(new THREE.CylinderGeometry(.23,.39,1.05,9),cloth,-1.65,.91,1.25);
+    part(new THREE.SphereGeometry(.23,10,8),skin,-1.65,1.63,1.25);
+    part(new THREE.ConeGeometry(.34,.38,9),wood,-1.65,1.89,1.25);
+    for(var az of [.97,1.53]){var arm=part(new THREE.CylinderGeometry(.08,.11,.62,7),cloth,-1.65,1.1,az);arm.rotation.x=az<1.25?-.24:.24;}
+    return chosen;
+  }
   function expeditionBuild(){
     if(merchantTag){merchantTag.remove();merchantTag=null;}
+    merchantPos=null;
     if($('expeditionPanel'))$('expeditionPanel').hidden=true;
     if(GAME_MODE==='travel')return;
     expeditionState();
@@ -8701,11 +8797,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var geo=new THREE.TorusGeometry(1.3,.12,6,20), mat=new THREE.MeshBasicMaterial({color:0x9b79ff});track(geo);track(mat);
       var ring=new THREE.Mesh(geo,mat);ring.position.set(c.x+2,c.y+1.5,c.z);worldRoot.add(ring);ring.visible=!!(routeUnlocked(c)&&c.cleared);c.routeRing=ring;
     });
-    if(expeditionShop()){merchantTag=document.createElement('button');merchantTag.type='button';merchantTag.className='ctag';merchantTag.textContent='✦ Торговец · открыть';merchantTag.style.color='#ffe1a0';merchantTag.style.pointerEvents='auto';merchantTag.style.cursor='pointer';merchantTag.addEventListener('click',function(e){e.stopPropagation();expeditionOpen();});$('floaters').appendChild(merchantTag);toast('У стартовой площадки находится торговец. Нажми на его метку.','#ffd36b');}
+    if(expeditionShop()){merchantPos=buildMerchantCaravan();merchantTag=document.createElement('button');merchantTag.type='button';merchantTag.className='ctag';merchantTag.textContent='Торговец у каравана · открыть';merchantTag.style.color='#ffe1a0';merchantTag.style.pointerEvents='auto';merchantTag.style.cursor='pointer';merchantTag.addEventListener('click',function(e){e.stopPropagation();expeditionOpen();});$('floaters').appendChild(merchantTag);toast('У костра появился торговец с караваном. Нажми на его метку.','#ffd36b');}
   }
   function expeditionTick(){
     if(!expeditionActive())return;
-    if(merchantTag&&P&&P.hub)placeTag(merchantTag,P.hub.x+3,H(P.hub.x+3,P.hub.z)+3,P.hub.z,300);
+    if(merchantTag&&merchantPos)placeTag(merchantTag,merchantPos.x,merchantPos.y+2.65,merchantPos.z,300);
     camps.forEach(function(c){if(c.routeRing){c.routeRing.visible=!!(routeUnlocked(c)&&c.cleared);c.routeRing.material.color.setHex(0x80ffc0);}var t=c.tag;if(routeUnlocked(c)&&t&&!t.textContent.includes('→')){t.appendChild(document.createTextNode(' → +'+routeStep(c)));}});
     if(transitioning||S.dead||S.paused)return;
     for(var i=0;i<camps.length;i++){var c=camps[i];if(!routeUnlocked(c)||!c.cleared||c.routeUsed||Date.now()<(c.routeOpenAt||0))continue;if(Math.hypot(player.x-(c.x+2),player.z-c.z)<1.5){c.routeUsed=true;var dest=Math.min(100000,LV.depth+routeStep(c));if(dest===LV.depth)return;expeditionState().back=LV.depth;saveGame();startLevel(dest,false);return;}}
@@ -8738,13 +8834,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     refreshAll(); saveGame(); if (kaG.parent !== scene) scene.add(kaG); try { gfxApply(); renderer.compile(scene, camera); } catch (er) {}
     depthRequested = false;
   }
+  function offerFullscreenReturn(){
+    if(document.fullscreenElement||document.webkitFullscreenElement)return;
+    var b=document.getElementById('resumeFullscreen');
+    if(!b){b=document.createElement('button');b.id='resumeFullscreen';b.type='button';b.textContent='⛶ Вернуться на весь экран';b.style.cssText='position:fixed;right:14px;bottom:68px;z-index:90;padding:9px 13px;border:1px solid #d5a35b;border-radius:10px;background:#241912;color:#ffe0a6;font:700 13px sans-serif;box-shadow:0 4px 16px #0009;cursor:pointer';document.body.appendChild(b);b.addEventListener('click',function(){var full=$('b-full');if(full)full.click();setTimeout(function(){if(document.fullscreenElement||document.webkitFullscreenElement)b.remove();},350);});}
+  }
+  window.__offerFullscreenReturn=offerFullscreenReturn;
   function startLevel(depth, instant) {
+    var wasFullscreen=!!(document.fullscreenElement||document.webkitFullscreenElement);
     transitioning = true;
     if (instant) { buildLevelNow(depth); setTimeout(function () { transitioning = false; }, 50); return; }
     fadeEl.classList.add('on');
     setTimeout(function () {
       buildLevelNow(depth);
-      setTimeout(function () { fadeEl.classList.remove('on'); transitioning = false; }, 250);
+      setTimeout(function () { fadeEl.classList.remove('on'); transitioning = false; if(wasFullscreen&&!(document.fullscreenElement||document.webkitFullscreenElement))offerFullscreenReturn(); }, 250);
     }, 650);
   }
   function enterPortal() {
@@ -8948,6 +9051,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var noSave = false; $('cYes').addEventListener('click', function () { noSave = true; });
   window.addEventListener('beforeunload', function () { if (LV && !noSave) saveGame(); });
   var startDepth = 1;
+  var hadSaveAtLaunch = false;
+  try { var launchSave = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); hadSaveAtLaunch = !!(launchSave && launchSave.v === 1 && launchSave.S && launchSave.S.eq); } catch (e) {}
   try {
     startDepth = loadGame();
     buildHero(S.path, S.look, S.tier);
@@ -8968,6 +9073,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var de = document.documentElement;
     var rq = de.requestFullscreen || de.webkitRequestFullscreen;
     if (!rq) { fb.style.display = 'none'; return; }
+    function clearResume(){if(document.fullscreenElement||document.webkitFullscreenElement){var resume=document.getElementById('resumeFullscreen');if(resume)resume.remove();}}
+    document.addEventListener('fullscreenchange',clearResume);document.addEventListener('webkitfullscreenchange',clearResume);
     fb.addEventListener('click', function () {
       var on = document.fullscreenElement || document.webkitFullscreenElement;
       try {
@@ -8986,11 +9093,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var SUPPORT_URL = ''; /* сюда вставить ссылку на донаты: появится кнопка в правилах */
   (function () {
     var w = $('welcome'), main = $('wMain'), rl = $('wRulesBox'), hadSave = false, fromMenu = false, prev = false;
-    try { hadSave = !!localStorage.getItem(SAVE_KEY) && (S.level + S.kills > 1 || !!S.cls); } catch (e) {}
+     hadSave = hadSaveAtLaunch;
     function welcomePlay() {}
     function welcomePause() {}
     function showRules(on) { main.hidden = on; rl.hidden = !on; if (on) welcomePause(); else if (!fromMenu) welcomePlay(); }
-     function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : (hadSave ? 'Продолжить путь' : 'Начать сюжет'); if (menuMode) welcomePause(); else welcomePlay(); }
+     function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : (hadSave ? 'Продолжить сюжет' : 'Начать сюжет'); if (menuMode) welcomePause(); else welcomePlay(); }
     function close() { w.hidden = true; welcomePause(); S.paused = fromMenu ? prev : false; sfxInit(); try { window.__musicStart && window.__musicStart(); } catch (e) {} }
     var cr = $('create'), cg = 'm', cc = 'wanderer', c2 = '';
     function crRender() {
@@ -9133,8 +9240,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.38';
+   var VERSION = '1.2.43';
   var LOG = [
+     ['1.2.43', '13 декабря 2026', ['Кнопка «Чат» мигает, пока есть непрочитанные сообщения. Список участников поясняет, что сервер видел их за последние 3 минуты.', 'Отправка сообщений больше не делает повторную проверку готовности сервера перед каждым сообщением.']],
+     ['1.2.42', '13 декабря 2026', ['Новые сообщения общего чата появляются поверх игры; счётчик на кнопке «Чат» показывает непрочитанные. Нажатие на уведомление открывает переписку.']],
+     ['1.2.41', '13 декабря 2026', ['После зачистки лагерей на обычных глубинах цель ведёт к алтарю и боссу, а не пропадает.']],
+     ['1.2.40', '13 декабря 2026', ['На первой глубине деревьев стало меньше. Вокруг алтаря босса оставлена свободная площадка для боя.']],
+     ['1.2.39', '13 декабря 2026', ['Начата новая графика Пограничной деревни: дома с деревянным каркасом и черепичными крышами, фактура земли, осенняя палитра и более густые деревья.', 'Каменный портал на поверхности и гоблинские палатки получили новую форму. Торговец теперь стоит рядом с ослом и повозкой.', 'В дополнительных действиях инвентаря продажа белых, синих, жёлтых и всех незакреплённых вещей выполняется одним нажатием.', 'Если браузер VK сбросит полный экран при переходе или рекламе, игра покажет кнопку возврата.']],
      ['1.2.38', '13 декабря 2026', ['Кнопка «Продолжить путь» больше не сбрасывает сохранение. Добавлено восстановление прежнего прогресса после ошибочного начала сюжета.', 'Дом убран с площадки портала в деревне.', 'Кнопка карты перенесена в правый нижний угол и получила новый значок.']],
     ['1.2.37', '13 декабря 2026', ['Новая большая рельефная карта с туманом войны, метками мест, перемещением и масштабированием.', 'Возврат и продвижение через порталы; прямые кнопки перехода убраны.', 'Очищенные сюжетные земли сохраняют результат, кристаллы не появляются повторно. Торговец получил отдельную заметную метку.', 'Меню упрощено: карта открывается кнопкой в игре, автоматическое сохранение оставлено, резервная копия перенесена в дополнительные действия.']],
     ['1.2.36', '13 декабря 2026', ['Перерисованы Староста и Дозорный: лица, волосы, одежда и разные силуэты.', 'Добавлены лёгкие движения ожидания, повороты головы, жест Старосты и качание фонаря Дозорного.']],
@@ -9291,12 +9403,30 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var box=document.createElement('div');box.id='ocBox';box.hidden=true;box.innerHTML='<section class="ocCard" role="dialog" aria-modal="true" aria-label="Чат игроков"><header><strong>Чат игроков</strong><button class="btn sm" id="ocClose" aria-label="Закрыть">✕</button></header><nav id="ocTabs"><button class="btn sm on" id="ocOnline">Игроки онлайн</button><button class="btn sm" id="ocChat">Чат</button></nav><div id="ocStatus" role="status">Подключение к общему чату…</div><div id="ocList"></div><form id="ocForm" hidden><input id="ocText" maxlength="280" autocomplete="off" placeholder="Сообщение, до 280 символов" aria-label="Сообщение"><button class="btn go" id="ocSend" type="submit">Отправить</button></form><div id="ocNotice">Вы подключены автоматически. Ник, площадка, версия, уровень и глубина видны участникам. Сообщения хранятся до 7 дней; геолокация не собирается.</div></section>';document.body.appendChild(box);
   function el(id){return document.getElementById(id);}
   var btn=document.createElement('button');btn.className='btn nb';btn.id='nb-social';btn.textContent='Чат';btn.title='Общий чат игроков';btn.type='button';el('nbar').insertBefore(btn,el('nb-menu'));
+  var blinkStyle=document.createElement('style');blinkStyle.textContent='@keyframes ocUnreadPulse{0%,100%{background:#ff9c59;color:#241609;box-shadow:0 0 0 0 #ffad63aa}50%{background:#ffe0a6;color:#241609;box-shadow:0 0 0 7px #ffad6300}}#nb-social.ocUnread{animation:ocUnreadPulse 1.4s ease-in-out infinite;border-color:#ffe0a6;font-weight:800}@media(prefers-reduced-motion:reduce){#nb-social.ocUnread{animation:none;background:#ffb56f;color:#241609;outline:3px solid #ffe0a6}}';document.head.appendChild(blinkStyle);
+  var msgStyle=document.createElement('style');msgStyle.textContent='#ocToast{position:fixed;z-index:240;top:max(120px,calc(env(safe-area-inset-top,0px) + 115px));right:max(12px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - 24px));padding:10px 12px;border:1px solid #d5a35b;border-radius:10px;background:#241912f5;color:#ffe0b5;box-shadow:0 6px 22px #0009;text-align:left;cursor:pointer;font:14px/1.35 var(--font-body,sans-serif)}#ocToast[hidden]{display:none}#ocToast strong,#ocToast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ocToast span{color:#f5e5cf;margin-top:3px}@media(max-width:600px){#ocToast{top:max(74px,calc(env(safe-area-inset-top,0px) + 70px))}}';document.head.appendChild(msgStyle);
+  var msgToast=document.createElement('button');msgToast.id='ocToast';msgToast.type='button';msgToast.hidden=true;msgToast.innerHTML='<strong></strong><span></span>';document.body.appendChild(msgToast);
+  var seenMessages=null,unread=0,msgTimer=0;
+  function markRead(){unread=0;btn.textContent='Чат';btn.classList.remove('ocUnread');btn.removeAttribute('aria-label');msgToast.hidden=true;if(msgTimer)clearTimeout(msgTimer);msgTimer=0;}
+  function noticeMessages(messages){
+    var ids=new Set(messages.map(function(m){return String(m.id||'');}).filter(Boolean));
+    if(seenMessages===null){seenMessages=ids;return;}
+    var fresh=messages.filter(function(m){return m.id&&!seenMessages.has(String(m.id))&&blocked.indexOf(m.player)<0&&!ownMessage(m);});
+    seenMessages=ids;
+    if(!fresh.length)return;
+    if(!box.hidden&&tab==='chat'){markRead();return;}
+    unread+=fresh.length;btn.textContent='Чат · '+unread;btn.classList.add('ocUnread');btn.setAttribute('aria-label','Чат: '+unread+' новых сообщений');
+    var last=fresh[fresh.length-1];msgToast.querySelector('strong').textContent=last.nick+' · новое сообщение';msgToast.querySelector('span').textContent=last.text||'';msgToast.hidden=false;
+    if(msgTimer)clearTimeout(msgTimer);msgTimer=setTimeout(function(){msgToast.hidden=true;msgTimer=0;},8000);
+  }
   function status(s){el('ocStatus').textContent=s;}
   function payload(action,extra){return Object.assign({oc:1,action:action,token:token,request:hex(16),nick:S.hname||'',platform:platform,ver:window.GAME_VERSION||'v247',lvl:S.level,depth:LV&&LV.depth||1},extra||{});}
   async function get(query){var ac=new AbortController(),timer=setTimeout(function(){ac.abort();},15000);try{var r=await fetch(endpoint+'?oc=1&'+query,{signal:ac.signal,cache:'no-store',credentials:'omit'});var d=await r.json();if(d.protocol!==1)throw Error('not_ready');return d;}finally{clearTimeout(timer);}}
+  var readyPromise=null;
+  function ensureReady(){if(!readyPromise)readyPromise=get('ready=1').catch(function(e){readyPromise=null;throw e;});return readyPromise;}
   var errors={self_report:'На собственное сообщение пожаловаться нельзя.',filter:'Сообщение отклонено: ругань или ссылка.',rate:'Слишком часто. Подождите немного.',nickname:'Ник не прошёл фильтр чата.',banned:'Доступ к ОЧ ограничен модератором.',length:'Введите от 1 до 280 символов.',busy:'Сервис занят. Повторите позже.',missing:'Сообщение уже удалено.',server:'Ошибка сервиса. Попробуйте позже.'};
   async function post(data){
-    await get('ready=1'); // Never send a token to the legacy universal ranking writer.
+    await ensureReady(); // Never send a token to the legacy universal ranking writer.
     var ac=new AbortController(),timer=setTimeout(function(){ac.abort();},15000);
     try{await fetch(endpoint,{method:'POST',mode:'no-cors',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data),signal:ac.signal});}finally{clearTimeout(timer);}
     for(var i=0;i<5;i++){if(i)await new Promise(function(resolve){setTimeout(resolve,1500);});var ack=(await get('receipt='+data.request)).receipt;if(ack){if(!ack.ok)throw Error(ack.error||'server');return ack;}}
@@ -9310,10 +9440,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function render(){
     clearOwnMute();
     var list=el('ocList'),bottom=list.scrollHeight-list.scrollTop-list.clientHeight<50,oldTop=list.scrollTop;list.replaceChildren();
-    el('ocOnline').textContent='Игроки онлайн · '+snapshot.online.length;el('ocForm').hidden=tab!=='chat'||!joined;
+    el('ocOnline').textContent='Недавно в игре · '+snapshot.online.length;el('ocForm').hidden=tab!=='chat'||!joined;
     el('ocOnline').classList.toggle('on',tab==='online');el('ocChat').classList.toggle('on',tab==='chat');
     var rows=tab==='online'?snapshot.online:snapshot.messages.filter(function(m){return blocked.indexOf(m.player)<0;});
-    if(!rows.length){var empty=document.createElement('p');empty.textContent=tab==='online'?'Пока нет участников онлайн.':'Пока нет сообщений.';list.appendChild(empty);}
+    if(tab==='online'){var note=document.createElement('small');note.textContent='Сервер видел этих игроков за последние 3 минуты. Статус обновляется примерно каждые 15 секунд.';list.appendChild(note);}
+    if(!rows.length){var empty=document.createElement('p');empty.textContent=tab==='online'?'Пока нет недавно активных игроков.':'Пока нет сообщений.';list.appendChild(empty);}
     rows.forEach(function(r){
       var row=document.createElement('div');row.className='ocRow';var title=document.createElement('strong');title.textContent=r.nick+' · #'+String(r.player||r.id).slice(-4);row.appendChild(title);
       var meta=document.createElement('small');meta.style.display='block';meta.textContent=tab==='online'?r.platform+' · '+r.ver+' · ур. '+r.lvl+' · глубина '+r.depth:r.platform+' · '+new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.appendChild(meta);
@@ -9328,15 +9459,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
     list.scrollTop=tab==='chat'&&bottom?list.scrollHeight:oldTop;
   }
-  async function refresh(){if(reading||document.hidden||!joined)return;reading=true;try{var next=await get('t='+Date.now());if(knownPlayers){next.online.forEach(function(r){if(r.id&&r.id!==ownId&&!knownPlayers.has(r.id))showJoin(r.nick);});}knownPlayers=new Set(next.online.map(function(r){return r.id;}).filter(Boolean));snapshot=next;render();status('Подключено · общий чат VK и itch.io');}catch(e){if(!joined)failure(e);else if(!box.hidden)failure(e);}finally{reading=false;nextRead=Date.now()+15000;}}
+  async function refresh(){if(reading||document.hidden||!joined)return;reading=true;try{var next=await get('t='+Date.now());if(knownPlayers){next.online.forEach(function(r){if(r.id&&r.id!==ownId&&!knownPlayers.has(r.id))showJoin(r.nick);});}knownPlayers=new Set(next.online.map(function(r){return r.id;}).filter(Boolean));noticeMessages(next.messages||[]);snapshot=next;render();status('Подключено · общий чат VK и itch.io');}catch(e){if(!joined)failure(e);else if(!box.hidden)failure(e);}finally{reading=false;nextRead=Date.now()+15000;}}
   async function beat(){if(!joined||!S.hname||document.hidden||Date.now()-lastBeat<60000)return;lastBeat=Date.now();try{await post(payload('beat'));}catch(e){if(!box.hidden)failure(e);}}
-  async function autoJoin(){if(joined||joining||!S.hname||Date.now()<nextJoinAttempt)return;joining=true;try{var first=await get('t='+Date.now());knownPlayers=new Set(first.online.map(function(r){return r.id;}).filter(Boolean));snapshot=first;var hello=await post(payload('beat'));if(hello&&hello.id)ownId=hello.id;joined=true;lastBeat=Date.now();render();if(!box.hidden)status('Вы автоматически подключены к общему чату.');refresh();}catch(e){nextJoinAttempt=Date.now()+30000;if(!box.hidden)failure(e);}finally{joining=false;}}
+  async function autoJoin(){if(joined||joining||!S.hname||Date.now()<nextJoinAttempt)return;joining=true;try{var first=await get('t='+Date.now());knownPlayers=new Set(first.online.map(function(r){return r.id;}).filter(Boolean));snapshot=first;noticeMessages(first.messages||[]);var hello=await post(payload('beat'));if(hello&&hello.id)ownId=hello.id;joined=true;lastBeat=Date.now();render();if(!box.hidden)status('Вы автоматически подключены к общему чату.');refresh();}catch(e){nextJoinAttempt=Date.now()+30000;if(!box.hidden)failure(e);}finally{joining=false;}}
   function close(){box.hidden=true;S.paused=wasPaused;btn.focus();}
-  btn.onclick=function(){wasPaused=S.paused;S.paused=true;input.down=false;input.camDrag=false;input.camKey=0;box.hidden=false;render();refresh();el('ocClose').focus();};el('ocClose').onclick=close;
+  btn.onclick=function(){wasPaused=S.paused;S.paused=true;input.down=false;input.camDrag=false;input.camKey=0;box.hidden=false;if(unread){tab='chat';markRead();}render();refresh();el('ocClose').focus();};el('ocClose').onclick=close;
+  msgToast.onclick=function(){tab='chat';btn.click();markRead();};
   box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){var controls=Array.from(box.querySelectorAll('button,input')).filter(function(x){return !x.disabled&&x.getClientRects().length;});var first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
   box.addEventListener('keyup',function(e){e.stopPropagation();});box.addEventListener('pointerdown',function(e){e.stopPropagation();});box.addEventListener('click',function(e){if(e.target===box)close();});
-  el('ocOnline').onclick=function(){tab='online';render();refresh();};el('ocChat').onclick=function(){tab='chat';render();refresh();};
-  el('ocForm').onsubmit=async function(e){e.preventDefault();if(busy||!joined)return;var text=el('ocText').value.trim();if(!text)return;busy=true;el('ocSend').disabled=true;status('Отправка…');if(!pending||pending.text!==text)pending=payload('say',{text:text});try{await post(pending);pending=null;el('ocText').value='';status('Отправлено');await refresh();}catch(err){if(errors[err.message])pending=null;failure(err);}finally{busy=false;el('ocSend').disabled=false;}};
+  el('ocOnline').onclick=function(){tab='online';render();refresh();};el('ocChat').onclick=function(){tab='chat';markRead();render();refresh();};
+  el('ocForm').onsubmit=async function(e){e.preventDefault();if(busy||!joined)return;var text=el('ocText').value.trim();if(!text)return;busy=true;el('ocSend').disabled=true;status('Отправка · ждём подтверждения сервера…');if(!pending||pending.text!==text)pending=payload('say',{text:text});try{await post(pending);pending=null;el('ocText').value='';status('Отправлено');await refresh();}catch(err){if(errors[err.message])pending=null;failure(err);}finally{busy=false;el('ocSend').disabled=false;}};
   setInterval(function(){autoJoin();beat();if(Date.now()>=nextRead)refresh();},5000);
 })();
 
@@ -10133,7 +10265,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function mute(on) { try { if (actx) { if (on) actx.suspend(); else actx.resume(); } } catch (e) {} }
   function show(fmt, ok, fail) {
     if (busy) return; busy = true; var was = S.paused; S.paused = true; mute(true);
-    var done = function (r) { busy = false; S.paused = was; mute(false); pre(fmt); if (r) ok && ok(); else fail && fail(); };
+    var done = function (r) { busy = false; S.paused = was; mute(false); pre(fmt); if (r) ok && ok(); else fail && fail(); if(fs&&window.__offerFullscreenReturn)window.__offerFullscreenReturn(); };
     READY[fmt] = false;
     var go = function () { try { B.send('VKWebAppShowNativeAds', { ad_format: fmt }).then(function (d) { done(!!(d && d.result)); }).catch(function (e) { lastErr = why(e); done(false); }); } catch (e) { done(false); } };
     var fs = document.fullscreenElement || document.webkitFullscreenElement;
