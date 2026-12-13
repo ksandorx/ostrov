@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.47</title>
+<title>Остров Заката — версия 1.2.48</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3597,8 +3597,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     } else if (wt === 5) {
       wb(new THREE.CylinderGeometry(0.035, 0.04, 0.9, 6), gd, 0, 0.35, 0.1); var gm = wb(new THREE.OctahedronGeometry(0.14, 0), HM(tc, { e: tc, ei: 0.9, r: 0.3 }), 0, 0.88, 0.1); gm.scale.y = 1.4; wb(new THREE.TorusGeometry(0.1, 0.02, 5, 10), gd, 0, 0.66, 0.1).rotation.x = Math.PI / 2;
     } else {
-      var gl = HM(wt === 6 ? 0xe8e0d0 : wt === 7 ? 0xc07a3a : 0x3a9a5a, { r: 0.7 }), ge = HM(tc, { e: tc, ei: 0.5, r: 0.5 });
-      wb(new THREE.IcosahedronGeometry(0.13, 0), gl, 0, -0.05, 0.1); wb(new THREE.TorusGeometry(0.1, 0.025, 5, 8), ge, 0, 0.05, 0.1).rotation.x = Math.PI / 2;
+      var glMat = HM(wt === 6 ? 0xe8e0d0 : wt === 7 ? 0xc07a3a : 0x3a9a5a, { r: 0.7 }), ge = HM(tc, { e: tc, ei: 0.5, r: 0.5 });
+      wb(new THREE.IcosahedronGeometry(0.13, 0), glMat, 0, -0.05, 0.1); wb(new THREE.TorusGeometry(0.1, 0.025, 5, 8), ge, 0, 0.05, 0.1).rotation.x = Math.PI / 2;
     }
     var pth = S.path || '', ax = pth === 'warrior' ? 0.5 : pth === 'mage' ? 0.42 : 0.34, ay = pth === 'warrior' ? 1.36 : pth === 'mage' ? 1.34 : 1.4;
     gvG = new THREE.Group(); pm.add(gvG);
@@ -3623,7 +3623,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       function ob(geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; ovG.add(m); return m; }
       if (gl && !ow && wt < 6) { var glm2 = tmat(gl, 0x8a6a40); ob(new THREE.CylinderGeometry(0.085, 0.07, 0.17, 7), glm2, 0.02, -0.12, 0.1).rotation.x = Math.PI / 2; ob(new THREE.IcosahedronGeometry(0.1, 0), glm2, 0.02, -0.12, 0.2); }
       if (!ow && wt >= 6) { var gl2 = HM(wt === 6 ? 0xe8e0d0 : wt === 7 ? 0xc07a3a : 0x3a9a5a, { r: 0.7 }); ob(new THREE.IcosahedronGeometry(0.13, 0), gl2, 0.02, -0.05, 0.12); ob(new THREE.TorusGeometry(0.1, 0.025, 5, 8), HM(tc, { e: tc, ei: 0.5 }), 0.02, 0.05, 0.12).rotation.x = Math.PI / 2; }
-      else {
+      else if (ow) {
         var oc = RCOLN[ow.tier], k2 = otOf(ow).kind, om = HM(ow.tier >= 3 ? oc : 0xb8c0d0, { r: 0.35, m: 0.6, e: ow.tier >= 3 ? oc : 0, ei: ow.tier >= 3 ? 0.3 : 0 });
         if (k2 === 'shield') { var sh2 = ob(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 10), om, 0, 0, 0.1); sh2.rotation.x = Math.PI / 2; ob(new THREE.TorusGeometry(0.33, 0.04, 5, 12), gd, 0, 0, 0.14); ob(new THREE.OctahedronGeometry(0.1, 0), HM(oc, { e: oc, ei: 0.8 }), 0, 0, 0.19); }
         else if (k2 === 'dual' && ow.ot === 4) { ovG.userData.dual = true; ob(new THREE.CylinderGeometry(0.035, 0.04, 0.8, 6), gd, 0, -0.1, 0.55).rotation.x = Math.PI / 2; ob(new THREE.OctahedronGeometry(0.12, 0), HM(oc, { e: oc, ei: 0.9 }), 0, -0.1, 1.0); }
@@ -9300,8 +9300,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.47';
+   var VERSION = '1.2.48';
   var LOG = [
+    ['1.2.48', '14 декабря 2026', ['Исправлена загрузка персонажа с перчатками и пустой левой рукой.', 'Исправлено отображение перчаток с дальнобойным оружием.']],
     ['1.2.47', '14 декабря 2026', ['Защищено сохранение при запуске и смене режимов.', 'Добавлено восстановление доступных резервных копий персонажа.']],
      ['1.2.46', '13 декабря 2026', ['Книги помечены по назначению; фолианты экипировки требуют явной кнопки.', 'Торговец показывает сравнение по одному нажатию.', 'Карта позволяет перейти к пройденным сюжетным точкам и яснее показывает кристаллы.']],
      ['1.2.45', '13 декабря 2026', ['Товары торговца получили изображения и подсказки: оружие и броня сравниваются с надетыми вещами.', 'Старые сообщения чата можно скрыть на своём устройстве и вернуть обратно.']],
@@ -9484,7 +9485,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if(msgTimer)clearTimeout(msgTimer);msgTimer=setTimeout(function(){msgToast.hidden=true;msgTimer=0;},8000);
   }
   function status(s){el('ocStatus').textContent=s;}
-  function payload(action,extra){return Object.assign({oc:1,action:action,token:token,request:hex(16),nick:S.hname||'',platform:platform,ver:window.GAME_VERSION||'v247',lvl:S.level,depth:LV&&LV.depth||1},extra||{});}
+  function payload(action,extra){return Object.assign({oc:1,action:action,token:token,request:hex(16),nick:S.hname||'',platform:platform,ver:window.GAME_VERSION||'v248',lvl:S.level,depth:LV&&LV.depth||1},extra||{});}
   async function get(query){var ac=new AbortController(),timer=setTimeout(function(){ac.abort();},15000);try{var r=await fetch(endpoint+'?oc=1&'+query,{signal:ac.signal,cache:'no-store',credentials:'omit'});var d=await r.json();if(d.protocol!==1)throw Error('not_ready');return d;}finally{clearTimeout(timer);}}
   var readyPromise=null;
   function ensureReady(){if(!readyPromise)readyPromise=get('ready=1').catch(function(e){readyPromise=null;throw e;});return readyPromise;}
