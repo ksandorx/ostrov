@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.33</title>
+<title>Остров Заката — версия 1.2.36</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -861,11 +861,15 @@ html:not(.startup-ready) body{background-size:contain}
 #charPanel .bagfilt { flex-wrap:wrap; gap:4px; }
 #charPanel .bagacts { border:0; background:none; padding:0; margin:0 0 7px; }
 #charPanel .bagacts .btn { font-size:calc(11px * var(--invfont,1)); padding:5px 7px; }
-#charPanel .invQuick { display:grid; gap:7px; margin-bottom:11px; padding-bottom:11px; border-bottom:1px solid #9a6429; }
-#charPanel .invQuick .btn { width:100%; min-height:50px; border:2px solid #d08724; border-radius:7px; background:linear-gradient(180deg,#9f520f,#54240b); box-shadow:inset 0 0 0 1px #ffd27b,0 0 10px #d46b1470; color:#ffe9ba; font:bold calc(18px * var(--invfont,1)) Georgia,serif; text-shadow:0 2px 2px #2b1107; }
-#charPanel .invQuick .btn:first-child { background:linear-gradient(180deg,#e99324,#a3470c 55%,#5f2208); border-color:#ffc45b; }
+#charPanel .bagacts .invMore { width:100%; }
+#charPanel .bagacts .invMore > summary { width:auto; display:inline-flex; min-height:30px; align-items:center; }
+#charPanel .bagacts .invMoreBody { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; padding:7px; border:1px solid #634523; border-radius:7px; background:#120d09; }
+#charPanel .invQuick { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-bottom:11px; padding:0 0 11px; border-bottom:1px solid #9a6429; }
+#charPanel .invQuick .quickTitle { grid-column:1/-1; margin:0 0 1px; color:#f0c77e; font:bold 13px Georgia,serif; letter-spacing:.08em; text-transform:uppercase; }
+#charPanel .invQuick .btn { width:100%; min-width:0; min-height:44px; padding:5px 6px; border:1px solid #a87539; border-radius:7px; background:linear-gradient(180deg,#51341e,#24170f); box-shadow:inset 0 0 0 1px #6a4828; color:#f5dfb8; font:bold calc(13px * var(--invfont,1)) Georgia,serif; text-shadow:0 1px 2px #160c06; }
+#charPanel .invQuick .btn.primary { background:linear-gradient(180deg,#e99324,#a3470c 55%,#5f2208); border-color:#ffc45b; color:#fff1cf; }
 #charPanel .invQuick .btn:disabled { opacity:.55; filter:saturate(.55); box-shadow:none; }
-#charPanel .invQuick .quickIcon { width:27px; height:27px; object-fit:cover; vertical-align:middle; border-radius:3px; margin-right:5px; box-shadow:0 0 7px #f6a125; }
+#charPanel .invQuick .quickIcon { display:none; }
 #charPanel .detail { border:0; border-radius:4px; background:none; box-shadow:none; padding:6px 2px; font-size:calc(13px * var(--invfont,1)); }
 #charPanel .detail .nm { font:bold calc(18px * var(--invfont,1)) Georgia,serif; }
 #charPanel .detail .sub,#charPanel .detail .note,#charPanel .dhint { font-size:calc(12px * var(--invfont,1)); }
@@ -2025,16 +2029,59 @@ html:not(.startup-ready) body{background-size:contain}
       if (i === 3) roof.rotation.z = -0.22;
       W(house); addObs(x,z,1.45);
     });
-    var villagerMats = [new THREE.MeshStandardMaterial({ color: 0x6a4438, roughness: 1 }), new THREE.MeshStandardMaterial({ color: 0x435b43, roughness: 1 })];
-    var villagerSkin = new THREE.MeshStandardMaterial({ color: 0xd1a27d, roughness: 1 });
-    var villagerCloth = new THREE.CylinderGeometry(0.28,0.4,0.85,7), villagerHead = new THREE.SphereGeometry(0.25,10,8), villagerLeg = new THREE.CylinderGeometry(0.1,0.12,0.48,6), villagerHood = new THREE.ConeGeometry(0.29,0.38,7);
-    villagerMats.forEach(track); track(villagerSkin); track(villagerCloth); track(villagerHead); track(villagerLeg); track(villagerHood);
+    var npcM = {
+      elder: new THREE.MeshStandardMaterial({color:0x80503b,roughness:0.94,flatShading:true}),
+      robe: new THREE.MeshStandardMaterial({color:0xc2a27d,roughness:0.98,flatShading:true}),
+      trim: new THREE.MeshStandardMaterial({color:0xb78342,roughness:0.72,flatShading:true}),
+      skin: new THREE.MeshStandardMaterial({color:0xd9a77d,roughness:0.95,flatShading:true}),
+      hair: new THREE.MeshStandardMaterial({color:0xe1d7c5,roughness:1,flatShading:true}),
+      beard: new THREE.MeshStandardMaterial({color:0xd5c8b0,roughness:1,flatShading:true}),
+      scout: new THREE.MeshStandardMaterial({color:0x53634b,roughness:1,flatShading:true}),
+      quilt: new THREE.MeshStandardMaterial({color:0x76513a,roughness:0.95,flatShading:true}),
+      dark: new THREE.MeshStandardMaterial({color:0x342820,roughness:1,flatShading:true}),
+      boot: new THREE.MeshStandardMaterial({color:0x493327,roughness:0.95,flatShading:true}),
+      metal: new THREE.MeshStandardMaterial({color:0x8b704b,metalness:0.25,roughness:0.7,flatShading:true}),
+      lantern: new THREE.MeshBasicMaterial({color:0xffbd62}),
+      eye: new THREE.MeshBasicMaterial({color:0x30251d}),
+      hairScout: new THREE.MeshStandardMaterial({color:0x49352c,roughness:1,flatShading:true})
+    };
+    Object.keys(npcM).forEach(function(k){track(npcM[k]);});
+    var npcG = {
+      tunic:new THREE.CylinderGeometry(0.25,0.38,0.8,9), coat:new THREE.CylinderGeometry(0.18,0.43,0.92,8), head:new THREE.SphereGeometry(0.225,12,10),
+      neck:new THREE.CylinderGeometry(0.09,0.11,0.18,8), upperArm:new THREE.CylinderGeometry(0.085,0.115,0.36,8), foreArm:new THREE.CylinderGeometry(0.07,0.085,0.32,8),
+      hand:new THREE.SphereGeometry(0.085,8,7), leg:new THREE.CylinderGeometry(0.09,0.105,0.37,8), boot:new THREE.BoxGeometry(0.19,0.13,0.29),
+      hair:new THREE.SphereGeometry(0.24,10,8), beard:new THREE.ConeGeometry(0.14,0.34,8), cape:new THREE.ConeGeometry(0.34,0.84,8),
+      eye:new THREE.SphereGeometry(0.027,7,6), nose:new THREE.SphereGeometry(0.052,7,6), belt:new THREE.BoxGeometry(0.55,0.09,0.42), buckle:new THREE.BoxGeometry(0.1,0.12,0.04),
+      hood:new THREE.ConeGeometry(0.25,0.3,8), lanternFrame:new THREE.BoxGeometry(0.22,0.29,0.18), lanternPane:new THREE.BoxGeometry(0.14,0.19,0.12), lanternLoop:new THREE.TorusGeometry(0.065,0.014,5,8), staff:new THREE.CylinderGeometry(0.025,0.035,0.94,6),
+      palm:new THREE.SphereGeometry(0.105,8,7), scarf:new THREE.TorusGeometry(0.15,0.055,6,9)
+    };
+    Object.keys(npcG).forEach(function(k){track(npcG[k]);});
+    function npcMesh(g,geo,mat,x,y,z,sx,sy,sz){var m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(sx!==undefined)m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
+    function makeVillager(kind){
+      var elder=kind==='elder', g=new THREE.Group(), model=new THREE.Group(); g.add(model);
+      var coatMat=elder?npcM.robe:npcM.quilt, tunicMat=elder?npcM.elder:npcM.scout;
+      npcMesh(model,npcG.tunic,tunicMat,0,0.88,0);
+      if(elder){npcMesh(model,npcG.coat,npcM.robe,0,0.69,-0.035);var cape=npcMesh(model,npcG.cape,npcM.elder,0,0.77,-0.22);cape.scale.set(1,1,0.7);}
+      else {npcMesh(model,npcG.coat,npcM.scout,0,0.72,-0.04);npcMesh(model,npcG.scarf||new THREE.TorusGeometry(0.15,0.055,6,9),npcM.scout,0,1.32,0);}
+      npcMesh(model,npcG.belt,npcM.dark,0,0.58,0.015);npcMesh(model,npcG.buckle,npcM.trim,0,0.58,0.23);
+      npcMesh(model,npcG.neck,npcM.skin,0,1.32,0);
+      npcMesh(model,npcG.head,npcM.skin,0,1.57,0);
+      npcMesh(model,npcG.nose,npcM.skin,0,1.55,0.207);
+      [-1,1].forEach(function(side){npcMesh(model,npcG.eye,npcM.eye,side*0.076,1.59,0.198);});
+      if(elder){npcMesh(model,npcG.hair,npcM.hair,0,1.72,-0.055,1.04,0.66,0.95);npcMesh(model,npcG.beard,npcM.beard,0,1.36,0.17,1,1,0.82);}
+      else {npcMesh(model,npcG.hair,npcM.hairScout,0,1.72,-0.055,1.02,0.53,0.95);npcMesh(model,npcG.hood,npcM.scout,0,1.81,-0.02);npcMesh(model,npcG.hairScout,npcM.hairScout,-0.2,1.51,-0.025,0.34,0.72,0.5);}
+      var legs=[],arms=[];
+      [-1,1].forEach(function(side){
+        var legRoot=new THREE.Group();legRoot.position.set(side*0.15,0.48,0);model.add(legRoot);npcMesh(legRoot,npcG.leg,npcM.dark,0,-0.16,0);npcMesh(legRoot,npcG.boot,npcM.boot,0,-0.36,0.075);legs.push(legRoot);
+        var arm=new THREE.Group();arm.position.set(side*0.31,1.2,0);model.add(arm);npcMesh(arm,npcG.upperArm,coatMat,0,-0.19,0);npcMesh(arm,npcG.foreArm,elder?npcM.robe:npcM.scout,0,-0.5,0.015);npcMesh(arm,npcG.hand,npcM.skin,0,-0.69,0.035);arms.push(arm);
+      });
+      var lantern=null;
+      if(elder){arms[0].rotation.x=-0.08;arms[1].rotation.x=-0.95;npcMesh(arms[0],npcG.staff,npcM.trim,0,-0.8,0.04);npcMesh(arms[1],npcG.palm,npcM.skin,0,-0.7,0.12,1.2,0.58,0.72);}
+      else {arms[0].rotation.x=-0.32;arms[1].rotation.x=0.12;lantern=new THREE.Group();lantern.position.set(0,-0.78,0.08);arms[0].add(lantern);npcMesh(lantern,npcG.lanternFrame,npcM.metal,0,0,0);npcMesh(lantern,npcG.lanternPane,npcM.lantern,0,0,0.014);var loop=new THREE.Mesh(npcG.lanternLoop,npcM.metal);loop.position.y=0.18;lantern.add(loop);}
+      g.userData.villager=true;g.userData.npcAnim={model:model,legs:legs,arms:arms,lantern:lantern,kind:kind,phase:Math.random()*6.28,baseY:0,baseHeadY:model.position.y};return g;
+    }
     [[-2.6,3.8,'Староста','elder'],[2.5,-3.3,'Дозорный','scout']].forEach(function (v, i) {
-      var x=FIRE.x+v[0], z=FIRE.z+v[1], y=H(x,z), body=new THREE.Group(); body.position.set(x,y,z); body.rotation.y=Math.atan2(FIRE.x-x,FIRE.z-z);
-      var coat=new THREE.Mesh(villagerCloth,villagerMats[i]), head=new THREE.Mesh(villagerHead,villagerSkin), hood=new THREE.Mesh(villagerHood,villagerMats[i]); coat.position.y=0.76; head.position.y=1.38; hood.position.y=1.66;
-      body.add(coat,head,hood);
-      [-0.17,0.17].forEach(function(dx){var leg=new THREE.Mesh(villagerLeg,doorMat);leg.position.set(dx,0.24,0);body.add(leg);});
-      body.userData.villager=true; W(body);
+      var x=FIRE.x+v[0], z=FIRE.z+v[1], y=H(x,z), body=makeVillager(v[3]); body.position.set(x,y,z); body.rotation.y=Math.atan2(FIRE.x-x,FIRE.z-z);body.userData.npcAnim.baseY=y;W(body);
       var tag=document.createElement('div'); tag.className='ctag'; tag.style.color=i?'#b8e3c2':'#ffe0a0'; tag.textContent=v[2]+' · поговорить'; $('floaters').appendChild(tag);
       villageNpcs.push({g:body,x:x,y:y,z:z,name:v[2],kind:v[3],tag:tag});
     });
@@ -2196,7 +2243,8 @@ html:not(.startup-ready) body{background-size:contain}
     track(flagMat); tentMats.forEach(track);
     campLabelRoot = $('floaters'); camps = [];
     P.sites.forEach(function (st, i) {
-      var lvl = enemyLvl(P.depth, i) + (GAME_MODE !== 'travel' ? [0,2,5,9,15][i % 5] : 0), boss = i === P.sites.length - 1;
+      var campSteps = [0,2,5,9,15], campScale = Math.min(1, Math.max(0, (P.depth - 1) / 15));
+      var lvl = enemyLvl(P.depth, i) + (GAME_MODE !== 'travel' ? Math.round(campSteps[i % 5] * campScale) : 0), boss = i === P.sites.length - 1;
       var c = { idx: i, lvl: lvl, name: b.names[i % b.names.length], x: st.x, z: st.z, y: H(st.x, st.z), total: P.totals[i], boss: false, goblins: [], cleared: false, ease: easeAt(P.depth, i, P.sites.length) };
       if (P.largeRegion) c.story = FRONTIER_STORIES[i] || '';
       var g = new THREE.Group(); g.position.set(c.x, c.y, c.z); g.rotation.y = rand() * 6.28;
@@ -3076,7 +3124,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (id.indexOf('s:') === 0) return btn('fromstash', id.slice(2), 'В рюкзак', 'go');
     if (id.indexOf('b:') === 0) return btn('lockbag', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + btn('tostash', id.slice(2), 'В сундук') + (it.aff && it.aff.length ? btn('cube', id.slice(2), '⬡ Куб') : '') + btn('equip', id.slice(2), 'Надеть', 'go') + (canDual(it) && !(S.eq.weapon && wtOf(S.eq.weapon).two) ? btn('equipoff', id.slice(2), 'В левую руку') : '') + (it.slot === 'off' && OT[it.ot || 0] && OT[it.ot || 0].kind === 'dual' ? btn('equipto', id.slice(2) + '|weapon', 'В правую руку') + btn('equipoff', id.slice(2), 'В левую руку') : '') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.', '', it.lock);
     var cost = sharpCost(it);
-    return btn('lockitem', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + (it.lock ? '' : btn('unequip', id.slice(2), 'Снять')) + (it.plus < 10 ? btn('sharpen', id.slice(2), 'Заточить · ' + cost + ' з.', 'go', S.gold < cost) : '');
+    return btn('lockitem', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + (it.lock ? '' : btn('unequip', id.slice(2), 'Снять'));
   }
   var newGameArmed = false, bagFilter = 'all', bagSub = '';
   function bagSubKey(b) { return b.slot === 'weapon' ? 'w' + (b.wt || 0) : b.slot === 'off' ? 'o' + (b.ot || 0) : b.slot; }
@@ -3130,7 +3178,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var whites = 0, blues = 0; S.bag.forEach(function (q) { if (!q.lock && q.plus === 0 && q.slot !== 'bagup' && !q.book) { if (q.tier === 0) whites++; if (q.tier <= 1) blues++; } });
     $('selActs').innerHTML = selActsHTML();
     var learnN = S.bag.filter(canLearnBook).length, junkN = junkPreview()[0];
-    $('invQuick').innerHTML = btn('learnall', 0, '<img class="quickIcon" src="' + INV_ART.book_sun + '" alt=""> Изучить все книги · ' + learnN, 'go', !learnN) + btn('junk', 0, '◆ Продать хлам · ' + junkN, '', !junkN);
+    var betterN = S.bag.filter(function(q){ if(!q || q.book || q.slot==='bagup') return false; var cur=eqCur(q); return !q.lock && (!cur || itemScore(q)>itemScore(cur)*1.001); }).length;
+    var selectedSlot = S.sel.indexOf('e:')===0 ? S.sel.slice(2) : '', selectedGear = selectedSlot ? S.eq[selectedSlot] : null;
+    var sharpLabel = 'Заточить выбранную вещь';
+    var sharpDisabled = true;
+    if(selectedGear){ var selectedCost=sharpCost(selectedGear); sharpLabel='Заточить · '+selectedCost+' з.'; sharpDisabled=!!selectedGear.lock || selectedGear.plus>=10 || S.gold<selectedCost; }
+    $('invQuick').innerHTML = '<div class="quickTitle">Быстрые действия</div>' +
+      btn('learnall', 0, '📖 Изучить книги · ' + learnN, learnN ? 'go primary' : '', !learnN) +
+      btn('junk', 0, '◆ Продать хлам · ' + junkN, '', !junkN) +
+      btn('equipbest', 0, '🛡 Надеть лучшее' + (betterN ? ' · ' + betterN : ''), betterN ? 'primary' : '', !betterN) +
+      btn('sharpen', selectedSlot || '', '⚒ ' + sharpLabel, selectedGear ? 'primary' : '', sharpDisabled);
     var alls = 0; S.bag.forEach(function (q) { if (!q.lock && (q.slot !== 'bagup' || S.bagMax >= BAG_CAP) && !q.book && q.plus === 0) alls++; });
     var yels = 0; S.bag.forEach(function (q) { if (!q.lock && q.plus === 0 && q.slot !== 'bagup' && !q.book && q.tier <= 2) yels++; });
     if (sellMode) {
@@ -3138,7 +3195,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       $('bagActs').innerHTML = btn('sellmarked', 0, 'Продать выбранные (' + ml.length + ') · ' + mg + ' з.', 'go', !ml.length) +
         btn('markt', 0, 'Отметить белые') + btn('markt', 1, 'белые и синие') + btn('markt', 2, 'включая жёлтые') + btn('markclr', 0, 'Сбросить') + btn('sellmode', 0, 'Готово');
     } else {
-      $('bagActs').innerHTML = btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('sort', 0, 'Сортировать', '', S.bag.length < 2) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + '<details class="invMore"><summary class="btn sm">Действия ▾</summary><div class="invMoreBody">' + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать мусор (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('junk', 0, 'Убрать мусор (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
+      $('bagActs').innerHTML = '<details class="invMore"><summary class="btn sm">Дополнительные действия ▾</summary><div class="invMoreBody">' + btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('sort', 0, 'Сортировать', '', S.bag.length < 2) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать хлам (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
     }
     if (bagFilter === 'stash') $('bagActs').innerHTML = btn('allbag', 0, 'Всё из сундука в рюкзак', 'go', !S.stash.length) + btn('allstash', 0, 'Всё незакреплённое в сундук', '', !S.bag.length) + '<span class="note" style="margin:0">Нажми вещь, затем «В сундук» или «В рюкзак». Закреплённые 🔒 остаются в рюкзаке.</span>';
     else if (sellMode) $('bagActs').innerHTML += btn('allstash', 0, 'Всё в сундук', '', !S.bag.length);
@@ -3237,7 +3294,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (act === 'junk') { var jp = junkPreview(); if (jp[0] && sellConfirm('junk', jp[0], jp[1])) sellJunk(); }
     else if (act === 'markjunk') { sellMode = true; marks = {}; S.bag.forEach(function (q, i) { if (isJunk(q)) marks['b:' + i] = 1; }); toast('Отмечено на продажу. Лишнее можно снять нажатием, затем «Продать выбранные»', '#e0b04a'); }
     else if (act === 'sellup') { var sp = sellPreview(+v); if (sp[0] && (v === '0' || sellConfirm('sellup:' + v, sp[0], sp[1]))) sellUpTo(+v); }
-    else if (act === 'equipbest') return;
+    else if (act === 'equipbest') equipBest(false);
     else if (act === 'autoequip') return;
     else if (act === 'sellmode') { sellMode = v === '1'; marks = {}; }
     else if (act === 'markt') { marks = {}; S.bag.forEach(function (q, i) { if (!q.lock && q.slot !== 'bagup' && !q.book && q.plus === 0 && q.tier <= +v) marks['b:' + i] = 1; }); }
@@ -8143,7 +8200,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function showJoy(on) { joyEl.style.display = on ? 'block' : 'none'; if (on) { joyEl.style.left = joy.ox + 'px'; joyEl.style.top = joy.oy + 'px'; moveJoy(0, 0); } }
   function moveJoy(x, y) { joyKnob.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
   if (isMobile) {
-    var attackButton = document.createElement('button'); attackButton.id = 'mobileAttack'; attackButton.type = 'button'; attackButton.textContent = '⚔ Удар';
+    var attackButton = document.createElement('button'); attackButton.id = 'mobileAttack'; attackButton.type = 'button'; attackButton.textContent = '⚔ Атаковать'; attackButton.setAttribute('aria-label', 'Атаковать ближайшую цель'); attackButton.title = 'Атаковать ближайшую цель';
     attackButton.style.cssText = 'position:fixed;right:16px;bottom:150px;z-index:35;width:86px;height:68px;border-radius:20px;border:2px solid #e5aa66;background:#442417ed;color:#fff4db;font:bold 17px sans-serif;box-shadow:0 3px 14px #000a;touch-action:manipulation';
     document.body.appendChild(attackButton);
     attackButton.addEventListener('pointerdown', function(e){e.stopPropagation();});
@@ -8151,8 +8208,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       e.stopPropagation(); if (S.paused || S.dead || transitioning) return;
       var best=null, dist=Infinity;
       for(var i=0;i<goblins.length;i++){var g=goblins[i];if(g.dead)continue;var d=Math.hypot(g.x-player.x,g.z-player.z);if(d<dist){best=g;dist=d;}}
-      if(best && dist<18){player.target=best;player.dest=null;player.pending=null;input.mode='attack';}
-      else toast('Врагов рядом нет', '#ffd36b');
+      if(best && dist<24){player.target=best;player.dest=null;player.pending=null;input.mode='attack';}
+      else toast('Рядом нет врагов', '#ffd36b');
     });
   }
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -8701,6 +8758,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (!reduce && clouds.visible) clouds.rotation.y += dt * 0.004;
     for (i = 0; i < mineGlows.length; i++) mineGlows[i].material.opacity = (0.7 + Math.sin(t * 9 + i * 2) * 0.12) * (0.75 + mix * 0.25);
     for (i = 0; i < hubLamps.length; i++) hubLamps[i].material.opacity = 0.75 + Math.sin(t * 5 + i * 2) * 0.15;
+    villageNpcs.forEach(function(npc){var a=npc.g.userData.npcAnim;if(!a)return;var q=t+a.phase;a.model.position.y=0.018+Math.sin(q*2.1)*0.018;a.model.rotation.z=Math.sin(q*1.15)*0.014;if(a.kind==='elder'){a.arms[1].rotation.x=-0.92+Math.sin(q*1.45)*0.16;a.legs[0].rotation.x=Math.sin(q*0.8)*0.018;}else{a.arms[0].rotation.z=-0.12+Math.sin(q*1.3)*0.035;if(a.lantern){a.lantern.rotation.z=Math.sin(q*1.6)*0.09;a.lantern.rotation.x=Math.sin(q*1.1)*0.035;}a.model.rotation.y=Math.sin(q*0.55)*0.025;}});
     for (i = 0; i < camps.length; i++) {
       var c = camps[i]; c.flag.rotation.y = Math.sin(t * 2 + i) * 0.35;
       if (!c.cleared) { c.flame.scale.set(1, 1 + Math.sin(t * 12 + i) * 0.2, 1); c.glow.material.opacity = 0.65 + Math.sin(t * 8 + i) * 0.15; }
@@ -9029,8 +9087,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-  var VERSION = '1.2.33';
+  var VERSION = '1.2.36';
   var LOG = [
+    ['1.2.36', '13 декабря 2026', ['Перерисованы Староста и Дозорный: лица, волосы, одежда и разные силуэты.', 'Добавлены лёгкие движения ожидания, повороты головы, жест Старосты и качание фонаря Дозорного.']],
+    ['1.2.35', '13 декабря 2026', ['В инвентаре собраны четыре главных действия: изучить книги, продать хлам, надеть лучшее и заточить выбранную надетую вещь.', 'Второстепенные действия с рюкзаком убраны в раскрываемое меню.']],
+    ['1.2.34', '13 декабря 2026', ['Перебалансированы первые глубины: на первой враги 1–3 уровня, босс около 4 уровня; на второй враги растут постепенно.', 'На смартфонах добавлена явная кнопка «Атаковать ближайшего».']],
     ['1.2.33', '13 декабря 2026', ['Общий герой сохраняет вещи, уровень и навыки при смене режимов.', 'На телефоне добавлена кнопка удара и исправлено масштабирование камеры двумя пальцами.', 'Доступен черновой пролог и сюжетная карта.']],
     ['1.2.31', '10 декабря 2026', ['Начать сюжет теперь запускает чистый пролог с созданием героя; прежнее сохранение остаётся в резерве.', 'На ПК добавлено движение WASD и стрелками вверх/вниз.']],
     ['1.2.30', '10 декабря 2026', ['Карта больше не предлагает прямой переход к далёкой открытой точке, которую игра ещё не разрешает посетить.', 'Такие области видны на карте и отмечены как доступные через сюжетный портал.']],
