@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.49</title>
+<title>Остров Заката — версия 1.2.50</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2378,7 +2378,7 @@ html:not(.startup-ready) body{background-size:contain}
   }
 
   /* ================= ПОРТАЛ ================= */
-  var portal = null, returnPortal = null;
+  var portal = null;
   function buildPortal() {
     var pp = P.portal, b = P.b, g = new THREE.Group(), y0 = H(pp.x, pp.z);
     g.position.set(pp.x, y0, pp.z); g.rotation.y = Math.atan2(P.hub.x - pp.x, P.hub.z - pp.z);
@@ -2515,42 +2515,6 @@ html:not(.startup-ready) body{background-size:contain}
     if (!portal || portal.active) return;
     portal.active = true; portal.beam.visible = true;
   }
-  function buildReturnPortal() {
-    var depth=P.depth;
-    if (GAME_MODE==='travel' || ARENA_REQ || P.world || !depth || depth<2 || !P.portal || isDragonDepth(depth)) return;
-    var pp=P.portal, dx=pp.x-P.hub.x, dz=pp.z-P.hub.z, len=Math.max(1,Math.hypot(dx,dz));
-    var x=0,z=0, angle=Math.atan2(dx,-dz), clear=false;
-    for(var ri=0;ri<12;ri++){var a=angle+ri*6.283/12,tx=clamp(pp.x+Math.cos(a)*7,-HALF+6,HALF-6),tz=clamp(pp.z+Math.sin(a)*7,-HALF+6,HALF-6);clear=true;
-      for(var ci=0;ci<camps.length;ci++)if(Math.hypot(tx-camps[ci].x,tz-camps[ci].z)<6.5){clear=false;break;}
-      if(clear&&P.altar&&Math.hypot(tx-P.altar.x,tz-P.altar.z)<6.5)clear=false;
-      if(clear){x=tx;z=tz;break;}
-    }
-    if(!clear){x=clamp(pp.x-dz/len*7,-HALF+6,HALF-6);z=clamp(pp.z+dx/len*7,-HALF+6,HALF-6);}
-    var y0=H(x,z);
-    var g=new THREE.Group(), stone=new THREE.MeshStandardMaterial({color:0x555967,roughness:.82,metalness:.18,flatShading:true});
-    track(stone); g.position.set(x,y0,z); g.rotation.y=Math.atan2(P.hub.x-x,P.hub.z-z);
-    var add=function(geo,mat,px,py,pz){var m=new THREE.Mesh(geo,mat);m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;};
-    add(new THREE.CylinderGeometry(2.4,2.8,.28,10),stone,0,.14,0);
-    add(new THREE.BoxGeometry(.52,3.8,.55),stone,-1.55,2,0); add(new THREE.BoxGeometry(.52,3.8,.55),stone,1.55,2,0);
-    add(new THREE.BoxGeometry(3.8,.5,.55),stone,0,3.85,0);
-    var ringMat=new THREE.MeshStandardMaterial({color:0x6abbd8,emissive:0x2d9ec4,emissiveIntensity:1.15,metalness:.4,roughness:.3});track(ringMat);
-    add(new THREE.TorusGeometry(1.45,.16,8,28),ringMat,0,2.45,0);
-    var discMat=new THREE.MeshBasicMaterial({color:0x58bce0,transparent:true,opacity:.32,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});track(discMat);
-    add(new THREE.CircleGeometry(1.34,32),discMat,0,2.45,0);
-    var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x55caff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.42}));glow.scale.set(6,6,1);glow.position.y=2.5;g.add(glow);
-    var light=new THREE.PointLight(0x55caff,1.5,18,2);light.position.set(0,2.4,1);g.add(light);
-    W(g); addObs(x-1.55,z,.5); addObs(x+1.55,z,.5);
-    returnPortal={g:g,x:x,z:z,y:y0,ringMat:ringMat,discMat:discMat,glow:glow,light:light,act:1,target:Math.max(1,depth-1)};
-  }
-  function enterReturnPortal() {
-    if (!returnPortal || transitioning || S.dead || S.paused) return;
-    var dest=returnPortal.target, state=expeditionState();
-    if (!state.anchors[dest] && dest !== state.back) { toast('Сначала откройте глубину '+dest+'.','#ffd36b'); return; }
-    depthRequested=true; sfx('portal'); addRing(returnPortal.x,returnPortal.y,returnPortal.z,0x55caff,5,.9);
-    player.dest=null; player.target=null; input.down=false;
-    state.back=LV.depth; saveGame(); startLevel(dest,false);
-  }
-
   /* ================= ЧАСТИЦЫ ВОЗДУХА: светлячки, споры, снег, угли ================= */
   var motes = null, moteMat = null, moteGeo = null, motePos = null, moteBase = [];
   function buildMotes() {
@@ -2616,7 +2580,7 @@ html:not(.startup-ready) body{background-size:contain}
     if (frontierCrystal && frontierCrystal.tag) frontierCrystal.tag.remove(); regionFinds.forEach(function(f){if(f.tag)f.tag.remove();}); regionFinds=[];
     if (outpost && outpost.tag) outpost.tag.remove();
     camps = []; obstacles = []; pgrid = {};
-    portal = null; returnPortal = null; altar = null; frontierCrystal = null; outpost = null; mineLight = null; mineGlows = []; flames = []; fireLight = null; winMat = winLight = lanternLight = lanternGlow = null; liquidMesh = liquidMat = null; motes = moteMat = null; hubLamps = [];
+    portal = null; altar = null; frontierCrystal = null; outpost = null; mineLight = null; mineGlows = []; flames = []; fireLight = null; winMat = winLight = lanternLight = lanternGlow = null; liquidMesh = liquidMat = null; motes = moteMat = null; hubLamps = [];
   }
   function genLevel(depth) {
     disposeLevel();
@@ -2644,7 +2608,7 @@ html:not(.startup-ready) body{background-size:contain}
     if (ARENA_REQ) { var hm = 0; for (i = 0; i < HG.length; i++) hm += HG[i]; hm /= HG.length; for (i = 0; i < HG.length; i++) HG[i] = hm + (HG[i] - hm) * 0.25; }
     worldRoot = new THREE.Group(); scene.add(worldRoot);
     buildTerrain(); buildLiquid();
-    buildHub(); buildMine(); buildCamps(n); buildPortal(); if(!castleScene && !completedStoryRegion) buildAltar(); if(frontierMission) buildFrontierCrystal(); if(largeCoastalRegion) buildFrontierFinds(); if(outpostMission) buildOutpost(); if(!castleScene) buildPets(); buildReturnPortal();
+    buildHub(); buildMine(); buildCamps(n); buildPortal(); if(!castleScene && !completedStoryRegion) buildAltar(); if(frontierMission) buildFrontierCrystal(); if(largeCoastalRegion) buildFrontierFinds(); if(outpostMission) buildOutpost(); if(!castleScene) buildPets();
     b.props.forEach(function (pr) { scatter(pr[0], Math.max(2, Math.round(pr[1] * (b.kind === 'cave' ? 1.7 : 1) * 0.21 * (HALF * HALF / 1764) * (P.largeRegion ? 0.45 : 1) * (isMobile ? 0.7 : 1) * (ARENA_REQ ? 0.35 : 1))), paletteFor(pr[0], b)); });
     if (P.largeRegion && P.sites.length >= 5) {
       var forestSite = P.sites[2], ruinedSite = P.sites[3];
@@ -3491,7 +3455,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   var hpFill = $('hpFill'), mpFill = $('mpFill'), hpTxt = $('hpTxt'), mpTxt = $('mpTxt'), xpFill = $('xpFill'), lvlTxt = $('lvl');
   var tbar = $('targetbar'), tname = $('tname'), tfill = $('tfill');
-  var hurtEl = $('hurt'), hurtT = 0, portalTag = null, returnPortalTag = null, altarTag = null;
+  var hurtEl = $('hurt'), hurtT = 0, portalTag = null, altarTag = null;
   function placeTag(el, x, y, z, maxDist) {
     vtmp.set(x, y, z).project(camera);
     var far2 = Math.hypot(x - player.x, z - player.z) > (maxDist || 1e9);
@@ -3541,11 +3505,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if(outpost && outpost.tag && !outpost.claimed) outpost.tag.style.visibility='hidden';
     if (portalTag && portal) {
       var show = portal.active || Math.hypot(player.x - portal.x, player.z - portal.z) < 26;
-      if (show) { portalTag.textContent = portal.active ? 'Портал вперёд · глубина ' + (LV.depth + 1) : 'Портал (запечатан)'; placeTag(portalTag, portal.x, portal.y + 6.4, portal.z, 400); } else portalTag.style.visibility = 'hidden';
-    }
-    if (returnPortalTag && returnPortal) {
-      if (Math.hypot(player.x-returnPortal.x,player.z-returnPortal.z)<36) { returnPortalTag.textContent='Портал назад · глубина '+returnPortal.target; placeTag(returnPortalTag,returnPortal.x,returnPortal.y+5.1,returnPortal.z,40); }
-      else returnPortalTag.style.visibility='hidden';
+      if (show) { portalTag.textContent = portal.active ? 'Портал · глубина ' + (LV.depth + 1) : 'Портал (запечатан)'; placeTag(portalTag, portal.x, portal.y + 6.4, portal.z, 400); } else portalTag.style.visibility = 'hidden';
     }
   }
 
@@ -8576,7 +8536,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (portal.hintT > 0) portal.hintT -= dt;
     }
     if (frontierCrystal && frontierCrystal.revealed && !frontierCrystal.collected && LV && LV.cleared && Math.hypot(player.x-frontierCrystal.x,player.z-frontierCrystal.z)<2.8) collectFrontierCrystal();
-    if (returnPortal && !depthRequested && Math.hypot(player.x-returnPortal.x,player.z-returnPortal.z)<2.3) enterReturnPortal();
   }
 
   /* ================= ОБНОВЛЕНИЕ ГОБЛИНОВ ================= */
@@ -8726,7 +8685,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var cover = document.createElement('div');
     cover.id = 'routeUnlockNotice'; cover.setAttribute('role', 'dialog'); cover.setAttribute('aria-modal', 'true');
     cover.style.cssText = 'position:fixed;inset:0;z-index:230;display:grid;place-items:center;padding:16px;background:rgba(7,4,8,.78)';
-    cover.innerHTML = '<section style="width:min(92vw,440px);padding:22px;border:1px solid #d4a967;border-radius:16px;background:linear-gradient(145deg,#2c1b19,#130e13);box-shadow:0 20px 70px #000;color:#f8e6ca;text-align:center"><h2 style="margin:0 0 12px;color:#ffd894;font-size:clamp(20px,5vw,26px)">Открыт быстрый путь: +' + step + ' глубин</h2><p style="line-height:1.55;margin:0 0 18px;font-size:16px">Ищи лагерь с меткой → +' + step + '. Зачисти его — появится кольцо перехода. Войди в кольцо, чтобы перескочить на ' + step + ' глубин вперёд. На глубинах, кратных пяти, ищи отдельный портал назад; кнопка ↩ остаётся быстрым запасным возвратом.</p><button class="btn go" type="button" style="min-width:145px">Понятно</button></section>';
+    cover.innerHTML = '<section style="width:min(92vw,440px);padding:22px;border:1px solid #d4a967;border-radius:16px;background:linear-gradient(145deg,#2c1b19,#130e13);box-shadow:0 20px 70px #000;color:#f8e6ca;text-align:center"><h2 style="margin:0 0 12px;color:#ffd894;font-size:clamp(20px,5vw,26px)">Открыт быстрый путь: +' + step + ' глубин</h2><p style="line-height:1.55;margin:0 0 18px;font-size:16px">Ищи лагерь с меткой → +' + step + '. Зачисти его — появится кольцо перехода. Войди в кольцо, чтобы перескочить на ' + step + ' глубин вперёд. Чтобы вернуться, открой карту кампании и выбери пройденную точку.</p><button class="btn go" type="button" style="min-width:145px">Понятно</button></section>';
     var wasPaused = S.paused; S.paused = true; document.body.appendChild(cover);
     cover.querySelector('button').addEventListener('click', function () { cover.remove(); S.paused = wasPaused; });
     cover.querySelector('button').focus();
@@ -8797,7 +8756,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if(!LV||GAME_MODE==='travel'||S.dead||transitioning)return;
     showMenu(false);closePanels();var el=expeditionUI(),state=expeditionState();
     var h='<header><h2>Торговец и возвращение</h2><button class="x" data-ex="close">×</button></header><p class="note">Быстрые переходы открываются после победы над боссами глубин 10, 25, 50, 100 и 200. Затем найди лагерь с соответствующей меткой, зачисти его и войди в кольцо.</p>';
-    h+='<p class="note">Возвращение — через голубой портал. Переход вперёд — через фиолетовый портал после выполнения задачи.</p>';
+    h+='<p class="note">Для возврата открой карту кампании и выбери пройденную точку. Портал в локации ведёт вперёд после выполнения задачи.</p>';
     var stock=expeditionShop();
     if(stock){
       expeditionShopSelected=Math.max(0,Math.min(stock.length-1,expeditionShopSelected));
@@ -8814,7 +8773,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var merchantTag=null,merchantPos=null;
   function buildMerchantCaravan(){
     var offsets=[[5,2],[-5,2],[4,-5],[-4,-5],[0,6]],chosen=null;
-    for(var i=0;i<offsets.length;i++){var x=P.hub.x+offsets[i][0],z=P.hub.z+offsets[i][1];if(!canStand(x,z))continue;if(P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8)continue;if(returnPortal&&Math.hypot(x-returnPortal.x,z-returnPortal.z)<7)continue;chosen={x:x,z:z,y:H(x,z)};break;}
+    for(var i=0;i<offsets.length;i++){var x=P.hub.x+offsets[i][0],z=P.hub.z+offsets[i][1];if(!canStand(x,z))continue;if(P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8)continue;chosen={x:x,z:z,y:H(x,z)};break;}
     if(!chosen)chosen={x:P.hub.x-4,z:P.hub.z+2,y:H(P.hub.x-4,P.hub.z+2)};
     var root=new THREE.Group();root.position.set(chosen.x,chosen.y,chosen.z);root.rotation.y=Math.atan2(P.hub.x-chosen.x,P.hub.z-chosen.z);W(root);
     var hide=track(new THREE.MeshStandardMaterial({color:0x786952,roughness:1})),muzzle=track(new THREE.MeshStandardMaterial({color:0xb09b7e,roughness:1}));
@@ -8865,7 +8824,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     altarTag = document.createElement('div'); altarTag.className = 'ctag altar'; $('floaters').appendChild(altarTag);
     if (portalTag) portalTag.remove();
     portalTag = document.createElement('div'); portalTag.className = 'ctag portal'; portalTag.style.color = '#d8c4ff'; $('floaters').appendChild(portalTag);
-    if (returnPortalTag) returnPortalTag.remove(); returnPortalTag=document.createElement('div'); returnPortalTag.className='ctag portal'; returnPortalTag.style.color='#80ddff'; $('floaters').appendChild(returnPortalTag);
     var b = LV.b;
     var nightN = depth > 1 && Math.random() < 0.5 ? 1 : 0; mix = nightN; mixTarget = nightN; applyState(nightN);
     var villagePrologue = S.prologueStage === 1 && depth === 1, castleScene = !!LV.castle;
@@ -8962,7 +8920,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       portal.glow.material.opacity = portal.act * (0.55 + Math.sin(t * 3.1) * 0.12);
       portal.light.intensity = portal.act * (2.6 + Math.sin(t * 4) * 0.5);
     }
-    if(returnPortal){var rp=0.82+Math.sin(t*3.2)*.12;returnPortal.ringMat.emissiveIntensity=1+rp*.55;returnPortal.discMat.opacity=.22+rp*.18;returnPortal.glow.material.opacity=.35+rp*.2;returnPortal.light.intensity=1.2+rp*.7;}
     for (i = 0; i < heroOrbs.length; i++) { var oa = t * 1.8 + i * 2.094; heroOrbs[i].position.set(Math.cos(oa) * 0.95, 1.2 + Math.sin(t * 2 + i) * 0.15, Math.sin(oa) * 0.95); }
 
     if (Math.abs(mixTarget - mix) > 0.001) { mix += Math.sign(mixTarget - mix) * Math.min(Math.abs(mixTarget - mix), dt * 0.5); applyState(mix); }
@@ -9317,8 +9274,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.49';
+   var VERSION = '1.2.50';
   var LOG = [
+    ['1.2.50', '14 декабря 2026', ['В локациях оставлен один портал для движения вперёд. Возврат в пройденные сюжетные места доступен через карту кампании.', 'Подсказки о переходах обновлены.']],
     ['1.2.49', '14 декабря 2026', ['После поднятия барьера начата глава II «След снятой печати»: задания короля ведут через Кривую гать и Сторожевую башню.', 'На карте появились сюжетные точки и текущая цель. Найденные улики и продвижение главы сохраняются.']],
     ['1.2.48', '14 декабря 2026', ['Исправлена загрузка персонажа с перчатками и пустой левой рукой.', 'Исправлено отображение перчаток с дальнобойным оружием.']],
     ['1.2.47', '14 декабря 2026', ['Защищено сохранение при запуске и смене режимов.', 'Добавлено восстановление доступных резервных копий персонажа.']],
@@ -9935,7 +9893,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     camps.forEach(function (c) { var p = mp(c.x, c.z); cx.beginPath(); cx.arc(p[0], p[1], 3.5, 0, 6.283); cx.lineWidth = 1.5; cx.strokeStyle = c.cleared ? '#8fd68a' : '#ff6a4a'; cx.stroke(); });
     if (altar) dot(altar.x, altar.z, 4, altar.used ? '#7a6a5a' : '#ffcf5a');
     if (portal) dot(portal.x, portal.z, 4, portal.active ? '#c9a6ff' : '#5a4a7a');
-    if (returnPortal) dot(returnPortal.x,returnPortal.z,4,'#55caff');
     for (var i = 0; i < goblins.length; i++) if (!goblins[i].dead && !goblins[i].isHut) dot(goblins[i].x, goblins[i].z, goblins[i].boss ? 4 : 2.2, goblins[i].boss ? '#ff4a2a' : '#e0453a');
     cx.drawImage(fog, 0, 0, FN, FN);
     cx.beginPath(); cx.arc(q[0], q[1], 3.2, 0, 6.283); cx.fillStyle = '#fff'; cx.fill();
