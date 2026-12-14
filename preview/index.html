@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — тест 1.2.51</title>
+<title>Остров Заката — тест 1.2.52</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3584,6 +3584,38 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     s.scale.set(size, size, 1); s.position.set(x, y, z); g.add(s); return s;
   }
+  function heroArmorMesh() {
+    var g = new THREE.Group(), steel = HM(0x454954, { m: 0.62, r: 0.32 }), edge = HM(0xc08b48, { m: 0.72, r: 0.28 }), dark = HM(0x28252a, { r: 0.9 }), leather = HM(0x56352e, { r: 0.78 }), cloth = HM(0x6f202b, { r: 0.88 }), skin = HM(0xc99b72, { r: 0.92 }), hair = HM(0x30231e, { r: 0.94 }), eye = new THREE.MeshBasicMaterial({ color: 0xd8b888 });
+    function part(geo, mat, x, y, z, sx, sy, sz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; }
+    function plate(x, y, z, w, h, d, mat) { var m = part(new THREE.BoxGeometry(w, h, d), mat, x, y, z); m.rotation.x = -0.08; return m; }
+    // Boots, articulated greaves, and a visible belt establish a readable silhouette.
+    // Layered cuirass with gold edging, central ridge, and chest crest.
+    part(new THREE.CylinderGeometry(0.27,0.32,0.55,8), dark, 0,1.02,0);
+    part(new THREE.CylinderGeometry(0.31,0.34,0.43,8), steel, 0,1.12,0);
+    plate(0,1.13,0.29,0.23,0.47,0.045,edge);
+    plate(0,1.12,0.32,0.12,0.33,0.035,steel);
+    part(new THREE.OctahedronGeometry(0.085,0), HM(0x9b3440,{e:0x47101b,ei:0.35}), 0,1.22,0.37);
+    part(new THREE.CylinderGeometry(0.34,0.38,0.09,8), leather, 0,0.81,0);
+    plate(0,0.81,0.325,0.14,0.15,0.06,edge);
+    // Pauldrons and articulated arms; the original equipment builder adds the selected items afterward.
+    [-1,1].forEach(function(s) {
+      var pauldron=part(new THREE.SphereGeometry(0.22,9,7),steel,s*0.39,1.37,0); pauldron.scale.set(1.2,0.78,1.05);
+      part(new THREE.TorusGeometry(0.18,0.025,5,10),edge,s*0.4,1.36,0.02).scale.set(1.2,0.78,1);
+      part(new THREE.ConeGeometry(0.055,0.22,5),edge,s*0.48,1.55,0).rotation.z=-s*0.42;
+      if(s<0){var arm=part(new THREE.CylinderGeometry(0.085,0.07,0.4,7),steel,s*0.43,1.08,0.02); arm.rotation.z=-s*0.13;}
+      if(s<0){part(new THREE.CylinderGeometry(0.105,0.09,0.18,7),leather,s*0.46,0.86,0.04);part(new THREE.SphereGeometry(0.09,8,6),dark,s*0.46,0.73,0.08);}
+    });
+    // Face, hair, beard, and brow remain legible at the normal camera distance.
+    part(new THREE.CylinderGeometry(0.085,0.1,0.12,7),skin,0,1.43,0);
+    part(new THREE.SphereGeometry(0.18,12,9),skin,0,1.62,0.015);
+    var cap=part(new THREE.SphereGeometry(0.19,10,7,0,Math.PI*2,0,1.85),hair,0,1.68,-0.025); cap.scale.set(1.05,0.9,1.05);
+    part(new THREE.SphereGeometry(0.125,8,6),hair,0,1.51,0.105).scale.set(1,0.72,0.68);
+    [-1,1].forEach(function(s){ part(new THREE.BoxGeometry(0.065,0.025,0.018),dark,s*0.075,1.65,0.177); part(new THREE.SphereGeometry(0.018,6,5),eye,s*0.07,1.62,0.186); });
+    // Three cloth panels give the burgundy mantle a tapered, faceted shape.
+    [-1,0,1].forEach(function(s){ var panel=part(new THREE.BoxGeometry(s===0?0.27:0.22,0.83,0.045),cloth,s*0.13,0.88,-0.27); panel.rotation.x=0.16; panel.rotation.z=s*0.045; });
+    part(new THREE.BoxGeometry(0.72,0.12,0.07),edge,0,1.39,-0.03);
+    return g;
+  }
   var wvG = null, ovG = null, gvG = null, gearSig = '', lhG = null, lhGrip = null, lhSh = null, lhArm = null, lhHand = null;
   function gearDispose(g) { if (!g) return; g.parent && g.parent.remove(g); g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); }
   function heroGearBuild() {
@@ -3660,6 +3692,35 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     while (pm.children.length) { var old = pm.children[0]; pm.remove(old); old.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o !== old && o.material.dispose) o.material.dispose(); }); }
     heroOrbs = []; heroTip = null; heroLegs = null;
     var skin = HM(0xe0b48a), L = path ? LOOKS[path][look] : null, i, s;
+    var redesigned = heroArmorMesh(); pm.add(redesigned);
+    pBody = redesigned; heroLegs = [];
+    [-1,1].forEach(function(side){
+      var leg=new THREE.Group(); leg.position.set(side*0.17,0.65,0); pm.add(leg);
+      hadd(leg,new THREE.BoxGeometry(0.2,0.42,0.2),HM(0x454954,{m:0.62,r:0.32}),0,-0.01,0);
+      hadd(leg,new THREE.BoxGeometry(0.17,0.24,0.04),HM(0xc08b48,{m:0.72,r:0.28}),0,-0.02,0.12);
+      hadd(leg,new THREE.SphereGeometry(0.09,8,6),HM(0x28252a,{r:0.9}),0,-0.24,0);
+      hadd(leg,new THREE.BoxGeometry(0.23,0.16,0.34),HM(0x28252a,{r:0.9}),0,-0.34,0.1);
+      heroLegs.push(leg);
+    });
+    armPivot = new THREE.Group(); armPivot.position.set(0.43,1.18,0.03); pm.add(armPivot);
+    hadd(armPivot,new THREE.CylinderGeometry(0.075,0.07,0.42,7),HM(0x454954,{m:0.62,r:0.32}),0,-0.17,0);
+    hadd(armPivot,new THREE.CylinderGeometry(0.09,0.08,0.16,7),HM(0x56352e,{r:0.78}),0,-0.42,0.02);
+    hadd(armPivot,new THREE.SphereGeometry(0.075,8,6),HM(0x28252a,{r:0.9}),0,-0.52,0.04);
+    if (path === 'warrior') {
+      var warLook=LOOKS.warrior[look]||LOOKS.warrior[0], warGlow=HM(warLook.glow,{e:warLook.glow,ei:0.45});
+      if(tier>=2){var warHalo=hadd(pm,new THREE.TorusGeometry(0.27,0.025,5,16),warGlow,0,2.1,0);warHalo.rotation.x=Math.PI/2;}
+      if(tier>=3){[-1,1].forEach(function(side){var horn=hadd(pm,new THREE.ConeGeometry(0.06,0.28,5),HM(warLook.trim,{m:0.6}),side*0.3,1.55,-0.02);horn.rotation.z=-side*0.5;});heroGlow(pm,warLook.glow,1.2,0,1.1,0);}
+    } else if (path) {
+      var lookData=LOOKS[path][look]||LOOKS[path][0], accent=HM(lookData.trim,{m:0.5,r:0.4});
+      if(path==='mage'){
+        var circ=hadd(pm,new THREE.TorusGeometry(0.27,0.035,5,14),accent,0,1.85,0);circ.rotation.x=Math.PI/2;
+        if(tier>=2)heroGlow(pm,lookData.glow,1.1,0,1.25,0);
+      } else if(tier>=2) {
+        [-1,1].forEach(function(side){var accentPlate=hadd(pm,new THREE.BoxGeometry(0.07,0.38,0.025),accent,side*0.24,1.05,0.31);accentPlate.rotation.z=side*0.25;});
+      }
+    }
+    /* Existing generation remains as a fallback for unsupported appearances. */
+    if (false) {
     if (!path) {
       var CPAL = { warrior: [0x8a3a30, 0xc2c6d0, 0x4a4040, 0x8a2433], priest: [0xd8d2c0, 0xe0b84a, 0x6a5a4a, 0xe0b84a], guardian: [0x4a5a7a, 0xb0b8c8, 0x3a3a44, 0x2a3a5a], mage: [0x4a3a8a, 0xc9a6ff, 0x2a2440, 0x5a2a8a], archer: [0x3a6a3a, 0xc9b06a, 0x4a4030, 0x2f5a3a], rogue: [0x2c2c38, 0x9a5ab0, 0x2a2428, 0x3a2a4a] }[S.cls] || [0x2f5d8a, 0xd9b46a, 0x4a3a2c, 0x8a2433], fem = S.gen === 'f';
       var tunic = HM(CPAL[0], { r: 0.8 }), tun2 = HM(CPAL[1], { r: 0.7 }), pants = HM(CPAL[2], { r: 0.9 }), leath = HM(0x5a3820, { r: 0.8 }), hairM = HM(fem ? 0x5a2a18 : 0x3a2418, { r: 0.9 }), capeM = HM(CPAL[3], { r: 0.85 }), gem = HM(0x6ad0ff, { e: 0x6ad0ff, ei: 0.9 });
@@ -3724,7 +3785,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       hadd(armPivot, new THREE.CylinderGeometry(0.08, 0.08, 0.5, 5), steel, 0, -0.2, 0);
       var bl = hadd(armPivot, new THREE.BoxGeometry(0.1, 1.15 + 0.1 * tier, 0.035), HM(L.trim, { r: 0.25, m: 0.8, e: L.glow, ei: tier >= 3 ? 0.5 : 0 }), 0, -0.4, 0.36); bl.rotation.x = Math.PI / 2; bl.userData.base = 1;
       hadd(armPivot, new THREE.BoxGeometry(0.26, 0.06, 0.06), trim, 0, -0.42, -0.06);
-    } else {
+    } else if (false) {
       var robe = HM(L.main), sash = HM(L.trim, { m: 0.3, r: 0.5 }), mcloak = HM(L.cloak), mglow = HM(L.glow, { e: L.glow, ei: 1.2, r: 0.3 });
       pBody = hadd(pm, new THREE.ConeGeometry(0.6, 1.65, 9), robe, 0, 0.82, 0);
       var sh = hadd(pm, new THREE.TorusGeometry(0.37, 0.05, 6, 12), sash, 0, 0.95, 0); sh.rotation.x = Math.PI / 2;
@@ -3743,6 +3804,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       hadd(armPivot, new THREE.CylinderGeometry(0.045, 0.055, 1.9 + 0.1 * tier, 6), timberMat, 0, 0.35, 0.25).userData.base = 1;
       heroTip = hadd(armPivot, new THREE.IcosahedronGeometry(0.16 + 0.03 * tier, 1), mglow, 0, 1.4 + 0.05 * tier, 0.25);
       heroGlow(heroTip, L.glow, 1.0 + 0.25 * tier, 0, 0, 0);
+    }
     }
     gearSig = ''; wvG = null; ovG = null; gvG = null; heroGearBuild();
     var sc = 1 + 0.22 * tier;
@@ -9254,8 +9316,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.51';
+   var VERSION = '1.2.52';
   var LOG = [
+    ['1.2.52', '14 декабря 2026', ['Переработан 3D-облик героя: броня, плащ, лицо, пропорции и подвижные ноги. Сохранены экипировка и управление.']],
     ['1.2.51', '14 декабря 2026', ['В инвентаре вещи собраны по типам, книги ячеек можно открыть отдельной быстрой кнопкой.', 'После открытия всех 40 ячеек лишние книги продаются как хлам, новые автоматически обмениваются на золото.', 'Торговец с караваном убран из локаций; быстрые переходы через лагеря сохранены.', 'При переходе на новую глубину игра остаётся в полноэкранном режиме.', 'Кнопка «Задания» показывает цель и ведёт к доступной сюжетной точке; на карте указаны глубины.', 'В замке портал отодвинут от трона, обновлён облик короля.']],
     ['1.2.50', '14 декабря 2026', ['В локациях оставлен один портал для движения вперёд. Возврат в пройденные сюжетные места доступен через карту кампании.', 'Подсказки о переходах обновлены.']],
     ['1.2.49', '14 декабря 2026', ['После поднятия барьера начата глава II «След снятой печати»: задания короля ведут через Кривую гать и Сторожевую башню.', 'На карте появились сюжетные точки и текущая цель. Найденные улики и продвижение главы сохраняются.']],
