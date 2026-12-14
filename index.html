@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.50</title>
+<title>Остров Заката — тест 1.2.51</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -867,6 +867,7 @@ html:not(.startup-ready) body{background-size:contain}
 #charPanel .bagacts .invMoreBody { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; padding:7px; border:1px solid #634523; border-radius:7px; background:#120d09; }
 #charPanel .invQuick { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-bottom:11px; padding:0 0 11px; border-bottom:1px solid #9a6429; }
 #charPanel .invQuick .quickTitle { grid-column:1/-1; margin:0 0 1px; color:#f0c77e; font:bold 13px Georgia,serif; letter-spacing:.08em; text-transform:uppercase; }
+#charPanel .invQuick .btn[data-act="slotbooks"] { grid-column:1/-1; }
 #charPanel .invQuick .btn { width:100%; min-width:0; min-height:44px; padding:5px 6px; border:1px solid #a87539; border-radius:7px; background:linear-gradient(180deg,#51341e,#24170f); box-shadow:inset 0 0 0 1px #6a4828; color:#f5dfb8; font:bold calc(13px * var(--invfont,1)) Georgia,serif; text-shadow:0 1px 2px #160c06; }
 #charPanel .invQuick .btn.primary { background:linear-gradient(180deg,#e99324,#a3470c 55%,#5f2208); border-color:#ffc45b; color:#fff1cf; }
 #charPanel .invQuick .btn:disabled { opacity:.55; filter:saturate(.55); box-shadow:none; }
@@ -964,7 +965,7 @@ html:not(.startup-ready) body{background-size:contain}
           <button class="btn" id="b-auto" type="button">Авто</button>
           <button class="btn" id="b-lvl" type="button">Глубина</button>
           <button class="btn" id="b-menu" type="button">Меню</button>
-          <button class="btn" id="b-map" type="button" title="Карта мира" aria-label="Открыть карту мира"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/><path d="M12 9c0 1.5-2 3.5-2 3.5S8 10.5 8 9a2 2 0 0 1 4 0z" fill="currentColor" stroke="none"/></svg></button><button class="btn" id="b-full" type="button" aria-label="Во весь экран">⛶</button>
+          <button class="btn" id="b-quests" type="button" title="Текущие задания" aria-label="Открыть задания">Задания</button><button class="btn" id="b-map" type="button" title="Карта мира" aria-label="Открыть карту мира"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/><path d="M12 9c0 1.5-2 3.5-2 3.5S8 10.5 8 9a2 2 0 0 1 4 0z" fill="currentColor" stroke="none"/></svg></button><button class="btn" id="b-full" type="button" aria-label="Во весь экран">⛶</button>
         </div>
       </div>
 
@@ -1055,6 +1056,7 @@ html:not(.startup-ready) body{background-size:contain}
     <div class="crow" style="margin-top:8px"><button class="btn sm go" type="button" id="mSupBtn">♥ Поддержать игру</button></div>
     <div class="crow" style="margin-top:10px"><button class="btn sm go" type="button" id="mClose">Продолжить</button></div></div></div>
   <div id="campaignMap" hidden role="dialog" aria-modal="true" aria-labelledby="campaignMapTitle"><div class="campaignCard"><header><div><small>ПУТЬ КОРОЛЕВСТВА</small><h2 id="campaignMapTitle">Карта кампании</h2></div><button type="button" class="btn sm" id="campaignMapClose" aria-label="Закрыть карту">✕</button></header><p class="campaignLead">Собери защитные кристаллы и верни королевству безопасные земли.</p><div class="campaignSurface"><div class="campaignZoom"><button type="button" data-mapzoom="in" aria-label="Приблизить карту">+</button><button type="button" data-mapzoom="out" aria-label="Отдалить карту">−</button></div><div class="campaignWorld"><svg class="campaignMapArt" viewBox="0 0 1000 480" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="fogBlur" x="-12%" y="-12%" width="124%" height="124%"><feGaussianBlur stdDeviation="12"/></filter><linearGradient id="landFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#83704c"/><stop offset="1" stop-color="#42392d"/></linearGradient><pattern id="mapGrain" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 17 Q8 7 17 17 T34 17 M17 0 Q7 8 17 17 T17 34" fill="none" stroke="#d5b879" stroke-opacity=".08"/></pattern></defs><path d="M30 116 Q92 42 204 70 L285 40 400 94 484 58 585 100 695 56 806 90 948 54 977 172 925 254 965 347 862 425 734 402 638 448 514 397 392 435 284 386 169 426 59 342 83 255Z" fill="url(#landFill)" stroke="#c6a76c" stroke-opacity=".55" stroke-width="3"/><path d="M30 116 Q92 42 204 70 L285 40 400 94 484 58 585 100 695 56 806 90 948 54 977 172 925 254 965 347 862 425 734 402 638 448 514 397 392 435 284 386 169 426 59 342 83 255Z" fill="url(#mapGrain)"/><path d="M80 336 C130 320 180 130 250 115 S350 310 420 336 S530 130 590 115 S700 310 760 336 S860 140 920 115 S970 310 900 336 S800 130 710 115 S610 320 520 336 S300 130 80 115" fill="none" stroke="#d8bd83" stroke-width="5" stroke-dasharray="3 12" stroke-linecap="round" opacity=".8"/><path d="M180 110 l20 -43 20 43 M213 116 l24 -54 24 54 M565 132 l23 -48 23 48 M600 126 l20 -39 20 39 M802 348 l21 -45 21 45 M835 351 l22 -53 22 53" fill="none" stroke="#d9c99f" stroke-width="3" opacity=".42"/><path d="M118 180 Q175 190 205 242 T298 318 M448 100 Q474 151 457 209 T490 330 M700 123 Q673 180 707 241 T665 376" fill="none" stroke="#92a69a" stroke-width="4" opacity=".35"/><g class="campaignFog" data-fog="north" pointer-events="none"><path d="M-20 -20H1020V148C910 120 840 160 742 130S548 168 440 128 226 160 -20 132Z" fill="#bdc7c9" fill-opacity=".9" filter="url(#fogBlur)"/><path d="M25 42Q120 9 228 49T438 48T642 49T850 34L930 76" fill="none" stroke="#e1e4df" stroke-opacity=".45" stroke-width="34" filter="url(#fogBlur)"/></g><g class="campaignFog" data-fog="east" pointer-events="none"><path d="M600 115C730 154 824 102 1020 131V405C895 364 830 420 710 385S615 341 576 293Z" fill="#aeb9bd" fill-opacity=".88" filter="url(#fogBlur)"/><path d="M690 172Q790 212 884 170T1010 188M650 290Q770 260 885 305T1010 281" fill="none" stroke="#dde2df" stroke-opacity=".38" stroke-width="30" filter="url(#fogBlur)"/></g><g class="campaignFog" data-fog="frontier" pointer-events="none"><path d="M520 240C680 216 795 254 1018 230V498H454C545 420 470 329 520 240Z" fill="#b7c1c2" fill-opacity=".82" filter="url(#fogBlur)"/></g><g class="campaignFog" data-fog="isles" pointer-events="none"><path d="M-10 365C130 330 240 392 364 357S590 407 735 383 904 354 1010 383V500H-10Z" fill="#bdc5c6" fill-opacity=".84" filter="url(#fogBlur)"/><path d="M80 422Q180 380 280 426T490 426T700 440T920 418" fill="none" stroke="#e2e4df" stroke-opacity=".4" stroke-width="34" filter="url(#fogBlur)"/></g></svg><svg class="campaignRoutes" id="campaignRoutes" viewBox="0 0 1000 480" preserveAspectRatio="none" aria-hidden="true"></svg><div class="campaignNodes" id="campaignNodes"></div></div></div><div class="campaignLegend"><span><i class="done"></i> Пройдено</span><span><i class="open"></i> Открыто</span><span><i class="locked"></i> Впереди</span><span><i class="fog"></i> Туман войны</span></div><p id="campaignMapStatus" class="campaignStatus" aria-live="polite"></p><p id="campaignMapNextHint" class="campaignNextHint" aria-live="polite"></p><footer><span>Для перехода найди действующий портал в локации.</span><button type="button" class="btn sm go" id="campaignMapDone">Продолжить путь</button></footer></div></div>
+  <div id="questGuide" hidden role="dialog" aria-modal="true" aria-labelledby="questGuideTitle"><div class="questGuideCard"><header><h2 id="questGuideTitle">Задания</h2><button type="button" class="btn sm" id="questGuideClose" aria-label="Закрыть задания">✕</button></header><p id="questGuideChapter"></p><div class="questGuideObjective"><small>ТЕКУЩАЯ ЦЕЛЬ</small><strong id="questGuideGoal"></strong></div><p id="questGuideRoute"></p><div class="questGuideActions"><button type="button" class="btn sm" id="questGuideMap">Открыть карту</button><button type="button" class="btn sm go" id="questGuideTravel" hidden></button></div></div></div>
   <style id="campaignMapStyle">#campaignMap{position:fixed;inset:0;z-index:100080;display:grid;place-items:center;overflow:auto;padding:16px;box-sizing:border-box;background:rgba(7,6,9,.84);color:#f5e8ce;font-family:var(--font-body,system-ui,sans-serif)}#campaignMap[hidden]{display:none}#campaignMap .campaignCard{width:min(980px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;border:1px solid #b88a4d;border-radius:18px;padding:clamp(16px,3vw,28px);background:radial-gradient(ellipse at 50% 0,#3b2b1d,#17110f 76%);box-shadow:0 24px 90px #000d}#campaignMap header,#campaignMap footer{display:flex;align-items:center;justify-content:space-between;gap:12px}#campaignMap header small{color:#e8b86e;letter-spacing:.2em;font-size:11px;font-weight:800}#campaignMap h2{margin:4px 0;color:#ffe1ac;font:700 clamp(24px,4vw,36px) Georgia,serif}#campaignMap .campaignLead{margin:8px 0 16px;color:#d4c2a5}#campaignMap .campaignSurface{position:relative;min-height:clamp(290px,47vw,470px);overflow:hidden;border:1px solid #80653f;border-radius:14px;background:radial-gradient(ellipse at 48% 50%,#59503a,#201b18 76%);box-shadow:inset 0 0 50px #090706}#campaignMap .campaignMapArt{position:absolute;inset:0;width:100%;height:100%}#campaignMap .campaignNextHint{margin:0 0 12px;padding:10px 12px;border-left:3px solid #e6b96f;border-radius:4px;background:#ffffff08;color:#ead5b2;font-size:13px;line-height:1.45}#campaignMap .campaignRoutes{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}#campaignMap .campaignRoutes path{fill:none;stroke:#e6c47b;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;opacity:.78;filter:drop-shadow(0 1px 5px #090706)}#campaignMap .campaignRoutes path.done{stroke:#8fc29a;opacity:.82}#campaignMap .campaignRoutes path.active{stroke:#ffd27b;stroke-dasharray:13 8;animation:campaignRouteFlow 2.2s linear infinite}@keyframes campaignRouteFlow{to{stroke-dashoffset:-42}}#campaignMap .campaignNodes{position:absolute;inset:0;z-index:2}#campaignMap .campaignNode{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:154px;box-sizing:border-box;min-height:92px;padding:10px 8px;border:1px solid #98764a;border-radius:12px;background:linear-gradient(145deg,#2c2119ed,#130f0eed);color:#f2dec0;text-align:center;box-shadow:0 8px 22px #0008;cursor:pointer}#campaignMap .campaignNode:hover:not(:disabled){border-color:#ffd083;transform:translate(-50%,-53%);box-shadow:0 0 18px #e9a94c77}#campaignMap .campaignNode:disabled{opacity:.68;cursor:default}#campaignMap .campaignNode.done{border-color:#76a773;background:linear-gradient(145deg,#253529ee,#151812ee)}#campaignMap .campaignNode.current{border-color:#ffc06d;box-shadow:0 0 20px #ffae4c88}#campaignMap .campaignIcon{display:block;font-size:23px;margin-bottom:3px}#campaignMap .campaignNode strong{display:block;font-size:13px;color:#ffe0ac}#campaignMap .campaignNode small{display:block;margin-top:4px;color:#c6b59a;font-size:11px}#campaignMap .campaignNode em{display:block;margin-top:5px;color:#e3ba77;font-style:normal;font-size:10px;font-weight:700}#campaignMap .campaignLegend{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0;color:#cdbb9c;font-size:12px}#campaignMap .campaignLegend span{display:flex;align-items:center;gap:6px}#campaignMap .campaignLegend i{width:9px;height:9px;border-radius:50%;background:#69705b}#campaignMap .campaignLegend i.done{background:#83bd78}#campaignMap .campaignLegend i.open{background:#e8a94e}#campaignMap .campaignLegend i.locked{background:#77716a}#campaignMap .campaignLegend i.fog{background:#bac5c7;box-shadow:0 0 8px #dce5e588}#campaignMap .campaignStatus{min-height:20px;margin:6px 0;color:#ffe0ad;font-size:13px}#campaignMap footer{padding-top:12px;border-top:1px solid #503c29;color:#a9987d;font-size:11px}@media(max-width:620px){#campaignMap{padding:8px}#campaignMap .campaignCard{max-height:calc(100vh - 16px);padding:14px;border-radius:14px}#campaignMap .campaignSurface{min-height:0;padding:12px;background:#28211b}#campaignMap .campaignMapArt{display:none}#campaignMap .campaignNodes{position:relative;inset:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}#campaignMap .campaignNode{position:relative;left:auto!important;top:auto!important;transform:none;width:auto;min-height:86px}#campaignMap .campaignNode:hover:not(:disabled){transform:translateY(-2px)}#campaignMap footer{align-items:flex-start;flex-direction:column}#campaignMap footer button{width:100%}}
 #campaignMap .campaignCard{width:min(1580px,100%);height:calc(100vh - 24px);max-height:none;display:flex;flex-direction:column;padding:14px;overflow:hidden}
 #campaignMap .campaignLead{margin:3px 0 8px}
@@ -1968,6 +1970,7 @@ html:not(.startup-ready) body{background-size:contain}
       d = Math.hypot(x - P.hub.x, z - P.hub.z);
       if (d < pd) { pd = d; pBest = { x: x, z: z }; }
     }
+    if (P.castle) pBest = { x: P.hub.x + 6, z: P.hub.z + 3.5 };
     if (!pBest) pBest = { x: P.hub.x - 10, z: P.hub.z + 8 };
     pBest.y = clamp(H(pBest.x, pBest.z), 1.4, 3.4); P.portal = pBest; addPlat(pBest.x, pBest.z, pBest.y, 3.2, 6.2);
 
@@ -2166,22 +2169,36 @@ html:not(.startup-ready) body{background-size:contain}
   }
   function buildPrologueCastle() {
     var stone=new THREE.MeshStandardMaterial({color:0x625e61,roughness:0.88,flatShading:true}), darkStone=new THREE.MeshStandardMaterial({color:0x39343a,roughness:0.95,flatShading:true}), gold=new THREE.MeshStandardMaterial({color:0xd19a48,metalness:0.55,roughness:0.4}), red=new THREE.MeshStandardMaterial({color:0x762c2b,roughness:0.9}), skin=new THREE.MeshStandardMaterial({color:0xd0a17e,roughness:1}), blue=new THREE.MeshStandardMaterial({color:0x293f68,roughness:0.8});
-    var floorGeo=new THREE.BoxGeometry(22,0.42,22), pillarGeo=new THREE.CylinderGeometry(0.7,0.82,7,8), wallGeo=new THREE.BoxGeometry(22,7,1.3), throneGeo=new THREE.BoxGeometry(2.4,2.4,1.2);
+    var floorGeo=new THREE.BoxGeometry(22,0.42,22), pillarGeo=new THREE.CylinderGeometry(0.7,0.82,7,8), wallGeo=new THREE.BoxGeometry(22,7,1.3), throneGeo=new THREE.BoxGeometry(1.7,0.45,1.3);
     [stone,darkStone,gold,red,skin,blue,floorGeo,pillarGeo,wallGeo,throneGeo].forEach(track);
     var hall=new THREE.Group(); hall.position.set(FIRE.x,H(FIRE.x,FIRE.z)-0.2,FIRE.z); W(hall);
     var floor=new THREE.Mesh(floorGeo,stone); floor.position.y=0.1; floor.receiveShadow=true; hall.add(floor);
     var back=new THREE.Mesh(wallGeo,darkStone); back.position.set(0,3.3,-10.3); back.castShadow=true; hall.add(back);
+    for(var bx=-9;bx<=9;bx+=3){var merlon=new THREE.Mesh(track(new THREE.BoxGeometry(1.45,.85,1.6)),stone);merlon.position.set(bx,7.15,-10.3);merlon.castShadow=true;hall.add(merlon);}
     [-9,9].forEach(function(x){[-8,8].forEach(function(z){var col=new THREE.Mesh(pillarGeo,stone);col.position.set(x,3.3,z);col.castShadow=true;hall.add(col);addObs(FIRE.x+x,FIRE.z+z,0.85);});});
     for(var bi=-1;bi<=1;bi++){var banner=new THREE.Mesh(new THREE.BoxGeometry(1.45,3.5,0.12),red);banner.position.set(bi*5.2,4.7,-9.5);hall.add(banner);var sun=new THREE.Mesh(new THREE.OctahedronGeometry(0.48,0),gold);sun.position.set(bi*5.2,4.9,-9.35);hall.add(sun);}
     var dais=new THREE.Mesh(new THREE.CylinderGeometry(4.4,4.7,0.65,8),darkStone);dais.position.set(0,0.52,-6.2);dais.castShadow=true;hall.add(dais);
-    var throne=new THREE.Group(); throne.position.set(0,0.85,-7.2); var seat=new THREE.Mesh(throneGeo,gold);seat.position.y=1.1;throne.add(seat);var backrest=new THREE.Mesh(new THREE.BoxGeometry(2.1,2.5,0.5),red);backrest.position.set(0,2.25,-0.28);throne.add(backrest);var crown=new THREE.Mesh(new THREE.ConeGeometry(0.58,0.7,6),gold);crown.position.set(0,3.85,-0.25);throne.add(crown);hall.add(throne);
-    var king=new THREE.Group(); king.position.set(0,0.85,-5.7); king.rotation.y=Math.PI; king.userData.villager=true;
-    var robe=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.56,1.1,8),blue);robe.position.y=0.74;king.add(robe);
-    var head=new THREE.Mesh(new THREE.SphereGeometry(0.3,10,8),skin);head.position.y=1.57;king.add(head);
-    var crown2=new THREE.Mesh(new THREE.ConeGeometry(0.38,0.42,6),gold);crown2.position.y=1.93;king.add(crown2);
-    var mantle=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.95,0.12),red);mantle.position.set(0,0.94,-0.31);king.add(mantle);hall.add(king);
+    var throne=new THREE.Group(); throne.position.set(0,0.85,-7.2); var seat=new THREE.Mesh(throneGeo,gold);seat.position.y=.55;throne.add(seat);var backrest=new THREE.Mesh(track(new THREE.BoxGeometry(1.8,2.15,.42)),red);backrest.position.set(0,1.63,-.45);throne.add(backrest);[-1,1].forEach(function(side){var arm=new THREE.Mesh(track(new THREE.BoxGeometry(.25,.55,1.25)),gold);arm.position.set(side*.91,.72,.2);throne.add(arm);});var crown=new THREE.Mesh(track(new THREE.ConeGeometry(.48,.45,7)),gold);crown.position.set(0,2.85,-.45);throne.add(crown);hall.add(throne);
+    var king=new THREE.Group(); king.position.set(0,0.9,-5.7); king.rotation.y=0; king.userData.villager=true;
+    var royalHair=track(new THREE.MeshStandardMaterial({color:0xe3d3b6,roughness:1,flatShading:true}));
+    function royalPart(geo,mat,x,y,z){track(geo);var part=new THREE.Mesh(geo,mat);part.position.set(x,y,z);part.castShadow=true;king.add(part);return part;}
+    royalPart(new THREE.CylinderGeometry(.42,.64,1.2,10),blue,0,.7,0);
+    royalPart(new THREE.CylinderGeometry(.63,.65,.12,10),gold,0,.15,0);
+    royalPart(new THREE.CylinderGeometry(.43,.48,.58,10),blue,0,1.34,0);
+    royalPart(new THREE.BoxGeometry(1.12,.25,.58),red,0,1.55,-.12);
+    royalPart(new THREE.CylinderGeometry(.36,.39,.13,10),gold,0,1.64,.02);
+    royalPart(new THREE.SphereGeometry(.31,12,10),skin,0,1.96,.07);
+    var hair=royalPart(new THREE.SphereGeometry(.33,12,10),royalHair,0,2.10,-.04);hair.scale.set(1,.52,.9);
+    var beard=royalPart(new THREE.ConeGeometry(.19,.42,8),royalHair,0,1.68,.32);beard.rotation.z=Math.PI;
+    [-1,1].forEach(function(side){royalPart(new THREE.SphereGeometry(.032,7,6),darkStone,side*.12,2.01,.35);var sleeve=royalPart(new THREE.CylinderGeometry(.12,.15,.57,8),red,side*.58,1.25,0);sleeve.rotation.z=side*.28;royalPart(new THREE.SphereGeometry(.11,8,7),skin,side*.67,.91,.04);});
+    royalPart(new THREE.CylinderGeometry(.4,.42,.18,10),gold,0,2.29,-.01);
+    for(var ci=0;ci<5;ci++){var ca=ci/5*Math.PI*2;royalPart(new THREE.ConeGeometry(.11,.35,5),gold,Math.sin(ca)*.31,2.51,Math.cos(ca)*.31);}
+    royalPart(new THREE.BoxGeometry(.9,1.3,.12),red,0,.91,-.39);
+    royalPart(new THREE.CylinderGeometry(.035,.045,1.8,8),gold,.82,1.03,.22);
+    royalPart(new THREE.SphereGeometry(.14,8,7),gold,.82,1.95,.22);
+    hall.add(king);
     var tag=document.createElement('div');tag.className='ctag';tag.style.color='#ffe0a0';tag.textContent='Король · аудиенция';$('floaters').appendChild(tag);
-    villageNpcs.push({g:king,x:FIRE.x,y:H(FIRE.x,FIRE.z)+0.65,z:FIRE.z-5.7,name:'Король Эдгар',kind:'king',tag:tag});
+    villageNpcs.push({g:king,x:FIRE.x,y:H(FIRE.x,FIRE.z)+1.2,z:FIRE.z-5.7,name:'Король Эдгар',kind:'king',tag:tag});
   }
   function buildHub() {
     FIRE = { x: P.hub.x, z: P.hub.z }; HERO0 = { x: FIRE.x - 0.7, z: FIRE.z + 1.9 };
@@ -2311,7 +2328,7 @@ html:not(.startup-ready) body{background-size:contain}
       var st=document.createElement('style'); st.id='villageTalkStyle'; st.textContent='#villageTalk{position:fixed;inset:0;z-index:100020;display:grid;place-items:center;padding:18px;box-sizing:border-box;background:#09070bd9;color:#f5e5ce;font-family:var(--font-body,system-ui,sans-serif)}#villageTalk .talkCard{width:min(520px,100%);box-sizing:border-box;padding:clamp(22px,4vw,32px);border:1px solid #bd8a4c;border-radius:14px;background:linear-gradient(145deg,#30201a,#130e0e);box-shadow:0 20px 70px #000b}#villageTalk small{color:#ffb36b;letter-spacing:.14em;font-weight:800}#villageTalk h2{margin:8px 0 12px;color:#ffe3b9;font:700 28px/1.1 var(--font-display,Georgia,serif)}#villageTalk p{margin:0 0 22px;line-height:1.6;font-size:16px}#villageTalk button{width:100%;border:1px solid #ffd28d;border-radius:9px;padding:12px;background:linear-gradient(#ffbd78,#e7793d);color:#28150e;font:700 15px var(--font-body,system-ui,sans-serif);cursor:pointer}'; document.head.appendChild(st);
     }
     var dlg=document.createElement('section'); dlg.id='villageTalk'; dlg.setAttribute('role','dialog'); dlg.setAttribute('aria-modal','true'); dlg.setAttribute('aria-labelledby','villageTalkName'); dlg.tabIndex=-1;
-    var card=document.createElement('div'); card.className='talkCard'; var eyebrow=document.createElement('small'); eyebrow.textContent='ПОГРАНИЧНАЯ ДЕРЕВНЯ'; var name=document.createElement('h2'); name.id='villageTalkName'; name.textContent=npc.name; var text=document.createElement('p'); text.textContent=line; var button=document.createElement('button'); button.type='button'; button.textContent='Продолжить';
+    var card=document.createElement('div'); card.className='talkCard'; var eyebrow=document.createElement('small'); eyebrow.textContent=npc.kind==='king'?'КОРОЛЕВСКАЯ АУДИЕНЦИЯ':'ПОГРАНИЧНАЯ ДЕРЕВНЯ'; var name=document.createElement('h2'); name.id='villageTalkName'; name.textContent=npc.name; var text=document.createElement('p'); text.textContent=line; var button=document.createElement('button'); button.type='button'; button.textContent='Продолжить';
     card.append(eyebrow,name,text,button); dlg.appendChild(card); document.body.appendChild(dlg); villageTalkEl=dlg; S.paused=true;
     button.addEventListener('click',closeVillageTalk); dlg.addEventListener('pointerdown',function(e){if(e.target===dlg)closeVillageTalk();}); dlg.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();closeVillageTalk();}}); button.focus();
   }
@@ -2879,8 +2896,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   derive(); S.hp = S.maxHp; S.mp = S.maxMp;
 
   /* ---- сохранение ---- */
-  var GAME_MODE = (function () { try { return localStorage.getItem('sunset-mode') === 'travel' ? 'travel' : 'deep'; } catch (e) { return 'deep'; } })();
-  var SAVE_KEY = GAME_MODE === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1', saveDirty = false, saveReady = false;
+  var GAME_MODE = (function () { try { return (localStorage.getItem('sunset-mode-preview-v1') || localStorage.getItem('sunset-mode')) === 'travel' ? 'travel' : 'deep'; } catch (e) { return 'deep'; } })();
+  var SAVE_KEY = GAME_MODE === 'travel' ? 'sunset-travel-preview-v1' : 'sunset-deep-mine-preview-v1', saveDirty = false, saveReady = false;
+  try { if (!localStorage.getItem(SAVE_KEY)) { var liveSave = localStorage.getItem(GAME_MODE === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1'); if (liveSave) localStorage.setItem(SAVE_KEY, liveSave); } } catch (previewCopyError) {}
   function saveScore(d) { if (!d || d.v !== 1 || !d.S || !d.S.eq) return -1; return Math.max(1, +d.S.level || 1) * 1000000000 + Math.max(0, +d.S.kills || 0) * 100000 + Math.max(1, +d.depth || 1) * 100; }
   function keepRecovery(raw) { try { var d = JSON.parse(raw), old = JSON.parse(localStorage.getItem(SAVE_KEY + '-recovery') || 'null'); if (saveScore(d) > saveScore(old)) localStorage.setItem(SAVE_KEY + '-recovery', raw); } catch (e) {} }
   function saveGame() {
@@ -2991,6 +3009,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function pickupItem(it) {
     if (it.slot === 'bagup') { S.bag.push(it); bagUpAll(); sfx('level'); return true; }
+    if (it.slotBook && S.slotMax >= 40) { var extraGold = sellPrice(it); S.gold += extraGold; saveDirty = true; toast('Все 40 ячеек открыты: лишняя книга продана за <b>' + extraGold + ' з.</b>', '#ffe08a'); return true; }
     if (false && !it.book && it.slot !== 'bagup' && S.pickOff[it.tier]) { var gp1 = sellPrice(it); S.gold += gp1; saveDirty = true; return true; }
     if (S.bag.length >= S.bagMax && S.autoM) autoAll(true);
     if (S.bag.length >= S.bagMax) { toast('Рюкзак полон: продайте лишнее (C)', '#e07a6a'); return false; }
@@ -3017,7 +3036,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       toOff(it);
     }
     if (it.slot === 'bagup') { useBagUp(i); return; }
-    if (it.slotBook) { if (S.slotMax >= 40) { toast('Все 40 ячеек навыков уже открыты', '#c9bfa8'); return; } S.bag.splice(i, 1); S.sel = ''; S.slotMax++; saveDirty = true; sfx('level'); addRing(player.x, player.y, player.z, 0xc9a0ff, 3.2, 0.65); toast('Открыта ячейка навыка: <b>' + S.slotMax + ' / 40</b>', '#c9a0ff'); renderSkillBar(); if (!$('skillPanel').hidden) renderSkills(); return; }
+    if (it.slotBook) { if (it.lock) { toast('Сначала сними замок с книги', '#e07a6a'); return; } if (S.slotMax >= 40) { toast('Все 40 ячеек навыков уже открыты', '#c9bfa8'); return; } S.bag.splice(i, 1); S.sel = ''; S.slotMax++; saveDirty = true; sfx('level'); addRing(player.x, player.y, player.z, 0xc9a0ff, 3.2, 0.65); toast('Открыта ячейка навыка: <b>' + S.slotMax + ' / 40</b>', '#c9a0ff'); renderSkillBar(); if (!$('skillPanel').hidden) renderSkills(); return; }
     if (it.book) { S.bag.splice(i, 1); S.sel = ''; skLearn(it); saveDirty = true; return; }
     var ek = (target && target !== 'off' && slotOf(target) === it.slot) ? target : eqKeyFor(it), cur = S.eq[ek], om = S.maxHp;
     if (cur && cur.lock) { if (it.fromW !== undefined) back(it); toast('🔒 Слот закреплён — сначала сними замок', '#e07a6a'); return; }
@@ -3089,6 +3108,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function learnAllBooks() { var n = 0, i; for (i = S.bag.length - 1; i >= 0; i--) if (isSkillBook(S.bag[i])) { equipBag(i); n++; } if (n) { sfx('level'); toast('Изучено книг: <b>' + n + '</b>', '#c9a6ff'); renderOpen(); } return n; }
   function canLearnBook(it) { return isSkillBook(it) && !it.lock && (!S.skills[it.sid] || (it.rar || 0) > skRar(it.sid) || S.skills[it.sid] < SK_MAX); }
   function learnUsefulBooks() { var n = 0; for (var i = S.bag.length - 1; i >= 0; i--) if (canLearnBook(S.bag[i])) { equipBag(i); n++; } if (n) { toast('Изучено или усилено книгами: <b>' + n + '</b>', '#c9a6ff'); renderOpen(); } return n; }
+  function openSkillSlotBooks() { var n = 0; for (var i = S.bag.length - 1; i >= 0 && S.slotMax < 40; i--) if (S.bag[i] && S.bag[i].slotBook && !S.bag[i].lock) { equipBag(i); n++; } if (n) { toast('Открыто ячеек навыков: <b>' + n + '</b> · ' + S.slotMax + '/40', '#c9a0ff'); renderOpen(); } return n; }
   function sellUpTo(t) {
     var n = 0, g = 0; S.bag = S.bag.filter(function (it) { if (it.slot !== 'bagup' && !it.book && !it.lock && it.tier <= t && it.plus === 0) { n++; g += sellPrice(it); return false; } return true; });
     S.gold += g; S.sel = ''; if (n) { sfx('coin'); toast('Продано: ' + n + ' шт. · +' + g + ' з.', '#f2cd6a'); } saveDirty = true;
@@ -3119,7 +3139,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   /* мусор = вещь не лучше надетой по очкам (заточка учтена) И без нового свойства; если слабее надетой больше чем на четверть, мусор даже с новым свойством. Замок защищает. */
   function isJunk(it) {
-    if (!it || it.book || it.slot === 'bagup' || it.lock) return false;
+    if (!it || it.lock) return false;
+    if (it.slotBook) return S.slotMax >= 40;
+    if (it.book || it.slot === 'bagup') return false;
     var cur = eqCur(it); if (!cur) return false;
     var sc = itemScore(it), sk = itemScore(cur);
     if (sc > sk * 1.001) return false;
@@ -3157,7 +3179,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function diffTxt(d, u) { if (!d) return '<span class="eq">=</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ +' : '▼ ') + fnum(d) + (u || '') + '</span>'; }
   function detailHTML(it, id, preview) {
     var bagItem = id.indexOf('b:') === 0 || id.indexOf('s:') === 0 || id.indexOf('shop:') === 0, cur = bagItem ? eqCur(it) : null, c = RCOL[it.tier];
-    if (it.slotBook) return '<div class="detail" style="--rc:' + c + '"><div class="dh"><div class="cell big" style="--rc:' + c + '">' + (invArt(it) || icon('book', c)) + '</div><div><div class="nm">Книга новой ячейки</div><div class="sub">Редкость ' + RAR[it.tier] + '</div></div></div><p style="margin:6px 0">Открывает одну новую ячейку для навыка. Сейчас открыто ' + S.slotMax + ' из 40.</p><p class="note" style="margin:0">Нажмите «Открыть ячейку», чтобы навсегда расширить панель навыков.</p></div>';
+    if (it.slotBook) return '<div class="detail" style="--rc:' + c + '"><div class="dh"><div class="cell big" style="--rc:' + c + '">' + (invArt(it) || icon('book', c)) + '</div><div><div class="nm">Книга новой ячейки</div><div class="sub">Редкость ' + RAR[it.tier] + '</div></div></div><p style="margin:6px 0">Открывает одну новую ячейку для навыка. Сейчас открыто ' + S.slotMax + ' из 40.</p><p class="note" style="margin:0">' + (S.slotMax >= 40 ? 'Все ячейки открыты. Лишние книги можно продать через «Продать хлам».' : 'Нажмите «Открыть ячейку», чтобы навсегда расширить панель навыков.') + '</p></div>';
     if (it.book) {
       var bdef = skDef(it.sid, it.rar || 0), have = S.skills[it.sid];
       return '<div class="detail" style="--rc:' + c + '"><div class="dh"><div class="cell big" style="--rc:' + c + '">' + (invArt(it) || icon('book', c)) + '</div><div><div class="nm">' + it.name + '</div><div class="sub">' + SK_SHN[bdef.shape] + ' · ' + SK_RN[it.rar] + (bdef.el >= 0 ? ' · ' + SK_EL[bdef.el].n : '') + '</div></div></div><p style="margin:6px 0">' + skText(bdef, have || 1) + '</p><p class="note" style="margin:0">' + (have ? ((it.rar || 0) > skRar(it.sid) ? 'Уже изучен, но эта книга поднимет его до ступени «' + SK_RN[it.rar] + '».' : 'Уже изучен (ур. ' + have + '). Книга даст +1 уровень.') : 'Новый навык. Изучите книгу, затем поставьте навык в ячейку (K).') + (preview ? ' Двойной клик: изучить.' : '') + '</p><div class="invCompare"><div>Сейчас<b>' + (have ? 'Ур. ' + have : 'Не изучен') + '</b></div><div>После книги<b>' + (have ? ((it.rar || 0) > skRar(it.sid) ? 'Новая ступень' : 'Ур. ' + Math.min(SK_MAX, have + 1)) : 'Новый навык') + '</b></div></div></div>';
@@ -3193,7 +3215,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function selActsHTML() {
     var it = selItem(); if (!it) return '<span class="note" style="margin:0">Выберите вещь, чтобы увидеть действия.</span>';
     var id = S.sel;
-    if (it.slotBook) return btn('learnbook', id.slice(2), 'Открыть ячейку навыка', 'go') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.');
+    if (it.slotBook) return (S.slotMax < 40 ? btn('learnbook', id.slice(2), 'Открыть ячейку навыка', 'go', it.lock) : '') + btn('lockbag', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.', '', it.lock);
     if (it.book) return btn('learnbook', id.slice(2), S.skills[it.sid] ? ((it.rar || 0) > skRar(it.sid) ? 'Поднять ступень' : 'Усилить · +1 ур.') : 'Изучить', 'go') + btn('lockbag', id.slice(2), it.lock ? '🔒 Закреплено' : 'Закрепить') + btn('tostash', id.slice(2), 'В сундук') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.', '', it.lock);
     if (it.slot === 'bagup') return btn('usebag', id.slice(2), 'Использовать · +5 ячеек', 'go');
     if (id.indexOf('s:') === 0) return btn('fromstash', id.slice(2), 'В рюкзак', 'go');
@@ -3205,6 +3227,25 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var newGameArmed = false, bagFilter = 'all', bagSub = '', gearRenderKey = null;
   function bagSubKey(b) { return b.slot === 'weapon' ? 'w' + (b.wt || 0) : b.slot === 'off' ? 'o' + (b.ot || 0) : b.slot; }
   function bagSubName(k) { return k.charAt(0) === 'w' && /^w\d+$/.test(k) ? WT[+k.slice(1)].n : /^o\d+$/.test(k) ? OT[+k.slice(1)].n : (SLOTN[k] || k); }
+  function bagGroup(it) {
+    if (it.slotBook) return 0;
+    if (it.book) return 1;
+    if (isEquipBook(it)) return 2;
+    if (it.slot === 'weapon' || it.slot === 'off') return 3;
+    if (['helm','shoulders','armor','gloves','pants','boots'].indexOf(it.slot) >= 0) return 4;
+    if (it.slot === 'amulet' || it.slot === 'ring') return 5;
+    return 6;
+  }
+  function orderedBagIndices() {
+    return S.bag.map(function (_, i) { return i; }).sort(function (ia, ib) {
+      var a = S.bag[ia], b = S.bag[ib], ga = bagGroup(a), gb = bagGroup(b);
+      if (ga !== gb) return ga - gb;
+      if (a.slot !== b.slot) return String(a.slot).localeCompare(String(b.slot), 'ru');
+      if (a.tier !== b.tier) return b.tier - a.tier;
+      if (ga >= 3 && ga <= 5) { var d = itemScore(b) - itemScore(a); if (d) return d; }
+      return ia - ib;
+    });
+  }
   function renderChar() {
     $('heroTitle').textContent = 'Инвентарь'; $('heroName').textContent = (S.hname ? S.hname + ' · ' : '') + className() + ' · уровень ' + S.level; $('goldHero').textContent = S.gold; $('bagCount').textContent = S.bag.length + ' / ' + S.bagMax;
     var lr = '';
@@ -3230,11 +3271,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       '<div class="hc2"><span title="Урон">⚔ <b>' + Math.round(baseDmg()) + '</b></span><span title="Броня">🛡 <b>' + S.armor + '</b></span><span title="Здоровье">❤ <b>' + S.maxHp + '</b></span><span title="Мана">✦ <b>' + S.maxMp + '</b></span></div>' +
       '<div class="hc3">' + wn + (S.setN >= 2 ? ' · комплект ' + S.setN + ' шт.' : '') + '</div>';
     var BF = { weapon: ['weapon', 'off'], armor: ['helm', 'shoulders', 'armor', 'gloves', 'pants', 'boots'], jewel: ['amulet', 'ring'] };
-    function bfOk(b) { if (bagFilter === 'all' || bagFilter === 'stash') return true; if (bagFilter === 'book') return !!b.book; if (bagFilter === 'other') return b.slot === 'bagup'; return !b.book && BF[bagFilter] && BF[bagFilter].indexOf(b.slot) >= 0 && (!bagSub || bagSubKey(b) === bagSub); }
-    var bfc = { all: S.bag.length, weapon: 0, armor: 0, jewel: 0, book: 0 }; S.bag.forEach(function (b) { if (b.book) bfc.book++; else for (var fk in BF) if (BF[fk].indexOf(b.slot) >= 0) bfc[fk]++; });
+    function bfOk(b) { if (bagFilter === 'all' || bagFilter === 'stash') return true; if (bagFilter === 'book') return !!b.book || isEquipBook(b); if (bagFilter === 'other') return b.slot === 'bagup'; return !b.book && !isEquipBook(b) && BF[bagFilter] && BF[bagFilter].indexOf(b.slot) >= 0 && (!bagSub || bagSubKey(b) === bagSub); }
+    var bfc = { all: S.bag.length, weapon: 0, armor: 0, jewel: 0, book: 0 }; S.bag.forEach(function (b) { if (b.book || isEquipBook(b)) bfc.book++; else for (var fk in BF) if (BF[fk].indexOf(b.slot) >= 0) bfc[fk]++; });
     $('bagFilt').innerHTML = [['all', 'Все'], ['weapon', 'Оружие'], ['armor', 'Броня'], ['jewel', 'Украшения'], ['book', 'Книги'], ['stash', 'Сундук']].map(function (f) { return '<button type="button" class="chip' + (bagFilter === f[0] ? ' on' : '') + (f[0] === 'stash' ? ' stash' : '') + '" data-act="bagf" data-v="' + f[0] + '">' + f[1] + ' <i>' + (f[0] === 'stash' ? S.stash.length + '/' + STASH_MAX : bfc[f[0]]) + '</i></button>'; }).join('');
     var subEl = $('bagSub'), subCnt = {}, subOrder = [];
-    if (BF[bagFilter]) { S.bag.forEach(function (b) { if (!b.book && BF[bagFilter].indexOf(b.slot) >= 0) { var k = bagSubKey(b); if (!subCnt[k]) { subCnt[k] = 0; subOrder.push(k); } subCnt[k]++; } }); if (bagSub && !subCnt[bagSub]) bagSub = ''; }
+    if (BF[bagFilter]) { S.bag.forEach(function (b) { if (!b.book && !isEquipBook(b) && BF[bagFilter].indexOf(b.slot) >= 0) { var k = bagSubKey(b); if (!subCnt[k]) { subCnt[k] = 0; subOrder.push(k); } subCnt[k]++; } }); if (bagSub && !subCnt[bagSub]) bagSub = ''; }
     else bagSub = '';
     if (subEl) {
       if (BF[bagFilter] && subOrder.length > 1) {
@@ -3242,14 +3283,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         subEl.innerHTML = '<button type="button" class="chip' + (bagSub ? '' : ' on') + '" data-act="bagsub" data-v="">Все <i>' + bfc[bagFilter] + '</i></button>' + subOrder.map(function (k) { return '<button type="button" class="chip' + (bagSub === k ? ' on' : '') + '" data-act="bagsub" data-v="' + k + '">' + bagSubName(k) + ' <i>' + subCnt[k] + '</i></button>'; }).join('');
       } else { subEl.hidden = true; subEl.innerHTML = ''; }
     }
-    var cells = '', shown = 0;
+    var cells = '', shown = 0, bagOrder = orderedBagIndices();
     for (var bi = 0; bi < S.bagMax; bi++) {
-      var b = S.bag[bi];
+      var bagIndex = bagOrder[bi], b = bagIndex === undefined ? null : S.bag[bagIndex];
       if (!b) { if (bagFilter === 'all' || bagFilter === 'stash') cells += '<div class="cell empty"></div>'; continue; }
       if (!bfOk(b)) continue;
       shown++;
       var cur = eqCur(b);
-      cells += cellHTML(b, 'b:' + bi, b.slot !== 'bagup' && !b.book && (!cur || itemScore(b) > itemScore(cur) * 1.001));
+      cells += cellHTML(b, 'b:' + bagIndex, b.slot !== 'bagup' && !b.book && (!cur || itemScore(b) > itemScore(cur) * 1.001));
     }
     var sg = $('stashGrid'), sh = $('stashHead');
     if (bagFilter === 'stash') { var sc = ''; for (var si = 0; si < STASH_MAX; si++) { var sq = S.stash[si]; sc += sq ? cellHTML(sq, 's:' + si, false) : '<div class="cell empty"></div>'; } sg.innerHTML = sc; sg.hidden = sh.hidden = false; sh.textContent = '☁ Сундук · ' + S.stash.length + ' / ' + STASH_MAX; } else { sg.hidden = sh.hidden = true; sg.innerHTML = ''; }
@@ -3258,12 +3299,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var whites = 0, blues = 0; S.bag.forEach(function (q) { if (!q.lock && q.plus === 0 && q.slot !== 'bagup' && !q.book) { if (q.tier === 0) whites++; if (q.tier <= 1) blues++; } });
     $('selActs').innerHTML = selActsHTML();
     var learnN = S.bag.filter(canLearnBook).length, junkN = junkPreview()[0];
+    var slotN = Math.min(Math.max(0, 40 - S.slotMax), S.bag.filter(function (q) { return q && q.slotBook && !q.lock; }).length);
     var betterN = S.bag.filter(function(q){ if(!q || q.book || q.slot==='bagup') return false; var cur=eqCur(q); return !q.lock && (!cur || itemScore(q)>itemScore(cur)*1.001); }).length;
     var selectedSlot = S.sel.indexOf('e:')===0 ? S.sel.slice(2) : '', selectedGear = selectedSlot ? S.eq[selectedSlot] : null;
     var sharpLabel = 'Заточить выбранную вещь';
     var sharpDisabled = true;
     if(selectedGear){ var selectedCost=sharpCost(selectedGear); sharpLabel='Заточить · '+selectedCost+' з.'; sharpDisabled=!!selectedGear.lock || selectedGear.plus>=10 || S.gold<selectedCost; }
     $('invQuick').innerHTML = '<div class="quickTitle">Быстрые действия</div>' +
+      btn('slotbooks', 0, S.slotMax >= 40 ? '✦ Ячейки навыков 40/40' : '✦ Открыть ячейки · ' + slotN, slotN ? 'go primary' : '', !slotN) +
       btn('learnall', 0, '📖 Изучить книги · ' + learnN, learnN ? 'go primary' : '', !learnN) +
       btn('junk', 0, '◆ Продать хлам · ' + junkN, '', !junkN) +
       btn('equipbest', 0, '🛡 Надеть лучшее' + (betterN ? ' · ' + betterN : ''), betterN ? 'primary' : '', !betterN) +
@@ -3275,7 +3318,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       $('bagActs').innerHTML = btn('sellmarked', 0, 'Продать выбранные (' + ml.length + ') · ' + mg + ' з.', 'go', !ml.length) +
         btn('markt', 0, 'Отметить белые') + btn('markt', 1, 'белые и синие') + btn('markt', 2, 'включая жёлтые') + btn('markclr', 0, 'Сбросить') + btn('sellmode', 0, 'Готово');
     } else {
-      $('bagActs').innerHTML = '<details class="invMore"><summary class="btn sm">Дополнительные действия ▾</summary><div class="invMoreBody">' + btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('sort', 0, 'Сортировать', '', S.bag.length < 2) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать хлам (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
+      $('bagActs').innerHTML = '<details class="invMore"><summary class="btn sm">Дополнительные действия ▾</summary><div class="invMoreBody">' + btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать хлам (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
     }
     if (bagFilter === 'stash') $('bagActs').innerHTML = btn('allbag', 0, 'Всё из сундука в рюкзак', 'go', !S.stash.length) + btn('allstash', 0, 'Всё незакреплённое в сундук', '', !S.bag.length) + '<span class="note" style="margin:0">Нажми вещь, затем «В сундук» или «В рюкзак». Закреплённые 🔒 остаются в рюкзаке.</span>';
     else if (sellMode) $('bagActs').innerHTML += btn('allstash', 0, 'Всё в сундук', '', !S.bag.length);
@@ -3382,6 +3425,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (act === 'sell') sellBag(+v);
     else if (act === 'learnbook') equipBag(+v);
     else if (act === 'learnall') learnUsefulBooks();
+    else if (act === 'slotbooks') openSkillSlotBooks();
     else if (act === 'junk') { var jp = junkPreview(); if (jp[0] && sellConfirm('junk', jp[0], jp[1])) sellJunk(); }
     else if (act === 'markjunk') { sellMode = true; marks = {}; S.bag.forEach(function (q, i) { if (isJunk(q)) marks['b:' + i] = 1; }); toast('Отмечено на продажу. Лишнее можно снять нажатием, затем «Продать выбранные»', '#e0b04a'); }
     else if (act === 'sellup') { var sp = sellPreview(+v); if (sp[0]) sellUpTo(+v); }
@@ -3391,7 +3435,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (act === 'markt') { marks = {}; S.bag.forEach(function (q, i) { if (!q.lock && q.slot !== 'bagup' && !q.book && q.plus === 0 && q.tier <= +v) marks['b:' + i] = 1; }); }
     else if (act === 'markclr') marks = {};
     else if (act === 'sellmarked') { var ml0 = markedList().filter(function (i) { return !S.bag[i].lock; }), mg0 = 0; ml0.forEach(function (i) { mg0 += sellPrice(S.bag[i]); }); if (ml0.length && sellConfirm('sellmarked:0', ml0.length, mg0)) sellMarked(); }
-    else if (act === 'sort') { marks = {}; S.bag.sort(function (a, b) { return (b.tier - a.tier) || (SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)) || (itemScore(b) - itemScore(a)); }); S.sel = ''; saveDirty = true; }
     else if (act === 'look') { S.look = +v; buildHero(S.path, S.look, S.tier); saveDirty = true; }
     else if (act === 'evo-path') { evoSel.path = v; evoSel.look = 0; buildHero(evoSel.path, evoSel.look, S.evo); }
     else if (act === 'evo-look') { evoSel.look = +v; buildHero(evoSel.path, evoSel.look, S.evo); }
@@ -5839,7 +5882,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else toast('<b>' + g.dr.t + ' повержен!</b>', '#ffe08a');
   }
   /* ================= МЕТА: тренировка, перерождение, слияние, комбо стихий ================= */
-  var META_KEY = GAME_MODE === 'travel' ? 'sunset-meta-travel' : 'sunset-meta', M = { stars: 0, count: 0, tr: [0, 0, 0, 0], runMax: 0 };
+  var META_KEY = GAME_MODE === 'travel' ? 'sunset-meta-travel-preview-v1' : 'sunset-meta-preview-v1', M = { stars: 0, count: 0, tr: [0, 0, 0, 0], runMax: 0 };
+  try { if (!localStorage.getItem(META_KEY)) { var liveMeta = localStorage.getItem(GAME_MODE === 'travel' ? 'sunset-meta-travel' : 'sunset-meta'); if (liveMeta) localStorage.setItem(META_KEY, liveMeta); } } catch (previewMetaError) {}
   try { var mj = JSON.parse(localStorage.getItem(META_KEY) || 'null'); if (mj) { M.stars = mj.stars || 0; M.count = mj.count || 0; M.tr = mj.tr || M.tr; M.runMax = mj.runMax || 0; M.tor = mj.tor || 0; M.torRun = mj.torRun || 0; M.torBest = mj.torBest || 0; if (mj.auto) { S.autoM = false; S.opt = mj.auto.opt || {}; M.auto = null; } } } catch (e) {}
   function metaKeepAuto() { M.auto = { m: !!S.autoM, opt: S.opt }; saveMeta(); }
   function metaWipe() { try { localStorage.setItem(META_KEY, JSON.stringify({ auto: { m: !!S.autoM, opt: S.opt } })); } catch (e) {} }
@@ -7860,7 +7904,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (mw) mw.addEventListener('click', function () {
       if (!wipeT) { mw.textContent = 'Точно стереть всё? Нажми ещё раз'; wipeT = setTimeout(function () { wipeT = null; mw.textContent = 'Стереть всё сохранение'; }, 4000); return; }
       clearTimeout(wipeT);
-      try { var keys = [], i; for (i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('sunset') === 0) keys.push(k); } keys.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+      try { var keys = [], i; for (i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('sunset') === 0 && k.indexOf('preview') >= 0) keys.push(k); } keys.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
       try { window.onbeforeunload = null; Storage.prototype.setItem = function () {}; } catch (e) {}
       hardReload('Сохранение стёрто.');
     });
@@ -8660,7 +8704,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   /* ================= СМЕНА УРОВНЯ ================= */
   var fadeEl = $('fade'), cardEl = $('lvlcard'), cardTimer = 0;
 
-  /* v236: guarded routes and persistent travelling merchant */
+  /* Маршруты лагерей */
   var ROUTE_MILESTONES = { 5: 10, 10: 25, 25: 50, 50: 100, 100: 200 };
   function expeditionState() {
     if (!S.expedition) S.expedition = { anchors: {1:true}, back:1, shops:{} };
@@ -8706,112 +8750,17 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (window.honestDepth) window.honestDepth(LV.depth);
     saveDirty = true;
   }
-  function expeditionShop() {
-    if (!expeditionActive() || (Math.imul(LV.depth,7919) >>> 0) % 5 !== 2) return null;
-    var state = expeditionState(), key = String(LV.depth), stock = state.shops[key];
-    if (!stock) {
-      var base = 250 + LV.depth * 15;
-      stock = state.shops[key] = [
-        {item:skillSlotBook(),price:base*3}, {item:bagUpItem(),price:base*2},
-        {item:skMakeBook(LV.depth,0,1),price:base},
-        {item:skMakeBook(LV.depth,0,2),price:base*2}
-      ]; saveGame();
-    }
-    if(stock.length<6){var shopBase=250+LV.depth*15,power=dropPower(LV.depth,3);stock.push({item:genItem('weapon',power,{tier:2,minAff:2}),price:shopBase*3},{item:genItem('armor',power,{tier:2,minAff:2}),price:shopBase*3});saveGame();}
-    return stock;
-  }
-  function shopComparison(it){
-    if(it.slotBook)return 'Дополнительная ячейка навыка';
-    if(it.slot==='bagup')return 'Рюкзак: +5 мест';
-    if(it.book)return S.skills[it.sid]?'Улучшение изученного навыка':'Новый навык';
-    var worn=eqCur(it);if(!worn)return 'Новый слот · надеть после покупки';
-    var current=itemScore(worn),next=itemScore(it),diff=Math.round((next/Math.max(1,current)-1)*100);
-    return diff>0?'▲ Лучше надетого на '+diff+'%':diff<0?'▼ Хуже надетого на '+Math.abs(diff)+'%':'≈ Примерно как надетое';
-  }
-  var expeditionShopSelected = 0;
-  function expeditionUI() {
-    var el = $('expeditionPanel'); if (el) return el;
-    el = document.createElement('section'); el.id='expeditionPanel'; el.className='panel inv'; el.hidden=true;
-    el.style.zIndex=65; document.body.appendChild(el);
-    el.addEventListener('click',function(ev){
-      var b=ev.target.closest('[data-ex]'); if(!b || transitioning || S.dead)return;
-      var a=b.dataset.ex, state=expeditionState();
-      if(a==='close'){el.hidden=true;return;}
-      if(a==='select'){expeditionShopSelected=+b.dataset.i;expeditionOpen();return;}
-      if(a==='back'||a==='anchor') {
-        var d=a==='back'?state.back:+$('expAnchor').value;
-        if(d && d!==LV.depth && (d===state.back||state.anchors[d])) {var from=LV.depth;state.back=from;el.hidden=true;saveGame();startLevel(d,false);}return;
-      }
-      if(a==='buy') {
-        var stock=expeditionShop(), row=stock&&stock[+b.dataset.i];
-        if(!row||row.sold)return;
-        if(S.gold<row.price){toast('Не хватает золота');return;}
-        if(S.bag.length>=S.bagMax){toast('Освободите место в рюкзаке');return;}
-        S.gold-=row.price;S.bag.push(row.item);row.sold=true;saveGame();refreshAll();expeditionOpen();
-      }
-    });
-    return el;
-  }
-  function expeditionOpen() {
-    if(!LV||GAME_MODE==='travel'||S.dead||transitioning)return;
-    showMenu(false);closePanels();var el=expeditionUI(),state=expeditionState();
-    var h='<header><h2>Торговец и возвращение</h2><button class="x" data-ex="close">×</button></header><p class="note">Быстрые переходы открываются после победы над боссами глубин 10, 25, 50, 100 и 200. Затем найди лагерь с соответствующей меткой, зачисти его и войди в кольцо.</p>';
-    h+='<p class="note">Для возврата открой карту кампании и выбери пройденную точку. Портал в локации ведёт вперёд после выполнения задачи.</p>';
-    var stock=expeditionShop();
-    if(stock){
-      expeditionShopSelected=Math.max(0,Math.min(stock.length-1,expeditionShopSelected));
-      h+='<h3>Странствующий торговец · золото '+Math.floor(S.gold)+'</h3><p class="note">Нажми на товар для сравнения. Покупка — отдельной кнопкой.</p><div class="shopRows">';
-      stock.forEach(function(row,i){var it=row.item,comparison=shopComparison(it),color=it.book||it.slotBook||it.slot==='bagup'?'#d9c99d':comparison.indexOf('▲')===0?'#99dfa0':comparison.indexOf('▼')===0?'#e79a89':'#d9c99d';
-        h+='<div class="shopRow '+(expeditionShopSelected===i?'selected':'')+'" data-ex="select" data-i="'+i+'" role="button" tabindex="0"><span class="cell shopIcon" style="--rc:'+RCOL[it.tier]+'">'+(invArt(it)||icon(iconKey(it),RCOL[it.tier]))+'</span><span class="shopInfo"><b style="color:'+RCOL[it.tier]+'">'+it.name+'</b><small style="color:'+color+'">'+comparison+'</small></span><button class="btn shopBuy" data-ex="buy" data-i="'+i+'" '+(row.sold?'disabled':'')+'>'+(row.sold?'Куплено':row.price+' з.')+'</button></div>';
-      });
-      h+='</div>';
-      if(stock[expeditionShopSelected])h+='<div class="shopPreview"><b>Выбранный товар · сравнение с надетым</b>'+detailHTML(stock[expeditionShopSelected].item,'shop:'+expeditionShopSelected,true)+'</div>';
-    }
-    else h+='<p class="note">Торговца на этой глубине нет. Ищите его на других уровнях.</p>';
-    el.innerHTML=h;el.hidden=false;
-  }
-  var merchantTag=null,merchantPos=null;
-  function buildMerchantCaravan(){
-    var offsets=[[5,2],[-5,2],[4,-5],[-4,-5],[0,6]],chosen=null;
-    for(var i=0;i<offsets.length;i++){var x=P.hub.x+offsets[i][0],z=P.hub.z+offsets[i][1];if(!canStand(x,z))continue;if(P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8)continue;chosen={x:x,z:z,y:H(x,z)};break;}
-    if(!chosen)chosen={x:P.hub.x-4,z:P.hub.z+2,y:H(P.hub.x-4,P.hub.z+2)};
-    var root=new THREE.Group();root.position.set(chosen.x,chosen.y,chosen.z);root.rotation.y=Math.atan2(P.hub.x-chosen.x,P.hub.z-chosen.z);W(root);
-    var hide=track(new THREE.MeshStandardMaterial({color:0x786952,roughness:1})),muzzle=track(new THREE.MeshStandardMaterial({color:0xb09b7e,roughness:1}));
-    var wood=track(new THREE.MeshStandardMaterial({color:0x58402c,roughness:1})),iron=track(new THREE.MeshStandardMaterial({color:0x3c3934,metalness:.3,roughness:.8}));
-    var cloth=track(new THREE.MeshStandardMaterial({color:0x806039,roughness:1})),skin=track(new THREE.MeshStandardMaterial({color:0xc9a17c,roughness:1}));
-    function part(geo,mat,x,y,z){track(geo);var m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;}
-    var body=part(new THREE.SphereGeometry(.66,12,9),hide,.70,1.05,0);body.scale.set(1.25,.68,.58);
-    for(var lx of [.2,1.15])for(var lz of [-.25,.25])part(new THREE.CylinderGeometry(.085,.12,.87,7),hide,lx,.44,lz);
-    var neck=part(new THREE.CylinderGeometry(.23,.28,.84,8),hide,1.35,1.35,0);neck.rotation.z=-.42;
-    var head=part(new THREE.SphereGeometry(.28,10,8),hide,1.57,1.65,0);head.scale.set(1.15,.88,.86);
-    var nose=part(new THREE.SphereGeometry(.19,9,7),muzzle,1.79,1.52,0);nose.scale.set(1.05,.72,.92);
-    for(var ez of [-.17,.17]){var ear=part(new THREE.ConeGeometry(.095,.4,7),hide,1.47,2.01,ez);ear.rotation.z=-.15;}
-    var tail=part(new THREE.CylinderGeometry(.035,.07,.63,6),hide,-.1,.95,0);tail.rotation.z=.55;
-    part(new THREE.BoxGeometry(1.45,.25,.96),wood,-1.06,.87,0);
-    for(var wz of [-.59,.59]){var wheel=part(new THREE.CylinderGeometry(.43,.43,.13,12),wood,-1.05,.47,wz);wheel.rotation.x=Math.PI/2;var hub=part(new THREE.CylinderGeometry(.13,.13,.15,10),iron,-1.05,.47,wz+(wz<0?-.08:.08));hub.rotation.x=Math.PI/2;}
-    for(var bz of [-.3,.28]){var sack=part(new THREE.SphereGeometry(.34,9,7),cloth,-1.2,1.22,bz);sack.scale.set(1,.7,.8);}
-    part(new THREE.CylinderGeometry(.23,.39,1.05,9),cloth,-1.65,.91,1.25);
-    part(new THREE.SphereGeometry(.23,10,8),skin,-1.65,1.63,1.25);
-    part(new THREE.ConeGeometry(.34,.38,9),wood,-1.65,1.89,1.25);
-    for(var az of [.97,1.53]){var arm=part(new THREE.CylinderGeometry(.08,.11,.62,7),cloth,-1.65,1.1,az);arm.rotation.x=az<1.25?-.24:.24;}
-    return chosen;
-  }
   function expeditionBuild(){
-    if(merchantTag){merchantTag.remove();merchantTag=null;}
-    merchantPos=null;
-    if($('expeditionPanel'))$('expeditionPanel').hidden=true;
     if(GAME_MODE==='travel')return;
     expeditionState();
     if(!expeditionActive())return;
-    camps.forEach(function(c){c.tag.style.pointerEvents='auto';c.tag.style.cursor='pointer';c.tag.addEventListener('click',function(ev){ev.stopPropagation();expeditionOpen();});
+    camps.forEach(function(c){
       var geo=new THREE.TorusGeometry(1.3,.12,6,20), mat=new THREE.MeshBasicMaterial({color:0x9b79ff});track(geo);track(mat);
       var ring=new THREE.Mesh(geo,mat);ring.position.set(c.x+2,c.y+1.5,c.z);worldRoot.add(ring);ring.visible=!!(routeUnlocked(c)&&c.cleared);c.routeRing=ring;
     });
-    if(expeditionShop()){merchantPos=buildMerchantCaravan();merchantTag=document.createElement('button');merchantTag.type='button';merchantTag.className='ctag';merchantTag.textContent='Торговец у каравана · открыть';merchantTag.style.color='#ffe1a0';merchantTag.style.pointerEvents='auto';merchantTag.style.cursor='pointer';merchantTag.addEventListener('click',function(e){e.stopPropagation();expeditionOpen();});$('floaters').appendChild(merchantTag);toast('У костра появился торговец с караваном. Нажми на его метку.','#ffd36b');}
   }
   function expeditionTick(){
     if(!expeditionActive())return;
-    if(merchantTag&&merchantPos)placeTag(merchantTag,merchantPos.x,merchantPos.y+2.65,merchantPos.z,300);
     camps.forEach(function(c){if(c.routeRing){c.routeRing.visible=!!(routeUnlocked(c)&&c.cleared);c.routeRing.material.color.setHex(0x80ffc0);}var t=c.tag;if(routeUnlocked(c)&&t&&!t.textContent.includes('→')){t.appendChild(document.createTextNode(' → +'+routeStep(c)));}});
     if(transitioning||S.dead||S.paused)return;
     for(var i=0;i<camps.length;i++){var c=camps[i];if(!routeUnlocked(c)||!c.cleared||c.routeUsed||Date.now()<(c.routeOpenAt||0))continue;if(Math.hypot(player.x-(c.x+2),player.z-c.z)<1.5){c.routeUsed=true;var dest=Math.min(100000,LV.depth+routeStep(c));if(dest===LV.depth)return;expeditionState().back=LV.depth;saveGame();startLevel(dest,false);return;}}
@@ -8999,12 +8948,22 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     ];
     return nodes;
   }
+  function questTargetDepth() {
+    if (!S.barrierActivated) return 0;
+    if (S.chapter2Stage===1) return 15;
+    if (S.chapter2Stage===3) return 17;
+    if (S.chapter2Stage===0 || S.chapter2Stage===2 || S.chapter2Stage===4) return 2;
+    return 0;
+  }
+  function campaignCanTravel(n, current) {
+    return !!(n && n.open && (n.done || expeditionState().anchors[n.d] || expeditionState().back===n.d || n.d===current || n.d===questTargetDepth()));
+  }
   function renderCampaignMap() {
-    var nodes=campaignMapNodes(), state=expeditionState(), html='', current=LV?LV.depth:1;
+    var nodes=campaignMapNodes(), state=expeditionState(), html='', current=LV?LV.depth:1, questDepth=questTargetDepth();
     var routeSvg=$('campaignRoutes'), routeEdges=[[1,2],[2,3],[3,4],[4,5],[5,7],[7,9],[9,11],[11,13],[13,15],[15,17]];
     if(routeSvg){var byDepth={};nodes.forEach(function(n){byDepth[n.d]=n;});var routeHtml='';routeEdges.forEach(function(edge){var from=byDepth[edge[0]],to=byDepth[edge[1]];if(!from||!to)return;var fk=from.open||from.done||!!state.anchors[from.d]||state.back===from.d||from.d===current,tk=to.open||to.done||!!state.anchors[to.d]||state.back===to.d||to.d===current;if(!fk||!tk)return;var x1=parseFloat(from.x)*10,y1=parseFloat(from.y)*4.8,x2=parseFloat(to.x)*10,y2=parseFloat(to.y)*4.8,mx=(x1+x2)/2,my=(y1+y2)/2+(y2<y1?-14:14),cls=from.done&&to.done?'done':(from.d===current||to.d===current?'active':'');routeHtml+='<path class="'+cls+'" d="M '+x1.toFixed(1)+' '+y1.toFixed(1)+' Q '+mx.toFixed(1)+' '+my.toFixed(1)+' '+x2.toFixed(1)+' '+y2.toFixed(1)+'"/>';});routeSvg.innerHTML=routeHtml;}
-    nodes.forEach(function(n){var done=n.done, open=n.open, known=open||done||!!state.anchors[n.d]||state.back===n.d||n.d===current, next=n.d===current+1&&open, canTravel=open&&(done||!!state.anchors[n.d]||state.back===n.d||n.d===current), status=done?'Пройдено':!known?'Неизведано':n.d===current?'Ты здесь':canTravel?'Открыто':'Открыто · через портал';
-      html+='<button type="button" class="campaignNode '+(done?'done ':'')+(n.d===current?'current':'')+(!known?' unknown':'')+'" style="--x:'+n.x+';--y:'+n.y+'" data-campaign-depth="'+n.d+'" '+(canTravel?'':'disabled')+'><span class="campaignIcon">'+(known?n.icon:'?')+'</span><strong>'+(known?n.name:'Неизведанная земля')+'</strong><small>'+(known?n.sub:'Скрыто туманом войны')+'</small><em>'+status+'</em></button>';
+    nodes.forEach(function(n){var done=n.done, open=n.open, known=open||done||!!state.anchors[n.d]||state.back===n.d||n.d===current, canTravel=campaignCanTravel(n,current), status=done?'Пройдено':!known?'Неизведано':n.d===current?'Ты здесь':canTravel?'Перейти':'Через портал';
+      html+='<button type="button" class="campaignNode '+(done?'done ':'')+(n.d===current?'current ':'')+(n.d===questDepth?'questTarget ':'')+(!known?'unknown':'')+'" style="--x:'+n.x+';--y:'+n.y+'" data-campaign-depth="'+n.d+'" '+(canTravel?'':'disabled')+'><span class="campaignIcon">'+(known?n.icon:'?')+'</span><strong>'+(known?n.name:'Неизведанная земля')+'</strong><span class="campaignDepth">Гл. '+n.d+'</span><small>'+(known?n.sub:'Скрыто туманом войны')+'</small><em>'+status+'</em></button>';
     });
     var barrierReady=crystalCount()===6, barrierDone=!!S.barrierActivated;
     html+='<button type="button" class="campaignNode '+(barrierDone?'done':'locked')+'" style="--x:8%;--y:24%" data-campaign-barrier '+(barrierReady&&!barrierDone?'':'disabled')+'><span class="campaignIcon">✧</span><strong>Кристальный барьер</strong><small>'+(barrierDone?'Королевство защищено':barrierReady?'Связать узлы и поднять барьер':'Нужно собрать 6 кристаллов')+'</small><em>'+crystalCount()+'/6 · '+(barrierDone?'Активен':barrierReady?'Готов':'Впереди')+'</em></button>';
@@ -9021,7 +8980,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if(current===3&&!S.firstCrystal) hint+=' Найди первый кристалл, чтобы открыть путь на Перевал Стражей.';
     else if(current===4&&!S.firstOutpost) hint+=' Освободи аванпост и подними знамя, чтобы открыть Осколочный утёс.';
     else if(barrierReady&&!barrierDone) hint+=' Все шесть кристаллов собраны — можно поднять барьер.';
-    if(crystalCount()===6&&!S.barrierActivated)hint='Все 6 кристаллов собраны. Нажми «Кристальный барьер» слева на карте, чтобы поднять защиту.'; else if(S.barrierActivated)hint='Глава II · След снятой печати. '+chapter2Objective()+'. Пройденные точки доступны для перехода по карте; к новым ведёт портал.'; else if(S.grayCaseDone)hint+=' След снятия защиты найден на Сером рубеже, но имя виновника пока неизвестно.'; $('campaignMapNextHint').textContent=hint;
+    if(crystalCount()===6&&!S.barrierActivated)hint='Все 6 кристаллов собраны. Нажми «Кристальный барьер» слева на карте, чтобы поднять защиту.'; else if(S.barrierActivated)hint='Глава II · След снятой печати. '+chapter2Objective()+'. Нажми на выделенную точку задания, чтобы перейти туда.'; else if(S.grayCaseDone)hint+=' След снятия защиты найден на Сером рубеже, но имя виновника пока неизвестно.'; $('campaignMapNextHint').textContent=hint;
   }
   function activateCampaignBarrier() { if(crystalCount()!==6 || S.barrierActivated) return; S.barrierActivated=true; saveDirty=true; try{saveGame();}catch(e){} sfx('portal'); toast('<b>Барьер поднят!</b> Шесть кристаллов связаны. Королевство получило передышку от наступления тьмы.','#a9e3ff'); refreshQuest(); renderCampaignMap(); }
   function openCampaignMap() { campaignMapPrevPause=prePause; renderCampaignMap(); campaignMapEl.hidden=false; S.paused=true; }
@@ -9030,13 +8989,34 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var node=campaignMapNodes().filter(function(n){return n.d===depth})[0];
     if(!node||!node.open)return;
     if(depth===LV.depth){$('campaignMapNextHint').textContent='Ты уже здесь: '+node.name;return;}
-    if(!node.done&&!expeditionState().anchors[depth])return;
-    closeCampaignMap(); saveGame(); startLevel(depth,false);
+    if(!campaignCanTravel(node,LV.depth))return;
+    if(!campaignMapEl.hidden)closeCampaignMap(); saveGame(); startLevel(depth,false);
   }
   $('mCampaign').addEventListener('click',function(){menuEl.hidden=true;openCampaignMap();});
+  var questGuideEl=$('questGuide'), questGuidePrevPause=false, questGuideDest=0;
+  function closeQuestGuide(){questGuideEl.hidden=true;S.paused=questGuidePrevPause;}
+  function openQuestGuide(){
+    if(!LV||S.dead)return;
+    questGuidePrevPause=S.paused;
+    questGuideDest=questTargetDepth();
+    var node=campaignMapNodes().filter(function(n){return n.d===questGuideDest;})[0];
+    $('questGuideChapter').textContent=S.barrierActivated?'Глава II · След снятой печати · '+Math.min(S.chapter2Stage,5)+'/5':'Путь королевства · кристаллы '+crystalCount()+'/6';
+    $('questGuideGoal').textContent=(S.barrierActivated?chapter2Objective():$('nextSlot').textContent)||'Исследуй остров';
+    $('questGuideRoute').textContent=node&&questGuideDest!==LV.depth?'Пункт назначения: '+node.name+' · глубина '+node.d+'. Нажми «Перейти» здесь или на точке карты.':questGuideDest===LV.depth?'Ты уже в нужной локации. Выполни цель, указанную выше.':'На карте показаны открытые и пройденные точки. Выбери доступную точку или иди к порталу вперёд.';
+    var go=$('questGuideTravel');go.hidden=!(node&&questGuideDest!==LV.depth&&campaignCanTravel(node,LV.depth));
+    if(!go.hidden)go.textContent='Перейти: '+node.name+' · гл. '+node.d;
+    questGuideEl.hidden=false;S.paused=true;
+  }
+  document.body.appendChild($('b-quests'));
   document.body.appendChild($('b-map'));
+  $('b-quests').addEventListener('click',openQuestGuide);
   $('b-map').addEventListener('click',function(){if(LV&&!S.dead)openCampaignMap();});
-  window.addEventListener('keydown',function(e){if((e.key==='m'||e.key==='M'||e.key==='ь'||e.key==='Ь')&&!/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||'')&&campaignMapEl.hidden&&LV&&!S.dead){e.preventDefault();openCampaignMap();}});
+  $('questGuideClose').addEventListener('click',closeQuestGuide);
+  $('questGuideMap').addEventListener('click',function(){closeQuestGuide();openCampaignMap();});
+  $('questGuideTravel').addEventListener('click',function(){var d=questGuideDest;closeQuestGuide();travelCampaignNode(d);});
+  questGuideEl.addEventListener('click',function(e){if(e.target===questGuideEl)closeQuestGuide();});
+  window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!questGuideEl.hidden){e.preventDefault();closeQuestGuide();}});
+  window.addEventListener('keydown',function(e){if((e.key==='m'||e.key==='M'||e.key==='ь'||e.key==='Ь')&&!/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||'')&&campaignMapEl.hidden&&questGuideEl.hidden&&LV&&!S.dead){e.preventDefault();openCampaignMap();}});
   $('campaignMapClose').addEventListener('click',closeCampaignMap); $('campaignMapDone').addEventListener('click',closeCampaignMap);
   (function(){
     var view=campaignMapEl.querySelector('.campaignSurface'),world=campaignMapEl.querySelector('.campaignWorld');
@@ -9231,7 +9211,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
        var current = null, best = null;
        try { current = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
        var keys = [SAVE_KEY + '-recovery', SAVE_KEY + '-before-share', SAVE_KEY + '-before-story', SAVE_KEY + '-before-restore', SAVE_KEY + '-bad'];
-       var other = SAVE_KEY === 'sunset-deep-mine-v1' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1';
+       var other = GAME_MODE === 'deep' ? 'sunset-travel-preview-v1' : 'sunset-deep-mine-preview-v1';
        keys.push(other, other + '-recovery', other + '-before-share', other + '-before-story', other + '-before-restore', other + '-bad');
        keys.forEach(function (key) { try {
          var raw = localStorage.getItem(key), d = JSON.parse(raw || 'null'), score = saveScore(d);
@@ -9274,8 +9254,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.50';
+   var VERSION = '1.2.51';
   var LOG = [
+    ['1.2.51', '14 декабря 2026', ['В инвентаре вещи собраны по типам, книги ячеек можно открыть отдельной быстрой кнопкой.', 'После открытия всех 40 ячеек лишние книги продаются как хлам, новые автоматически обмениваются на золото.', 'Торговец с караваном убран из локаций; быстрые переходы через лагеря сохранены.', 'При переходе на новую глубину игра остаётся в полноэкранном режиме.', 'Кнопка «Задания» показывает цель и ведёт к доступной сюжетной точке; на карте указаны глубины.', 'В замке портал отодвинут от трона, обновлён облик короля.']],
     ['1.2.50', '14 декабря 2026', ['В локациях оставлен один портал для движения вперёд. Возврат в пройденные сюжетные места доступен через карту кампании.', 'Подсказки о переходах обновлены.']],
     ['1.2.49', '14 декабря 2026', ['После поднятия барьера начата глава II «След снятой печати»: задания короля ведут через Кривую гать и Сторожевую башню.', 'На карте появились сюжетные точки и текущая цель. Найденные улики и продвижение главы сохраняются.']],
     ['1.2.48', '14 декабря 2026', ['Исправлена загрузка персонажа с перчатками и пустой левой рукой.', 'Исправлено отображение перчаток с дальнобойным оружием.']],
@@ -9948,7 +9929,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       try { if (LV) saveGame(); } catch (x) {}
       try {
         var src = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-        var destKey = m === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1';
+        var destKey = m === 'travel' ? 'sunset-travel-preview-v1' : 'sunset-deep-mine-preview-v1';
         var dst = JSON.parse(localStorage.getItem(destKey) || 'null');
         if (saveReady && saveScore(src) > 0) {
           var srcLevel = +src.S.level || 1, dstLevel = dst && dst.S ? (+dst.S.level || 1) : 0;
@@ -9969,7 +9950,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
             localStorage.setItem(destKey, JSON.stringify(dst));
           }
         }
-        localStorage.setItem('sunset-mode', m);
+        localStorage.setItem('sunset-mode-preview-v1', m);
       } catch (x) { console.warn('Сохранение при смене режима:', x); }
       window.__noSave = true; hardReload('Герой перенесён в выбранный режим.');
     });
@@ -9977,7 +9958,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   if (!TRAVEL) return;
 
   /* ===== состояние мира ===== */
-  var TK = 'sunset-world-v1', TV = { ox: 0, oz: 0, px: 0, pz: 0, best: 0, cl: {}, lr: {}, ex: {} };
+  var TK = 'sunset-world-preview-v1', TV = { ox: 0, oz: 0, px: 0, pz: 0, best: 0, cl: {}, lr: {}, ex: {} };
   try { var sv = JSON.parse(localStorage.getItem(TK) || 'null'); if (sv) for (var k in TV) if (sv[k] !== undefined) TV[k] = sv[k]; } catch (e) {}
   var saveT = 0; function saveTV() { try { localStorage.setItem(TK, JSON.stringify(TV)); } catch (e) {} }
   var WLD = { on: false, mapOpen: false };
@@ -10383,11 +10364,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   });
   setInterval(function () { var w = $('welcome'), c = $('create'); cb.hidden = !(READY.reward && Date.now() - chestT > CHEST_CD && LV && !LV.arena && !S.dead && w && w.hidden && c && c.hidden && (S.level || 1) >= 3); }, 1000);
 
-  /* 4) межстраничная: при переходе на новую глубину, не чаще раза в 5 минут */
+  /* 4) Межстраничная реклама только вне полного экрана: иначе браузер принудительно сворачивает игру. */
   var _sl = startLevel;
   startLevel = function (d, instant) {
     var r = _sl(d, instant);
-    if (!instant && Date.now() - lastInter > 5 * 60 * 1000 && (S.level || 1) >= 5) { lastInter = Date.now(); setTimeout(function () { show('interstitial'); }, 900); }
+    if (!instant && !document.fullscreenElement && !document.webkitFullscreenElement && Date.now() - lastInter > 5 * 60 * 1000 && (S.level || 1) >= 5) {
+      setTimeout(function () { if (!document.fullscreenElement && !document.webkitFullscreenElement) { lastInter = Date.now(); show('interstitial'); } }, 900);
+    }
     return r;
   };
 })();
@@ -10396,9 +10379,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 <style id="clarity-1246">
 #charPanel .cell.kind-slotbook::after,#charPanel .cell.kind-skillbook::after,#charPanel .cell.kind-equipbook::after{position:absolute;z-index:3;left:1px;bottom:1px;padding:1px 3px;border-radius:3px;color:#fff;font:700 8px Arial,sans-serif;pointer-events:none;text-shadow:0 1px 2px #000}
 #charPanel .cell.kind-slotbook::after{content:'+ЯЧ';background:#286ba8}#charPanel .cell.kind-skillbook::after{content:'НАВ';background:#7954b8}#charPanel .cell.kind-equipbook::after{content:'НАД';background:#92612b}
-#expeditionPanel{max-height:calc(100dvh - 34px);overflow:auto}#expeditionPanel .shopRows{max-height:38vh;overflow:auto;display:grid;gap:6px;margin:10px 0}#expeditionPanel .shopRow{display:flex;align-items:center;gap:10px;min-height:64px;padding:6px 9px;border:1px solid #6c4a2d;border-radius:9px;background:#1f1712;cursor:pointer;box-sizing:border-box}#expeditionPanel .shopRow.selected{border-color:#ffbf70;background:#322117}#expeditionPanel .shopIcon{width:48px!important;height:48px!important;min-width:48px!important;flex:0 0 48px;box-sizing:border-box;overflow:hidden}#expeditionPanel .shopIcon .invArt,#expeditionPanel .detail .invArt{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}#expeditionPanel .shopInfo{flex:1;min-width:0}#expeditionPanel .shopInfo b,#expeditionPanel .shopInfo small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#expeditionPanel .shopInfo small{font-size:12px;margin-top:3px}#expeditionPanel .shopBuy{flex:none}#expeditionPanel .shopPreview{border-top:1px solid #725033;padding:10px 0;max-width:680px}#expeditionPanel .shopPreview>.detail{margin-top:7px}
 #campaignMap .campaignStatus{font-size:15px;font-weight:700;color:#fff1cd}#campaignMap .campaignNextHint{font-size:14px}
 #campaignMap .campaignZoom{position:absolute;right:12px;top:12px;z-index:5;display:flex;gap:6px}#campaignMap .campaignZoom button{width:36px;height:36px;border:1px solid #d5ab70;border-radius:8px;background:#20150ddf;color:#ffe4b9;font-size:23px;cursor:pointer}
+#campaignMap .campaignNode .campaignDepth{flex:none;padding:2px 3px;border-radius:4px;background:#714b28;color:#ffe4b9;font:700 9px Arial,sans-serif;white-space:nowrap}#campaignMap .campaignNode.questTarget{border-color:#ffd36b!important;box-shadow:0 0 0 2px #ffd36b,0 0 19px #e6a84c!important}
+#b-quests{position:fixed!important;right:66px!important;bottom:16px!important;top:auto!important;left:auto!important;z-index:60;width:88px;height:42px;padding:0 6px!important;display:grid;place-items:center;background:rgba(30,21,17,.92)!important;border:1px solid rgba(216,166,99,.8)!important;border-radius:13px!important;color:#f6d69d!important;box-shadow:0 3px 12px #0008!important;font:700 12px Arial,sans-serif!important}
+#questGuide{position:fixed;inset:0;z-index:100085;display:grid;place-items:center;padding:16px;background:#080608db;color:#f5e8ce;font-family:var(--font-body,system-ui,sans-serif)}#questGuide[hidden]{display:none}#questGuide .questGuideCard{width:min(520px,100%);box-sizing:border-box;padding:20px;border:1px solid #b88a4d;border-radius:16px;background:linear-gradient(150deg,#302218,#15100e);box-shadow:0 20px 70px #000c}#questGuide header{display:flex;align-items:center;justify-content:space-between;gap:10px}#questGuide h2{margin:0;color:#ffe0ac;font:700 28px Georgia,serif}#questGuideChapter{margin:10px 0;color:#e8bc78;font-weight:700}#questGuide .questGuideObjective{padding:14px;border:1px solid #725033;border-radius:10px;background:#ffffff0b}#questGuide .questGuideObjective small{display:block;color:#ccab79;font-size:11px;letter-spacing:.1em}#questGuide .questGuideObjective strong{display:block;margin-top:6px;font-size:17px;line-height:1.35}#questGuideRoute{line-height:1.5}#questGuide .questGuideActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#questGuide .questGuideActions .btn{min-height:40px}
+@media(max-width:700px){#b-quests{right:64px!important;width:72px;font-size:10px!important}#campaignMap .campaignNode .campaignDepth{font-size:10px}#questGuide .questGuideCard{padding:14px}}
 </style>
 </body>
 </html>
