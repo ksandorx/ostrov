@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.48</title>
+<title>Остров Заката — версия 1.2.49</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2304,8 +2304,9 @@ html:not(.startup-ready) body{background-size:contain}
   function talkToVillager(npc) {
     if (villageTalkEl) return;
     var saved = S.prologueStage >= 2;
-    var line = npc.kind === 'king' ? (S.barrierActivated ? 'Ты поднял барьер и спас приграничные земли. Но кто-то снял старую печать на Сером рубеже. Это начало следующей главы; пока исследуй открытые земли и собирай сведения.' : S.prologueStage >= 4 ? 'Наш враг не исчезнет от одного удара. Найди древние кристаллы и установи их на рубежах: вместе они поднимут защитный барьер. Это даст королевству передышку.' : 'Я — король Эдгар. Маг призывал защитника, но гоблины исказили заклинание. Королевство теряет земли. Не победить бесконечную тьму одним ударом: нужно найти древние кристаллы и связать их защитным барьером. Начни с рубежа, а я соберу союзников. Войди в открывшийся портал, когда будешь готов.') : saved ? (npc.kind === 'elder' ? 'Ты дал нам время. Гонец уже отправлен к королю с вестью о спасённой деревне.' : 'Вожак пал, но война не окончена. Королевству нужны союзники и укреплённые земли.') : (npc.kind === 'elder' ? 'Гоблины окружили деревню. Разбей их лагеря, потом зажги алтарь: так выйдет их вожак.' : 'Жители укрылись в домах. Я прикрою площадь — доберись до лагерей и останови нападение.');
+    var line = npc.kind === 'king' ? (S.barrierActivated ? (S.chapter2Stage === 0 ? 'Барьер поднят, но печать на Сером рубеже сняли изнутри. '+(S.grayCaseDone?'Твои улики подтверждают: это не случайный разлом. ':'')+'На Кривой гати, в глубине 15, пропал королевский дозор. Пройди туда и найди знак того, кто открыл врагу путь.' : S.chapter2Stage === 1 ? 'Ищи след пропавшего дозора на Кривой гати, глубина 15. Очисти лагеря и победи хранителя у алтаря.' : S.chapter2Stage === 2 ? 'На найденной печати — знак Ночного Ключа. Значит, предатель знает королевские руны. Его люди скрылись у Сторожевой башни, глубина 17. Останови их и принеси мне донесение.' : S.chapter2Stage === 3 ? 'След ведёт к Сторожевой башне на глубине 17. Победи стража у алтаря и найди донесение.' : S.chapter2Stage === 4 ? 'Донесение подтверждает предательство в королевской канцелярии. Имени пока нет, но мы перекрыли путь через башню и сохранили карту вражеских ходов. Я отправлю разведчиков по следу Ночного Ключа.' : 'Башня возвращена королевству. Разведчики ищут Ночной Ключ; следующая глава откроется после их донесения.') : S.prologueStage >= 4 ? 'Наш враг не исчезнет от одного удара. Найди древние кристаллы и установи их на рубежах: вместе они поднимут защитный барьер. Это даст королевству передышку.' : 'Я — король Эдгар. Маг призывал защитника, но гоблины исказили заклинание. Королевство теряет земли. Не победить бесконечную тьму одним ударом: нужно найти древние кристаллы и связать их защитным барьером. Начни с рубежа, а я соберу союзников. Войди в открывшийся портал, когда будешь готов.') : saved ? (npc.kind === 'elder' ? 'Ты дал нам время. Гонец уже отправлен к королю с вестью о спасённой деревне.' : 'Вожак пал, но война не окончена. Королевству нужны союзники и укреплённые земли.') : (npc.kind === 'elder' ? 'Гоблины окружили деревню. Разбей их лагеря, потом зажги алтарь: так выйдет их вожак.' : 'Жители укрылись в домах. Я прикрою площадь — доберись до лагерей и останови нападение.');
     if(npc.kind==='king' && S.prologueStage<4){S.prologueStage=4;if(LV){LV.cleared=true;activatePortal();}saveDirty=true;try{saveGame();refreshQuest();}catch(eK){}}
+    if(npc.kind==='king' && S.barrierActivated && (S.chapter2Stage===0 || S.chapter2Stage===2 || S.chapter2Stage===4)){S.chapter2Stage++;saveDirty=true;try{saveGame();refreshQuest();}catch(eChapter){}}
     if (!document.getElementById('villageTalkStyle')) {
       var st=document.createElement('style'); st.id='villageTalkStyle'; st.textContent='#villageTalk{position:fixed;inset:0;z-index:100020;display:grid;place-items:center;padding:18px;box-sizing:border-box;background:#09070bd9;color:#f5e5ce;font-family:var(--font-body,system-ui,sans-serif)}#villageTalk .talkCard{width:min(520px,100%);box-sizing:border-box;padding:clamp(22px,4vw,32px);border:1px solid #bd8a4c;border-radius:14px;background:linear-gradient(145deg,#30201a,#130e0e);box-shadow:0 20px 70px #000b}#villageTalk small{color:#ffb36b;letter-spacing:.14em;font-weight:800}#villageTalk h2{margin:8px 0 12px;color:#ffe3b9;font:700 28px/1.1 var(--font-display,Georgia,serif)}#villageTalk p{margin:0 0 22px;line-height:1.6;font-size:16px}#villageTalk button{width:100%;border:1px solid #ffd28d;border-radius:9px;padding:12px;background:linear-gradient(#ffbd78,#e7793d);color:#28150e;font:700 15px var(--font-body,system-ui,sans-serif);cursor:pointer}'; document.head.appendChild(st);
     }
@@ -2619,8 +2620,8 @@ html:not(.startup-ready) body{background-size:contain}
   }
   function genLevel(depth) {
     disposeLevel();
-    var crystalIndex=crystalIndexAtDepth(depth), crystalStage=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex]:null, crystalMission=!!crystalStage&&crystalGateOpen(crystalIndex)&&!crystalFound(crystalIndex), castleScene=S.prologueStage>=3 && S.prologueStage<=5 && depth===2, frontierMission=crystalMission, completedStoryRegion=(crystalIndex>=0&&crystalFound(crystalIndex))||(depth===4&&S.firstOutpost), outpostMission=S.firstCrystal && !S.firstOutpost && depth===4, baseBiome=BIOMES[0], levelBiome=biomeFor(depth);
-    var b = castleScene ? Object.assign({},baseBiome,{id:'royal-castle',title:'Королевский замок',sub:'Безопасная резиденция короля. Поговори с ним.',props:[],names:['Королевский двор']}) : frontierMission ? Object.assign({},levelBiome,{title:crystalStage.name,sub:crystalStage.sub}) : outpostMission ? Object.assign({},levelBiome,{title:'Перевал Стражей',sub:'Верни аванпост королевству: очисти лагеря, победи главаря и подними знамя.'}) : levelBiome, i;
+    var crystalIndex=crystalIndexAtDepth(depth), crystalStage=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex]:null, crystalMission=!!crystalStage&&crystalGateOpen(crystalIndex)&&!crystalFound(crystalIndex), castleScene=S.prologueStage>=3 && S.prologueStage<=5 && depth===2, frontierMission=crystalMission, completedStoryRegion=(crystalIndex>=0&&crystalFound(crystalIndex))||(depth===4&&S.firstOutpost)||(depth===15&&S.chapter2Stage>=2)||(depth===17&&S.chapter2Stage>=4), outpostMission=S.firstCrystal && !S.firstOutpost && depth===4, chapterRegion=S.barrierActivated&&(depth===15||depth===17), baseBiome=BIOMES[0], levelBiome=biomeFor(depth);
+    var b = castleScene ? Object.assign({},baseBiome,{id:'royal-castle',title:'Королевский замок',sub:'Безопасная резиденция короля. Поговори с ним.',props:[],names:['Королевский двор']}) : frontierMission ? Object.assign({},levelBiome,{title:crystalStage.name,sub:crystalStage.sub}) : outpostMission ? Object.assign({},levelBiome,{title:'Перевал Стражей',sub:'Верни аванпост королевству: очисти лагеря, победи главаря и подними знамя.'}) : chapterRegion ? Object.assign({},levelBiome,{title:depth===15?'Кривая гать':'Сторожевая башня',sub:completedStoryRegion?'След найден. Вернись к королю Эдгару или продолжай путь.':depth===15?'Найди знак пропавшего дозора: очисти лагеря и победи хранителя печати.':'Останови людей Ночного Ключа и забери их донесение.'}) : levelBiome, i;
     var largeCoastalRegion = (frontierMission || completedStoryRegion) && crystalIndex === 0;
     if (largeCoastalRegion) b = Object.assign({}, BIOMES[0], { id:'gray-frontier', title:crystalStage.name, sub:completedStoryRegion?'Кристалл найден. Земли очищены. Переходи через портал.':crystalStage.sub, names:['Затопленная дорога','Старая пристань','Сосновый край','Разбитый дозор','Серые дюны','Каменный пляж','Гоблинский частокол'] });
     rand = mulberry(depth * 7919 + 20261025);
@@ -2658,7 +2659,7 @@ html:not(.startup-ready) body{background-size:contain}
       depth: depth, b: b, n: camps.length, cleared: (castleScene && S.prologueStage >= 4) || completedStoryRegion, frontierMission: frontierMission, outpostMission: outpostMission, clearedN: 0, mineLeft: 0, boss: null, bossSpawned: castleScene, altarReady: !castleScene, mobTotal: mobTotal, lvMin: camps.length ? camps[0].lvl : 1, lvMax: camps.length ? camps[camps.length - 1].lvl + 2 : 1,
       midLvl: camps.length ? camps[Math.floor(camps.length / 2)].lvl : 1, castle: castleScene, storyCleared: completedStoryRegion
     };
-    if((castleScene && LV.cleared) || (crystalIndex>=0 && crystalFound(crystalIndex)) || (depth===4 && S.firstOutpost)) activatePortal();
+    if((castleScene && LV.cleared) || completedStoryRegion) activatePortal();
     buildMiniBase();
     /* вброд: по воде и лаве можно ходить (поверхность выравнивается под ногами) */
     if (b.liquid && P.liqLevel > -50) { P.HG0 = HG.slice(); var fl = P.liqLevel + 0.1; for (i = 0; i < HG.length; i++) if (HG[i] < fl) HG[i] = fl; P.wadeMin = P.liqLevel - (b.kind === 'island' ? 1 : 3.2); nav = null; }
@@ -2807,7 +2808,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var S = {
     hp: 100, mp: 50, maxHp: 100, maxMp: 50, level: 1, xp: 0, kills: 0, gold: 0, itemId: 0, sel: '',
     eq: { weapon: null, helm: null, armor: null, boots: null, ring: null, ring2: null, ring3: null, ring4: null, off: null, shoulders: null, gloves: null, pants: null, amulet: null },
-    tier: 0, path: null, look: 0, firstCrystal: false, firstOutpost: false, secondCrystal: false, thirdCrystal: false, fourthCrystal: false, fifthCrystal: false, sixthCrystal: false, barrierActivated: false, grayFinds: [], grayCaseDone: false, warN: 0, mageN: 0, evo: 0, paused: false, cls: '', cls2: '', gen: 'm', clsDm: 1, rg: 0, blk: 0,
+    tier: 0, path: null, look: 0, firstCrystal: false, firstOutpost: false, secondCrystal: false, thirdCrystal: false, fourthCrystal: false, fifthCrystal: false, sixthCrystal: false, barrierActivated: false, chapter2Stage: 0, grayFinds: [], grayCaseDone: false, warN: 0, mageN: 0, evo: 0, paused: false, cls: '', cls2: '', gen: 'm', clsDm: 1, rg: 0, blk: 0,
     bag: [], stash: [], slotMax: 3, pets: [], petAct: -1, petTm: [], petChR: 10, petSel: -1, petTab: 0, ride: false, ach: {}, cnt: {}, pickOff: {}, bagMax: 50, setN: 0, setDmg: 0, dmgBonus: 0, armor: 0, spdB: 0, crit: 8, life: 0, xpB: 0, goldB: 0,
     cd: [], cdMax: [], skills: {}, skT: {}, auto: {}, noAuto: {}, lockSk: {}, tele: { play: 0, deaths: 0, deathLog: [], chests: [0, 0, 0, 0, 0], skillUse: {}, killT: {}, levels: [], autoAll: 0, started: Date.now() }, autoM: false, opt: {}, bar: [], mightT: 0, mightK: 0, shield: 0, shieldT: 0, inv: 0, reviveF: 0, spin: null, regen: null, rage: 0, dead: false, deadT: 0, sinceHit: 99
   };
@@ -2921,7 +2922,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function saveGame() {
     saveDirty = false; if (window.__noSave || !saveReady) return;
     try {
-      var d = { expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone };
+      var d = { expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone };
       var previousRaw = localStorage.getItem(SAVE_KEY), previous = null;
       try { previous = JSON.parse(previousRaw || 'null'); } catch (e) {}
       if (saveScore(previous) > 0) {
@@ -2936,7 +2937,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     try {
       var raw = localStorage.getItem(SAVE_KEY); if (!raw) return 1;
       var d = JSON.parse(raw); if (!d || d.v !== 1 || !d.S || !d.S.eq) return 1;
-      var s = d.S; S.grayFinds = Array.isArray(s.grayFinds) ? s.grayFinds.slice(0, 3).map(Boolean) : []; S.grayCaseDone = !!s.grayCaseDone; S.prologueStage = Math.max(0, Math.min(5, s.prologueStage | 0)); S.firstCrystal = !!s.firstCrystal || S.prologueStage>=5; S.firstOutpost = !!s.firstOutpost; S.secondCrystal = !!s.secondCrystal; S.thirdCrystal=!!s.thirdCrystal; S.fourthCrystal=!!s.fourthCrystal; S.fifthCrystal=!!s.fifthCrystal; S.sixthCrystal=!!s.sixthCrystal; S.barrierActivated=!!s.barrierActivated; S.expedition = s.expedition || {anchors:{1:true},back:1,shops:{}}; S.expedition.anchors[d.depth || 1] = true; try { skMigrate(s); } catch (eM) {} S.slotMax = typeof s.slotMax === 'number' ? Math.max(3, Math.min(40, s.slotMax | 0)) : 40; SLOTS.forEach(function (k) { if (s.eq[k] && typeof s.eq[k].val === 'number') S.eq[k] = s.eq[k]; });
+      var s = d.S; S.grayFinds = Array.isArray(s.grayFinds) ? s.grayFinds.slice(0, 3).map(Boolean) : []; S.grayCaseDone = !!s.grayCaseDone; S.prologueStage = Math.max(0, Math.min(5, s.prologueStage | 0)); S.firstCrystal = !!s.firstCrystal || S.prologueStage>=5; S.firstOutpost = !!s.firstOutpost; S.secondCrystal = !!s.secondCrystal; S.thirdCrystal=!!s.thirdCrystal; S.fourthCrystal=!!s.fourthCrystal; S.fifthCrystal=!!s.fifthCrystal; S.sixthCrystal=!!s.sixthCrystal; S.barrierActivated=!!s.barrierActivated; S.chapter2Stage=S.barrierActivated ? Math.max(0,Math.min(5,s.chapter2Stage|0)) : 0; S.expedition = s.expedition || {anchors:{1:true},back:1,shops:{}}; S.expedition.anchors[d.depth || 1] = true; try { skMigrate(s); } catch (eM) {} S.slotMax = typeof s.slotMax === 'number' ? Math.max(3, Math.min(40, s.slotMax | 0)) : 40; SLOTS.forEach(function (k) { if (s.eq[k] && typeof s.eq[k].val === 'number') S.eq[k] = s.eq[k]; });
       ['level', 'xp', 'kills', 'gold', 'itemId', 'tier', 'look', 'warN', 'mageN'].forEach(function (k) { if (typeof s[k] === 'number') S[k] = s[k]; }); if (S.grayFinds.length === 3 && S.grayFinds.every(Boolean) && !S.grayCaseDone) { S.grayCaseDone = true; var legacyClueReward = 150 + 20 * S.level; S.gold += legacyClueReward; saveDirty = true; setTimeout(function(){toast('<b>Тайна рубежа раскрыта</b><br>Найденные улики складываются в след предательства. Награда: '+legacyClueReward+' золотых.','#ffd27b');},700); }
       if (typeof s.bagMax === 'number') S.bagMax = Math.max(50, Math.min(BAG_CAP, s.bagMax | 0));
       if (Array.isArray(s.stash)) S.stash = s.stash.filter(function (q) { return q && typeof q.val === 'number'; }).slice(0, STASH_MAX).map(fixItem);
@@ -3368,6 +3369,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (var ci = 0; ci < camps.length; ci++) if (!camps[ci].cleared) return camps[ci];
     return null;
   }
+  function chapter2Objective() {
+    if (!S.barrierActivated) return '';
+    if (S.chapter2Stage===0) return 'Вернись в замок и поговори с королём Эдгаром';
+    if (S.chapter2Stage===2) return 'Вернись к королю Эдгару с печатью дозора';
+    if (S.chapter2Stage===4) return 'Вернись к королю Эдгару с донесением';
+    if (S.chapter2Stage>=5) return 'Глава II завершена · дальше свободное исследование';
+    var target=S.chapter2Stage===1?15:17, place=target===15?'Кривая гать':'Сторожевая башня';
+    if (!LV || LV.depth!==target) return 'Дойди до точки «'+place+'» · глубина '+target;
+    return LV.cleared?'Вернись к королю Эдгару':LV.bossSpawned?'Победи хранителя у алтаря':LV.clearedN>=LV.n?'Зажги алтарь · призови хранителя':'Очисти лагеря: «'+place+'» · '+(LV.clearedN+1)+'/'+LV.n;
+  }
   function refreshQuest() {
     if (!LV) return;
     $('depthN').textContent = LV.castle ? 'Замок' : LV.depth; $('enemyLv').textContent = LV.castle ? 'Безопасно' : 'ур. ' + LV.lvMin + '–' + LV.lvMax;
@@ -3379,6 +3390,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     $('qmini').textContent = LV.castle ? 'Королевская аудиенция' : frontierMission ? 'Сюжет · '+crystalTitle : outpostMission ? 'Сюжет · Перевал Стражей' : villagePrologue ? 'Пролог · оборона деревни' : 'Глубина ' + LV.depth + ' · ' + LV.clearedN + '/' + LV.n;
     $('nextSlot').textContent = LV.castle ? (S.prologueStage < 4 ? 'Поговори с королём' : S.firstCrystal ? 'Первый кристалл найден' : 'Портал открыт · Серый рубеж') : frontierMission ? (LV.cleared ? 'Подбери '+crystalNo+' кристалл у алтаря' : LV.bossSpawned ? 'Победи предводителя' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови предводителя' : 'Очисти лагеря · ' + (LV.clearedN + 1) + '/' + LV.n) : outpostMission ? (LV.cleared ? 'Подними знамя аванпоста' : LV.bossSpawned ? 'Победи главаря перевала' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови главаря' : 'Очисти перевал · ' + (LV.clearedN + 1) + '/' + LV.n) : villagePrologue ? (LV.cleared ? 'Деревня спасена' : LV.bossSpawned ? 'Победи вожака у алтаря' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови вожака' : 'Отбей деревню · лагерь ' + (LV.clearedN + 1) + '/' + LV.n) : LV.cleared ? 'В портал!' : LV.bossSpawned ? 'Убить босса' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови босса' : nx ? '№' + (nx.idx + 1) + ' ' + nx.name : 'Найди лагерь';
     if (frontierMission && LV.largeRegion && !LV.cleared && !LV.bossSpawned && LV.clearedN < LV.n && nx) $('nextSlot').textContent = 'Иди к лагерю: ' + nx.name + ' · ' + (LV.clearedN + 1) + '/' + LV.n;
+    if (S.barrierActivated) { $('qmini').textContent = S.chapter2Stage>=5?'Сюжет · Глава II завершена':'Сюжет · След снятой печати'; $('nextSlot').textContent = chapter2Objective(); }
   }
   function refreshAll() { refreshQuest(); renderOpen(); }
   function openPanel(id) { $('charPanel').hidden = id !== 'charPanel'; $('skillPanel').hidden = id !== 'skillPanel'; $('petPanel').hidden = id !== 'petPanel'; renderOpen(); }
@@ -4153,15 +4165,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function levelCleared() {
     LV.cleared = true; var villageSaved = S.prologueStage === 1 && LV.depth === 1, crystalMission = LV.frontierMission && !crystalFound(crystalIndexAtDepth(LV.depth)), outpostMission = LV.outpostMission && !S.firstOutpost; if (villageSaved) S.prologueStage = 2; if (GAME_MODE !== 'travel') { expeditionState().anchors[LV.depth] = true; metaDepth(LV.depth); } respawnQ = []; buffLevelGift(LV.depth); try { say('clear'); } catch (eS) {}
+    var chapterClue=(S.chapter2Stage===1&&LV.depth===15)||(S.chapter2Stage===3&&LV.depth===17);
+    if(chapterClue) S.chapter2Stage=LV.depth===15?2:4;
     if(crystalMission) revealFrontierCrystal(); else if(outpostMission) revealOutpost(); else activatePortal(); sfx('portal'); routeUnlockAt(LV.depth);
     var bonus = 60 + 25 * LV.depth;
     setTimeout(function () {
       giveGold(player.x, player.y + 2.6 * heroScale(), player.z, bonus);
       launchOrb(player.x, player.y + 1.5, player.z, genItem(randSlot(), dropPower(LV.depth, LV.n) + 2, { luck: (LV.depth - 1) * 0.12 + 4, minAff: 2 }), 0.2);
-      toast(villageSaved ? '<b>Деревня спасена!</b> Вожак повержен. Пролог обороны завершён — забери награду и продолжай путь.' : crystalMission ? '<b>Лагеря очищены!</b> Кристалл проявился у алтаря. Подойди и забери его.' : outpostMission ? '<b>Главарь повержен!</b> Подойди к аванпосту и подними знамя.' : '<b>Босс повержен!</b> Подберите мешки с вещами и идите в портал', '#ffe08a');
+      toast(chapterClue ? (LV.depth===15?'<b>Печать дозора найдена!</b> На ней знак Ночного Ключа. Вернись к королю Эдгару.':'<b>Донесение найдено!</b> Путь врага через башню перекрыт. Вернись к королю Эдгару.') : villageSaved ? '<b>Деревня спасена!</b> Вожак повержен. Пролог обороны завершён — забери награду и продолжай путь.' : crystalMission ? '<b>Лагеря очищены!</b> Кристалл проявился у алтаря. Подойди и забери его.' : outpostMission ? '<b>Главарь повержен!</b> Подойди к аванпосту и подними знамя.' : '<b>Босс повержен!</b> Подберите мешки с вещами и идите в портал', '#ffe08a');
       refreshQuest();
     }, 1000);
     saveDirty = true;
+    if(chapterClue) saveGame();
   }
   function killGoblin(g) {
     g.dead = true; g.deadT = 0;
@@ -8863,7 +8878,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     $('lcSmall').textContent = castleScene ? 'Королевская резиденция' : 'Глубина ' + depth; $('lcTitle').textContent = b.title; $('lcSub').textContent = b.sub;
     $('lcTitle').textContent = villagePrologue ? 'Пограничная деревня' : b.title;
     if (villagePrologue) $('lcSub').textContent = 'Гоблины напали на поселение. Очисти лагеря и победи их вожака у алтаря.';
-    if(castleScene) $('lcSub').textContent='Найди короля Эдгара и поговори с ним о будущем королевства.';
+    if(castleScene) $('lcSub').textContent=S.barrierActivated?chapter2Objective():'Найди короля Эдгара и поговори с ним о будущем королевства.';
     cardEl.classList.add('on'); clearTimeout(cardTimer); cardTimer = setTimeout(function () { cardEl.classList.remove('on'); }, 3800);
     Music.forDepth(depth);
     S.hp = Math.max(S.hp, S.maxHp * 0.5); homeCd = 0;
@@ -9021,13 +9036,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       {d:7,x:'92%',y:'24%',icon:'✦',name:CRYSTAL_STAGES[2].name,sub:CRYSTAL_STAGES[2].goal,done:crystalFound(2),open:crystalGateOpen(2)},
       {d:9,x:'90%',y:'70%',icon:'✧',name:CRYSTAL_STAGES[3].name,sub:CRYSTAL_STAGES[3].goal,done:crystalFound(3),open:crystalGateOpen(3)},
       {d:11,x:'71%',y:'24%',icon:'✦',name:CRYSTAL_STAGES[4].name,sub:CRYSTAL_STAGES[4].goal,done:crystalFound(4),open:crystalGateOpen(4)},
-      {d:13,x:'52%',y:'74%',icon:'✧',name:CRYSTAL_STAGES[5].name,sub:CRYSTAL_STAGES[5].goal,done:crystalFound(5),open:crystalGateOpen(5)}
+      {d:13,x:'52%',y:'74%',icon:'✧',name:CRYSTAL_STAGES[5].name,sub:CRYSTAL_STAGES[5].goal,done:crystalFound(5),open:crystalGateOpen(5)},
+      {d:15,x:'62%',y:'9%',icon:'⌁',name:'Кривая гать',sub:'Печать пропавшего дозора',done:S.chapter2Stage>=2,open:S.barrierActivated&&S.chapter2Stage>=1},
+      {d:17,x:'40%',y:'13%',icon:'♜',name:'Сторожевая башня',sub:'Донесение Ночного Ключа',done:S.chapter2Stage>=4,open:S.barrierActivated&&S.chapter2Stage>=3}
     ];
     return nodes;
   }
   function renderCampaignMap() {
     var nodes=campaignMapNodes(), state=expeditionState(), html='', current=LV?LV.depth:1;
-    var routeSvg=$('campaignRoutes'), routeEdges=[[1,2],[2,3],[3,4],[4,5],[5,7],[7,9],[9,11],[11,13]];
+    var routeSvg=$('campaignRoutes'), routeEdges=[[1,2],[2,3],[3,4],[4,5],[5,7],[7,9],[9,11],[11,13],[13,15],[15,17]];
     if(routeSvg){var byDepth={};nodes.forEach(function(n){byDepth[n.d]=n;});var routeHtml='';routeEdges.forEach(function(edge){var from=byDepth[edge[0]],to=byDepth[edge[1]];if(!from||!to)return;var fk=from.open||from.done||!!state.anchors[from.d]||state.back===from.d||from.d===current,tk=to.open||to.done||!!state.anchors[to.d]||state.back===to.d||to.d===current;if(!fk||!tk)return;var x1=parseFloat(from.x)*10,y1=parseFloat(from.y)*4.8,x2=parseFloat(to.x)*10,y2=parseFloat(to.y)*4.8,mx=(x1+x2)/2,my=(y1+y2)/2+(y2<y1?-14:14),cls=from.done&&to.done?'done':(from.d===current||to.d===current?'active':'');routeHtml+='<path class="'+cls+'" d="M '+x1.toFixed(1)+' '+y1.toFixed(1)+' Q '+mx.toFixed(1)+' '+my.toFixed(1)+' '+x2.toFixed(1)+' '+y2.toFixed(1)+'"/>';});routeSvg.innerHTML=routeHtml;}
     nodes.forEach(function(n){var done=n.done, open=n.open, known=open||done||!!state.anchors[n.d]||state.back===n.d||n.d===current, next=n.d===current+1&&open, canTravel=open&&(done||!!state.anchors[n.d]||state.back===n.d||n.d===current), status=done?'Пройдено':!known?'Неизведано':n.d===current?'Ты здесь':canTravel?'Открыто':'Открыто · через портал';
       html+='<button type="button" class="campaignNode '+(done?'done ':'')+(n.d===current?'current':'')+(!known?' unknown':'')+'" style="--x:'+n.x+';--y:'+n.y+'" data-campaign-depth="'+n.d+'" '+(canTravel?'':'disabled')+'><span class="campaignIcon">'+(known?n.icon:'?')+'</span><strong>'+(known?n.name:'Неизведанная земля')+'</strong><small>'+(known?n.sub:'Скрыто туманом войны')+'</small><em>'+status+'</em></button>';
@@ -9038,7 +9055,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var fogOpen={north:current>=2||!!state.anchors[2]||S.prologueStage>=4,east:current>=4||!!S.firstCrystal||!!state.anchors[4],frontier:current>=7||!!S.thirdCrystal||!!state.anchors[7],isles:current>=9||!!S.fourthCrystal||!!state.anchors[9]};
     campaignMapEl.querySelectorAll('.campaignFog[data-fog]').forEach(function(fog){fog.style.display=fogOpen[fog.getAttribute('data-fog')]?'none':'';});
     var mapWorld=campaignMapEl.querySelector('.campaignWorld'); if(mapWorld){mapWorld.classList.toggle('northOpen',fogOpen.north);mapWorld.classList.toggle('eastOpen',fogOpen.east);mapWorld.classList.toggle('frontierOpen',fogOpen.frontier);mapWorld.classList.toggle('islesOpen',fogOpen.isles);}
-    $('campaignMapStatus').textContent='Текущая точка: '+(nodes.filter(function(n){return n.d===current})[0]||{name:'Глубина '+current}).name+' · кристаллы '+crystalCount()+'/6 · барьер '+(barrierDone?'активен':barrierReady?'можно поднять':'не готов');
+    $('campaignMapStatus').textContent='Текущая точка: '+(nodes.filter(function(n){return n.d===current})[0]||{name:'Глубина '+current}).name+' · кристаллы '+crystalCount()+'/6 · барьер '+(barrierDone?'активен':barrierReady?'можно поднять':'не готов')+(barrierDone?' · глава II: '+Math.min(S.chapter2Stage,5)+'/5':'');
     var hint='Текущая задача: '+($('nextSlot').textContent||'—'), openNext=nodes.filter(function(n){return n.d>current&&n.open&&!n.done;})[0], curCrystal=crystalIndexAtDepth(current);
     if(openNext) hint+=' Следующий открытый путь: '+openNext.name+'.';
     else if(curCrystal>=0&&!crystalFound(curCrystal)) hint+=' Найди кристалл в этой области, чтобы открыть дальнейший путь.';
@@ -9047,9 +9064,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if(current===3&&!S.firstCrystal) hint+=' Найди первый кристалл, чтобы открыть путь на Перевал Стражей.';
     else if(current===4&&!S.firstOutpost) hint+=' Освободи аванпост и подними знамя, чтобы открыть Осколочный утёс.';
     else if(barrierReady&&!barrierDone) hint+=' Все шесть кристаллов собраны — можно поднять барьер.';
-    if(crystalCount()===6&&!S.barrierActivated)hint='Все 6 кристаллов собраны. Нажми «Кристальный барьер» слева на карте, чтобы поднять защиту.'; else if(S.barrierActivated)hint='Барьер поднят. Первая глава завершена. Поговори с королём Эдгаром в замке о следе снятой печати.'; else if(S.grayCaseDone)hint+=' След снятия защиты найден на Сером рубеже, но имя виновника пока неизвестно.'; $('campaignMapNextHint').textContent=hint;
+    if(crystalCount()===6&&!S.barrierActivated)hint='Все 6 кристаллов собраны. Нажми «Кристальный барьер» слева на карте, чтобы поднять защиту.'; else if(S.barrierActivated)hint='Глава II · След снятой печати. '+chapter2Objective()+'. Пройденные точки доступны для перехода по карте; к новым ведёт портал.'; else if(S.grayCaseDone)hint+=' След снятия защиты найден на Сером рубеже, но имя виновника пока неизвестно.'; $('campaignMapNextHint').textContent=hint;
   }
-  function activateCampaignBarrier() { if(crystalCount()!==6 || S.barrierActivated) return; S.barrierActivated=true; saveDirty=true; try{saveGame();}catch(e){} sfx('portal'); toast('<b>Барьер поднят!</b> Шесть кристаллов связаны. Королевство получило передышку от наступления тьмы.','#a9e3ff'); renderCampaignMap(); }
+  function activateCampaignBarrier() { if(crystalCount()!==6 || S.barrierActivated) return; S.barrierActivated=true; saveDirty=true; try{saveGame();}catch(e){} sfx('portal'); toast('<b>Барьер поднят!</b> Шесть кристаллов связаны. Королевство получило передышку от наступления тьмы.','#a9e3ff'); refreshQuest(); renderCampaignMap(); }
   function openCampaignMap() { campaignMapPrevPause=prePause; renderCampaignMap(); campaignMapEl.hidden=false; S.paused=true; }
   function closeCampaignMap() { campaignMapEl.hidden=true; S.paused=campaignMapPrevPause; }
   function travelCampaignNode(depth) {
@@ -9300,8 +9317,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.48';
+   var VERSION = '1.2.49';
   var LOG = [
+    ['1.2.49', '14 декабря 2026', ['После поднятия барьера начата глава II «След снятой печати»: задания короля ведут через Кривую гать и Сторожевую башню.', 'На карте появились сюжетные точки и текущая цель. Найденные улики и продвижение главы сохраняются.']],
     ['1.2.48', '14 декабря 2026', ['Исправлена загрузка персонажа с перчатками и пустой левой рукой.', 'Исправлено отображение перчаток с дальнобойным оружием.']],
     ['1.2.47', '14 декабря 2026', ['Защищено сохранение при запуске и смене режимов.', 'Добавлено восстановление доступных резервных копий персонажа.']],
      ['1.2.46', '13 декабря 2026', ['Книги помечены по назначению; фолианты экипировки требуют явной кнопки.', 'Торговец показывает сравнение по одному нажатию.', 'Карта позволяет перейти к пройденным сюжетным точкам и яснее показывает кристаллы.']],
