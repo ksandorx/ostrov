@@ -6,7 +6,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.55</title>
+<title>Остров Заката — версия 1.2.56</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -920,6 +920,59 @@ html:not(.startup-ready) body{background-size:contain}
 </style>
 
 <style id="inventory-v263">#charPanel #eqList .cell.empty .invArt{opacity:.18;filter:grayscale(1) brightness(.65)}</style>
+<style id="inventory-presence-1256">
+/* A small, persistent companion to the FPS readout. */
+#ocCount {
+  pointer-events:auto; touch-action:manipulation; cursor:pointer; position:relative;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
+  min-width:40px; min-height:24px; padding:2px 9px; border-radius:14px;
+  color:#fff6db; font:700 13px/1.1 var(--font-data, sans-serif); font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 3px #000; border:1px solid #e8cf9840; background:#140d0975; opacity:.82;
+}
+#ocCount::before { content:""; width:6px; height:6px; border-radius:50%; background:#96ed8b; box-shadow:0 0 5px #93f87e91; }
+#ocCount.waiting::before { background:#dbbd91; box-shadow:none; }
+#ocCount:hover,#ocCount:focus-visible { opacity:1; background:#20160edb; border-color:#deb880; }
+@media (pointer:coarse) { #ocCount { min-height:30px; min-width:46px; } }
+
+/* Keep square slots and their existing drag/drop targets. */
+#charPanel .gearScore {
+  pointer-events:none; position:absolute; bottom:0; left:0; right:0; padding:1px 0;
+  background:linear-gradient(180deg,#100b07a6,#100a07fa 80%); color:#ffe5af; text-shadow:0 1px 2px #000;
+  border-radius:0 0 4px 4px; font:700 11px/1.08 Arial,sans-serif; text-align:center;
+  font-variant-numeric:tabular-nums; letter-spacing:.015em;
+}
+#charPanel .gearScore.better { color:#a3f496; }
+#charPanel .gearScore.wide { font-size:9px; letter-spacing:-.03em; }
+#charPanel .cell .pl { bottom:14px; padding:0 2px; border-radius:3px; background:#160e0aab; }
+#charPanel .cell.kind-equipbook:not(.mk)::after { left:auto; right:1px; bottom:14px; font-size:7px; padding:1px; }
+#charPanel .cell.kind-equipbook.mk::after { content:'✕'; left:auto; bottom:auto; background:#89291c; }
+#charPanel .ratingLine { color:#ffdf91; font-weight:bold; margin-top:4px; font-variant-numeric:tabular-nums; }
+#charPanel .ratingLine .up { color:#a3ef95; }
+#charPanel .ratingLine .dn { color:#ff9d87; }
+#invAuto { margin:0 0 11px; padding-bottom:10px; border-bottom:1px solid #865725; font:calc(13px * var(--invfont,1))/1.3 var(--font-body,sans-serif); color:#f8e6cb; }
+#invAuto .gaBar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+#invAuto .btn { min-width:0; min-height:38px; width:100%; padding:5px 2px; font-size:calc(14px * var(--invfont,1)); border-radius:7px; }
+#invAutoToggle[aria-pressed=true] { border-color:#adcf7d; color:#e7ffc2; background:linear-gradient(#516333,#243316); }
+#invAutoSettings[aria-expanded=true] { border-color:#dfae66; color:#ffe3a2; }
+#invAutoBody { padding-top:5px; }
+#invAuto label { display:flex; align-items:center; gap:5px; min-height:28px; cursor:pointer; overflow-wrap:anywhere; }
+#invAuto label:hover { color:#ffcc77; }
+#invAuto input { accent-color:#e69331; margin:0; width:15px; height:15px; flex:none; cursor:pointer; }
+#invAuto .gaMain { color:#ffe3aa; font-weight:bold; margin-top:3px; }
+#gaSame { padding-left:20px; font-size:.94em; }
+#invAuto .gaGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr)); column-gap:5px; font-size:.95em; }
+#invAuto .gaTitle { padding-top:6px; margin-top:5px; border-top:1px solid #78512c80; color:#dfb478; font:bold 1em Georgia,serif; }
+#invAuto .gaInfo { margin:7px 0; color:#d5c2ac; font-size:.93em; }
+#invAuto .gaPreview { color:#ffdf8a; background:#110c08; padding:8px 4px; border-radius:5px; text-align:center; font-variant-numeric:tabular-nums; }
+#invAuto #gaApply { margin-top:6px; border-color:#e6ac58; background:linear-gradient(#be6620,#6a2f0b); color:#fff2d6; }
+#invAuto #gaApply:disabled { filter:grayscale(.7); opacity:.58; }
+@media(max-width:800px){
+  #charPanel .colD { order:0; }
+  #invAuto label { min-height:33px; }
+  #invAuto .btn { min-height:42px; }
+}
+@media(max-width:480px){ #charPanel .colD { padding-top:18px; } }
+</style>
 <div id="stage">
   <canvas id="gl" aria-label="Интерактивная 3D-игра: шахта, уходящая всё глубже, гоблины и порталы"></canvas>
   <div id="fallback">Не удалось запустить WebGL в этом браузере. Попробуйте открыть страницу в другом браузере.</div>
@@ -946,6 +999,7 @@ html:not(.startup-ready) body{background-size:contain}
         <canvas id="mini" width="4" height="4" hidden aria-hidden="true"></canvas>
         <div class="player"><button id="m-tog" type="button" aria-pressed="true" aria-label="Пауза музыки">&#10074;&#10074;</button><button id="m-next" type="button" aria-label="Следующий трек">&#9197;</button><button id="m-copy" type="button" aria-label="Скопировать данные игры" title="Скопировать данные игры">&#10064;</button><span class="trackline" id="trackName">♪ —</span></div>
         <div class="stats" aria-hidden="true">FPS <span id="s-fps">–</span> · <span id="s-tri">–</span> тр.</div>
+        <button id="ocCount" type="button" class="waiting" aria-label="Игроки онлайн" aria-haspopup="dialog" aria-controls="ocBox" hidden>–</button>
       </div>
     </div>
 
@@ -1013,7 +1067,15 @@ html:not(.startup-ready) body{background-size:contain}
         <div class="stashHead" id="stashHead" hidden></div><div class="bag stashGrid" id="stashGrid" hidden></div>
         <div id="pickFilt" class="pickFilt"></div>
       </div>
-      <div class="colD"><div class="invQuick" id="invQuick"></div><div id="heroDetail"></div><div class="acts selacts" id="selActs"></div></div>
+      <div class="colD">
+        <div id="invAuto">
+          <div class="gaBar">
+            <button type="button" class="btn sm" data-act="gearToggle" id="invAutoToggle" aria-pressed="false">Авто · выкл</button>
+            <button type="button" class="btn sm" data-act="gearSettings" id="invAutoSettings" aria-controls="invAutoBody" aria-expanded="false">⚙ Настройки</button>
+          </div>
+          <div id="invAutoBody" hidden></div>
+        </div>
+        <div class="invQuick" id="invQuick"></div><div id="heroDetail"></div><div class="acts selacts" id="selActs"></div></div>
     </div>
     
   </section>
@@ -6445,7 +6507,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     hp: 100, mp: 50, maxHp: 100, maxMp: 50, level: 1, xp: 0, kills: 0, gold: 0, itemId: 0, sel: '',
     eq: { weapon: null, helm: null, armor: null, boots: null, ring: null, ring2: null, ring3: null, ring4: null, off: null, shoulders: null, gloves: null, pants: null, amulet: null },
     tier: 0, path: null, look: 0, firstCrystal: false, firstOutpost: false, secondCrystal: false, thirdCrystal: false, fourthCrystal: false, fifthCrystal: false, sixthCrystal: false, barrierActivated: false, chapter2Stage: 0, grayFinds: [], grayCaseDone: false, warN: 0, mageN: 0, evo: 0, paused: false, cls: '', cls2: '', gen: 'm', clsDm: 1, rg: 0, blk: 0,
-    bag: [], stash: [], slotMax: 3, pets: [], petAct: -1, petTm: [], petChR: 10, petSel: -1, petTab: 0, ride: false, ach: {}, cnt: {}, pickOff: {}, bagMax: 50, setN: 0, setDmg: 0, dmgBonus: 0, armor: 0, spdB: 0, crit: 8, life: 0, xpB: 0, goldB: 0,
+    bag: [], stash: [], slotMax: 3, pets: [], petAct: -1, petTm: [], petChR: 10, petSel: -1, petTab: 0, ride: false, ach: {}, cnt: {}, invAuto: gearSettings(), pickOff: {}, bagMax: 50, setN: 0, setDmg: 0, dmgBonus: 0, armor: 0, spdB: 0, crit: 8, life: 0, xpB: 0, goldB: 0,
     cd: [], cdMax: [], skills: {}, skT: {}, auto: {}, noAuto: {}, lockSk: {}, tele: { play: 0, deaths: 0, deathLog: [], chests: [0, 0, 0, 0, 0], skillUse: {}, killT: {}, levels: [], autoAll: 0, started: Date.now() }, autoM: false, opt: {}, bar: [], mightT: 0, mightK: 0, shield: 0, shieldT: 0, inv: 0, reviveF: 0, spin: null, regen: null, rage: 0, dead: false, deadT: 0, sinceHit: 99
   };
   function heroScale() { return 1 + 0.22 * S.tier; }
@@ -6500,7 +6562,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function typeName(it) { return it.slot === 'weapon' ? wtOf(it).n : it.slot === 'off' ? otOf(it).n : SLOTN[it.slot]; }
   var MAINW = { weapon: 1, helm: 1, armor: 1, boots: 2, ring: 0.4, off: 0.9, shoulders: 1, pants: 1, gloves: 1.5, amulet: 0.5 };
-  function itemScore(it) { var s = effVal(it) * MAINW[it.slot] * (it.slot === 'weapon' ? wtOf(it).w : it.slot === 'off' ? (otOf(it).kind === 'tome' ? 0.55 : 1) : 1); it.aff.forEach(function (a) { s += a.v * AFX[a.k].w; }); return s; }
+  function itemScore(it) { var s = effVal(it) * MAINW[it.slot] * (it.slot === 'weapon' ? wtOf(it).w : it.slot === 'off' ? (otOf(it).kind === 'tome' ? 0.55 : 1) : 1); it.aff.forEach(function (a) { s += a.v * AFX[a.k].w; }); return Math.round(s); }
   function itemPrice(it) { return Math.round((6 + it.power * 5) * (1 + it.tier * 0.35) * (1 + it.plus * 0.15) * (1 + it.aff.length * 0.15)); }
   function sellPrice(it) { if (it.slot === 'bagup') return 300; if (it.book) return 20 * SK_UPK[it.rar]; return Math.max(1, Math.floor(itemPrice(it) * 0.3)); }
   var CHANCE = [1, 1, 1, 0.85, 0.7, 0.55, 0.45, 0.35, 0.25, 0.15];
@@ -6559,7 +6621,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function saveGame() {
     saveDirty = false; if (window.__noSave || !saveReady) return;
     try {
-      var d = { expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone };
+      var d = { expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone };
       var previousRaw = localStorage.getItem(SAVE_KEY), previous = null;
       try { previous = JSON.parse(previousRaw || 'null'); } catch (e) {}
       if (saveScore(previous) > 0) {
@@ -6586,7 +6648,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (Array.isArray(s.bar)) S.bar = S.bar.map(function (x, i) { var v = s.bar[i]; return typeof v === 'number' && S.skills[v] ? v : -1; });
       while (S.bar.length < 40) S.bar.push(-1); S.bar.length = 40;
       if (s.auto && typeof s.auto === 'object') { for (var ak in s.auto) if (S.skills[ak]) S.auto[ak] = 1; }
-      S.pickOff = {};
+      S.pickOff = {}; S.invAuto = gearSettings(s.invAuto);
       if (s.lockSk && typeof s.lockSk === 'object') { for (var lk in s.lockSk) S.lockSk[lk] = 1; }
       if (s.noAuto && typeof s.noAuto === 'object') { for (var nk in s.noAuto) S.noAuto[nk] = 1; }
       if (s.tele && typeof s.tele === 'object') { for (var tk in s.tele) S.tele[tk] = s.tele[tk]; }
@@ -6665,17 +6727,26 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function pickupItem(it) {
     if (it.slot === 'bagup') { S.bag.push(it); bagUpAll(); sfx('level'); return true; }
     if (it.slotBook && S.slotMax >= 40) { var extraGold = sellPrice(it); S.gold += extraGold; saveDirty = true; toast('Все 40 ячеек открыты: лишняя книга продана за <b>' + extraGold + ' з.</b>', '#ffe08a'); return true; }
-    if (false && !it.book && it.slot !== 'bagup' && S.pickOff[it.tier]) { var gp1 = sellPrice(it); S.gold += gp1; saveDirty = true; return true; }
-    if (S.bag.length >= S.bagMax && S.autoM) autoAll(true);
+    if (S.invAuto.on && gearItem(it) && gearPickup(it)) return true;
+    if (S.bag.length >= S.bagMax && S.autoM) {
+      autoAll(true);
+      if (S.invAuto.on && gearItem(it) && gearPickup(it)) return true;
+    }
     if (S.bag.length >= S.bagMax) { toast('Рюкзак полон: продайте лишнее (C)', '#e07a6a'); return false; }
     S.bag.push(it); sfx(it.tier >= 2 ? 'level' : 'loot');
     toast('В рюкзаке: <b style="color:' + RCOL[it.tier] + '">' + itemName(it) + '</b>', RCOL[it.tier]); saveDirty = true; renderOpen(); return true;
   }
   /* куда надевать: кольца — в первую пустую ячейку, иначе вместо слабейшего */
-  function eqKeyFor(it) {
+  function eqKeyFor(it,eq,includeLocked) {
     if (it.slot !== 'ring') return it.slot;
-    var k, worst = RING_KEYS[0], ws = 1e18;
-    for (var i = 0; i < RING_KEYS.length; i++) { k = RING_KEYS[i]; if (!S.eq[k]) return k; var sc = itemScore(S.eq[k]); if (sc < ws) { ws = sc; worst = k; } }
+    eq = eq || S.eq;
+    var worst = RING_KEYS[0], score = Infinity;
+    for (var i=0; i<RING_KEYS.length; i++) {
+      var k = RING_KEYS[i], q = eq[k];
+      if (!q) return k;
+      if (q.lock && !includeLocked) continue;
+      if (itemScore(q) < score) { score = itemScore(q); worst = k; }
+    }
     return worst;
   }
   function eqCur(it) { return S.eq[eqKeyFor(it)]; }
@@ -6741,24 +6812,216 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     S.bag = S.bag.filter(function (q, i) { return !marks['b:' + i] || q.lock; });
     S.gold += g; marks = {}; S.sel = ''; sfx('coin'); toast('Продано: ' + n + ' шт. · +' + g + ' з.', '#f2cd6a'); saveDirty = true;
   }
-  function equipBest(quiet) {
-    var n = 0, om = S.maxHp;
-    SLOTS.forEach(function (s) {
-      if (S.eq[s] && S.eq[s].lock) return;
-      var bi = -1, bs = S.eq[s] ? itemScore(S.eq[s]) * 1.001 : -1, cu = S.eq[s];
-      S.bag.forEach(function (q, i) {
-        if (q.slot !== slotOf(s) || q.book) return;
-        var xw = s === 'weapon' && cu && (q.wt || 0) !== (cu.wt || 0); if (xw && itemScore(q) < itemScore(cu) * 1.15) return; if (s === 'weapon' && S.eq.off && S.eq.off.lock && !offOk(q, S.eq.off)) return;
-        if (s === 'off' && (!offOk(S.eq.weapon, q) || (cu && (q.ot || 0) !== (cu.ot || 0)))) return;
-        if (itemScore(q) > bs) { bs = itemScore(q); bi = i; }
+  // Inventory automation is opt-in and separate from the timed battle controls.
+  function gearSettings(raw) {
+    var p = raw || {};
+    function valid(list, n) {
+      return Array.isArray(list) ? list.filter(function(x,i) {
+        return Number.isInteger(x) && x >= 0 && x < n && list.indexOf(x) === i;
+      }) : [];
+    }
+    var tiers = valid(p.tiers, 7), groups = raw ? valid(p.groups, 4) : [0,1,2,3];
+    var sell = p.sell === true && tiers.length > 0 && groups.length > 0;
+    var equip = p.equip !== false;
+    return { on:p.on === true && (equip || sell), equip:equip, same:p.same !== false,
+      sell:sell, tiers:tiers, groups:groups, configured:p.configured === true || p.on === true };
+  }
+  function gearItem(q) {
+    return q && !q.book && !q.slotBook && Object.prototype.hasOwnProperty.call(MAINW,q.slot);
+  }
+  function gearGroup(q) {
+    return q.slot === 'weapon' ? 0 : q.slot === 'off' ? 1 :
+      q.slot === 'ring' || q.slot === 'amulet' ? 3 : 2;
+  }
+  function mayAutoSell(q, eq, p) {
+    if (!p.sell || !gearItem(q) || q.lock || q.plus !== 0 ||
+        p.tiers.indexOf(q.tier) < 0 || p.groups.indexOf(gearGroup(q)) < 0) return false;
+    var cur = eq[eqKeyFor(q,eq,true)];
+    if (!cur || itemScore(q) >= itemScore(cur)) return false;
+    // An apparent downgrade may be an upgrade in the other hand.
+    if (canDual(q) && offOk(eq.weapon,q) &&
+        (!eq.off || itemScore(toOff(Object.assign({},q))) > itemScore(eq.off))) return false;
+    if (q.slot === 'off' && otOf(q).kind === 'dual' &&
+        (!eq.weapon || itemScore(toWeapon(Object.assign({},q))) > itemScore(eq.weapon))) return false;
+    return true;
+  }
+  // Preview and commit use the same plan. Never mutate the save during a preview.
+  // During play only the new drop is considered, even with 300 items in the bag.
+  function gearPlan(items,p,manual) {
+    var eq = Object.assign({}, S.eq), left = items.slice(), removed = [], worn = 0, gold = 0, sold = 0;
+    if (p.equip) {
+      var slots = SLOTS.filter(function(k){ return slotOf(k) !== 'ring'; });
+      var rings = RING_KEYS.slice().sort(function(a,b){
+        return (eq[a] ? itemScore(eq[a]) : 0) - (eq[b] ? itemScore(eq[b]) : 0);
       });
-      if (bi < 0) return;
-      var it = S.bag[bi], cur = S.eq[s]; S.eq[s] = it; S.bag.splice(bi, 1); if (cur) S.bag.push(back(cur)); n++;
-      if (s === 'weapon' && S.eq.off && !offOk(it, S.eq.off)) { S.bag.push(back(S.eq.off)); S.eq.off = null; }
+      slots.concat(rings).forEach(function(k) {
+        var cur = eq[k], slot = slotOf(k);
+        if (cur && cur.lock) return;
+        var best = cur ? itemScore(cur) : -1, pos = -1;
+        left.forEach(function(q,i) {
+          if (q.slot !== slot || q.book || q.lock) return;
+          var score = itemScore(q);
+          if (score <= best) return;
+          if (k === 'weapon') {
+            if (cur && wtOf(q) !== wtOf(cur) && (p.same || (manual && score < itemScore(cur)*1.15))) return;
+            if (eq.off && !offOk(q,eq.off) && (!manual || eq.off.lock)) return;
+          }
+          if (k === 'off' && (!offOk(eq.weapon,q) || (cur && (p.same || manual) && otOf(q) !== otOf(cur)))) return;
+          best = score;
+          pos = i;
+        });
+        if (pos < 0) return;
+        eq[k] = left.splice(pos,1)[0];
+        if (cur) removed.push(cur);
+        worn++;
+        if (k === 'weapon' && eq.off && !offOk(eq.weapon,eq.off)) {
+          removed.push(eq.off);
+          eq.off = null;
+        }
+      });
+    }
+    if (p.sell) left = left.filter(function(q) {
+      if (!mayAutoSell(q,eq,p)) return true;
+      gold += sellPrice(q);
+      sold++;
+      return false;
     });
-    derive(); if (S.maxHp > om) S.hp += S.maxHp - om;
-    S.sel = ''; saveDirty = true;
-    if (n) { sfx('level'); addRing(player.x, player.y, player.z, 0xffe08a, 2.4, 0.5); toast('Надето лучшее: ' + n + ' шт.', '#ffe08a'); } else if (!quiet) toast('Лучше надетого ничего нет');
+    // Anything taken off the character goes back to the bag, outside the sale.
+    return { eq:eq, left:left, removed:removed, worn:worn, sold:sold, gold:gold };
+  }
+  function commitGear(plan, append) {
+    var om = S.maxHp;
+    if (!append) {
+      S.bag = plan.left;
+      marks = {}; sellMode = false; S.sel = ''; lastTapId = ''; sellAsk = null;
+    } else if (plan.left.length) S.bag.push(plan.left[0]);
+    if (plan.worn) {
+      var selected = selItem();
+      S.eq = plan.eq;
+      plan.removed.forEach(function(q) { S.bag.push(back(q)); });
+      if (selected !== selItem()) { S.sel = ''; lastTapId = ''; }
+      derive();
+      if (S.maxHp > om) S.hp += S.maxHp - om;
+    }
+    S.gold += plan.gold;
+    saveDirty = true;
+  }
+  function gearPickup(it) {
+    var plan = gearPlan([it],S.invAuto,false);
+    if (S.bag.length + plan.left.length + plan.removed.length > S.bagMax) return false;
+    commitGear(plan,true);
+    if (plan.sold) { sfx('coin'); toast('Авто · ' + itemName(it) + ' · +' + plan.gold + ' з.', '#f2cd6a'); }
+    else {
+      sfx(plan.worn || it.tier >= 2 ? 'level' : 'loot');
+      toast((plan.worn ? 'Авто · Надето ' : 'В рюкзаке · ') + '<b style="color:' + RCOL[it.tier] + '">' + itemName(it) + '</b>', RCOL[it.tier]);
+    }
+    return true;
+  }
+  function gearFits(it) {
+    if (!S.invAuto.on || !gearItem(it)) return false;
+    if (mayAutoSell(it,S.eq,S.invAuto)) return true;
+    if (!S.invAuto.equip || S.eq[eqKeyFor(it)]) return false;
+    return gearPlan([it],S.invAuto,false).worn > 0;
+  }
+  function manualGear() { return gearPlan(S.bag,{equip:true},true); }
+  function equipBest(quiet) {
+    var plan = manualGear();
+    if (!plan.worn) { if (!quiet) toast('Лучше надетого ничего нет'); return; }
+    commitGear(plan,false);
+    sfx('level'); addRing(player.x,player.y,player.z,0xffe08a,2.4,0.5);
+    toast('Надето лучшее · ' + plan.worn + ' шт.', '#ffe08a');
+  }
+  var gearDraft = null;
+  function gearLabel(q,upgrade) {
+    if (!gearItem(q)) return '';
+    var score = itemScore(q);
+    return '<span class="gearScore' + (upgrade ? ' better' : '') + (score >= 100000 ? ' wide' : '') + '">' + score + '</span>';
+  }
+  function gearSummary(plan) {
+    return 'Надеть ' + plan.worn + ' · Продать ' + plan.sold + (plan.sold ? ' · +' + plan.gold + ' з.' : '');
+  }
+  function drawGearControls() {
+    var p = S.invAuto, d = gearDraft;
+    var head = $('invAutoToggle'), settings = $('invAutoSettings');
+    head.textContent = 'Авто · ' + (p.on ? 'вкл' : 'выкл');
+    head.setAttribute('aria-pressed',String(p.on));
+    head.title = p.on ? 'Выключить автоматический разбор вещей' : 'Разобрать рюкзак и новую добычу бесплатно';
+    settings.setAttribute('aria-expanded',String(!!d));
+    settings.textContent = d ? 'Закрыть' : '⚙ Настройки';
+    var body = $('invAutoBody');
+    body.hidden = !d;
+    if (!d) { body.replaceChildren(); return; }
+    function check(k,label,i,color) {
+      var checked = i === undefined ? d[k] : d[k].indexOf(i) >= 0;
+      return '<label><input type="checkbox" data-gear="' + k + '"' +
+        (i === undefined ? '' : ' value="' + i + '"') + (checked ? ' checked' : '') +
+        '><span' + (color ? ' style="color:' + color + '"' : '') + '>' + label + '</span></label>';
+    }
+    if (!body.firstChild) {
+      body.innerHTML = '<div class="gaMain">' + check('equip','Надевать лучшее') + '</div>' +
+        '<div id="gaSame">' + check('same','Сохранять тип оружия') + '</div>' +
+        '<div class="gaMain">' + check('sell','Продавать слабые вещи') + '</div>' +
+        '<div id="gaFilters"><div class="gaTitle">Какие вещи</div><div class="gaGrid">' +
+        ['Правая рука','Левая рука','Броня','Украшения'].map(function(n,i){return check('groups',n,i);}).join('') +
+        '</div><div class="gaTitle">Редкость</div><div class="gaGrid">' +
+        RAR.map(function(n,i){return check('tiers',n,i,RCOL[i]);}).join('') + '</div></div>' +
+        '<p class="gaInfo" id="gaRule"></p><div class="gaPreview" role="status" id="gaPreview"></div>' +
+        '<button class="btn sm" type="button" data-act="gearApply" id="gaApply"></button>';
+    }
+    $('gaSame').hidden = !d.equip;
+    $('gaFilters').hidden = !d.sell;
+    $('gaRule').textContent = 'Сначала рюкзак, затем новая добыча. ' +
+      (d.sell ? 'Продажа только при рейтинге ниже надетой вещи. Замок, заточка, книги навыков и снятые при замене вещи защищены.' : 'Автопродажа выключена. Закрепи замком вещи, которые хочешь оставить.');
+    var error = !d.sell && !d.equip ? 'Выбери действие' :
+      d.sell && !d.groups.length ? 'Выбери вид вещей' :
+      d.sell && !d.tiers.length ? 'Выбери редкость для продажи' : '';
+    var plan = gearPlan(S.bag,d,false);
+    $('gaPreview').textContent = error || gearSummary(plan);
+    var apply = $('gaApply');
+    apply.disabled = !!error;
+    apply.textContent = (p.on ? 'Применить' : 'Включить') + (!error && plan.sold ? ' и продать · ' + plan.sold : '');
+  }
+  $('invAuto').addEventListener('change',function(e) {
+    var t = e.target, key = t.getAttribute('data-gear');
+    if (!key || !gearDraft) return;
+    if (key === 'tiers' || key === 'groups') {
+      var xs = gearDraft[key].filter(function(i){return i !== +t.value;});
+      if (t.checked) xs.push(+t.value);
+      gearDraft[key] = xs;
+    } else gearDraft[key] = t.checked;
+    drawGearControls();
+  });
+  function gearAction(act) {
+    var p = S.invAuto;
+    if (act === 'gearSettings') {
+      gearDraft = gearDraft ? null : gearSettings(p);
+      drawGearControls();
+      return;
+    }
+    if (act === 'gearToggle' && p.on) {
+      p.on = false; gearDraft = null; saveDirty = true;
+      drawGearControls();
+      toast('Авто в инвентаре выключено');
+      return;
+    }
+    if (act === 'gearToggle' && (p.sell || gearDraft)) {
+      if (!gearDraft) gearDraft = gearSettings(p);
+      drawGearControls();
+      $('gaPreview').scrollIntoView({block:'nearest'});
+      if (!$('gaApply').disabled) $('gaApply').focus();
+      return;
+    }
+    if (act === 'gearApply' && (!gearDraft || $('gaApply').disabled)) return;
+    p = gearSettings(gearDraft || p);
+    p.on = p.configured = true;
+    var plan = gearPlan(S.bag,p,false);
+    S.invAuto = p;
+    gearDraft = null;
+    commitGear(plan,false);
+    if (plan.worn || plan.sold) sfx(plan.sold ? 'coin' : 'level');
+    toast('Авто включено · Надето ' + plan.worn + ' · Продано ' + plan.sold +
+      (plan.gold ? ' · +' + plan.gold + ' з.' : ''), '#ffe08a');
+    refreshAll();
   }
   function learnAllBooks() { var n = 0, i; for (i = S.bag.length - 1; i >= 0; i--) if (isSkillBook(S.bag[i])) { equipBag(i); n++; } if (n) { sfx('level'); toast('Изучено книг: <b>' + n + '</b>', '#c9a6ff'); renderOpen(); } return n; }
   function canLearnBook(it) { return isSkillBook(it) && !it.lock && (!S.skills[it.sid] || (it.rar || 0) > skRar(it.sid) || S.skills[it.sid] < SK_MAX); }
@@ -6799,7 +7062,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (it.book || it.slot === 'bagup') return false;
     var cur = eqCur(it); if (!cur) return false;
     var sc = itemScore(it), sk = itemScore(cur);
-    if (sc > sk * 1.001) return false;
+    if (sc > sk) return false;
     if (sc < sk * 0.75) return true;
     var have = {}; cur.aff.forEach(function (a) { have[a.k] = 1; });
     for (var i = 0; i < it.aff.length; i++) if (!have[it.aff[i].k]) return false;
@@ -6828,8 +7091,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function cellHTML(it, id, upg) {
     var c = RCOL[it.tier];
     var bookKind = it.slotBook ? ' kind-slotbook' : it.book ? ' kind-skillbook' : isEquipBook(it) ? ' kind-equipbook' : '';
-    return '<div class="cell' + (S.sel === id ? ' sel' : '') + (sellMode && marks[id] ? ' mk' : '') + (it.tier >= 4 ? ' leg' : '') + bookKind + '" style="--rc:' + c + '" data-sel="' + id + '" draggable="true" title="' + itemName(it) + '">' + (invArt(it) || icon(iconKey(it), c)) +
-      (it.lock ? '<i class="lk">🔒</i>' : '') + (it.plus ? '<i class="pl">+' + it.plus + '</i>' : '') + (upg ? '<i class="ar">▲</i>' : '') + '</div>';
+    return '<div class="cell' + (S.sel === id ? ' sel' : '') + (sellMode && marks[id] ? ' mk' : '') + (it.tier >= 4 ? ' leg' : '') + bookKind + '" style="--rc:' + c + '" data-sel="' + id + '" draggable="true" title="' + itemName(it) + (gearItem(it) ? ' · Рейтинг ' + itemScore(it) : '') + '">' + (invArt(it) || icon(iconKey(it), c)) +
+      (it.lock ? '<i class="lk">🔒</i>' : '') + (it.plus ? '<i class="pl">+' + it.plus + '</i>' : '') + (upg ? '<i class="ar">▲</i>' : '') + gearLabel(it,upg) + '</div>';
   }
   function diffTxt(d, u) { if (!d) return '<span class="eq">=</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ +' : '▼ ') + fnum(d) + (u || '') + '</span>'; }
   function detailHTML(it, id, preview) {
@@ -6841,6 +7104,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     if (it.slot === 'bagup') return '<div class="detail" style="--rc:' + c + '"><div class="dh"><div class="cell big" style="--rc:' + c + '">' + (invArt(it) || icon('bagup', c)) + '</div><div><div class="nm">' + it.name + '</div><div class="sub">Расходник · награда за босса</div></div></div><p class="note" style="margin:0">Используйте (двойной клик или кнопка): рюкзак увеличится на +5 ячеек. Сейчас ' + S.bagMax + ', максимум ' + BAG_CAP + '.</p></div>';
     var h = '<div class="detail" style="--rc:' + c + '"><div class="dh"><div class="cell big" style="--rc:' + c + '">' + (invArt(it) || icon(iconKey(it), c)) + '</div><div><div class="nm">' + itemName(it) + '</div><div class="sub">' + RAR[it.tier] + ' · ' + typeName(it) + (it.set !== undefined && it.tier === 3 ? ' · комплект «' + SETS[it.set].n + '»' : '') + ' · сила ' + it.power + '</div>' + (cur ? '<div class="sub">Сравнение с: ' + itemName(cur) + '</div>' : '') + '</div></div>';
+    h += '<div class="ratingLine" title="Основная характеристика с заточкой, тип и дополнительные свойства. Без бонуса комплекта.">Рейтинг ' + itemScore(it) +
+      (cur ? ' · ' + diffTxt(itemScore(it)-itemScore(cur),'') : '') + '</div>';
     if (isEquipBook(it)) h += '<p class="note">Экипировка: этот фолиант надевается и не изучает навык.</p>';
     h += '<table class="cmp"><tr><td>' + pLabel(it.slot, it) + '</td><td><b>' + effVal(it) + pUnit(it.slot) + '</b></td>' + (bagItem ? '<td>' + (cur ? diffTxt(effVal(it) - effVal(cur), pUnit(it.slot)) : '<span class="up">новый слот</span>') + '</td>' : '') + '</tr>';
     it.aff.forEach(function (a) { var d = a.v - (cur ? affOf(cur, a.k) : 0); h += '<tr><td>' + AFX[a.k].n + '</td><td><b>+' + a.v + AFX[a.k].u + '</b></td>' + (bagItem ? '<td>' + diffTxt(Math.round(d * 10) / 10, AFX[a.k].u) + '</td>' : '') + '</tr>'; });
@@ -6855,7 +7120,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           var q = S.eq[k], cand = (k === 'off' ? me : it), sc = Math.round(itemScore(cand)), dv = q ? sc - Math.round(itemScore(q)) : sc;
           h += '<div class="crow"><span class="cl">' + SLOTN[k] + '</span><span class="cn" style="color:' + (q ? RCOL[q.tier] : '#888') + '">' + (q ? itemName(q) + (q.lock ? ' 🔒' : '') + ' · ' + Math.round(itemScore(q)) : 'пусто') + '</span>' + diffTxt(dv, ' очк.') + (q && q.lock ? '' : btn('equipto', id.slice(2) + '|' + k, 'Сюда', 'go')) + '</div>';
         });
-        h += '<div class="note" style="margin:2px 0 0">Очки учитывают основной параметр, тип и свойства. ▲ — лучше надетого.</div></div>';
+        h += '<div class="note" style="margin:2px 0 0">Рейтинг учитывает тип, заточку и свойства вещи. Бонусы комплекта считаются отдельно.</div></div>';
       }
     }
     h += '<p class="note" style="margin:4px 0">' + (it.slot === 'weapon' ? wtOf(it).d : it.slot === 'off' ? otOf(it).d : '') + '</p>';
@@ -6908,7 +7173,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var nextEvo = S.tier < 3 ? 'Следующая эволюция на уровне ' + (S.tier + 1) * 5 + '.' : 'Высшая ступень эволюции.';
     $('lookRow').innerHTML = lr + '<p class="note" style="margin-top:6px">' + nextEvo + '</p>';
     var it = selItem(); if (!it) S.sel = '';
-    $('heroDetail').innerHTML = it ? detailHTML(it, S.sel) : '<p class="note dhint">Нажмите на вещь — увидите свойства и сравнение. ▲ = лучше надетой. Двойной тап: надеть.</p>';
+    $('heroDetail').innerHTML = it ? detailHTML(it, S.sel) : '<p class="note dhint">Число под вещью — рейтинг с учётом заточки и свойств. ▲ означает улучшение в том же слоте. Нажми для сравнения.</p>';
     function eqSlot(s) {
       var q = S.eq[s];
       return '<div class="slotbox ' + s + '" title="' + SLOTN[s] + '">' + (q ? cellHTML(q, 'e:' + s, false) : '<div class="cell empty">' + icon(slotOf(s), '#6f5438') + '</div>') + '<small>' + SLOTN[s] + '</small></div>';
@@ -6945,7 +7210,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!bfOk(b)) continue;
       shown++;
       var cur = eqCur(b);
-      cells += cellHTML(b, 'b:' + bagIndex, b.slot !== 'bagup' && !b.book && (!cur || itemScore(b) > itemScore(cur) * 1.001));
+      cells += cellHTML(b, 'b:' + bagIndex, gearItem(b) && (!cur || itemScore(b) > itemScore(cur)));
     }
     var sg = $('stashGrid'), sh = $('stashHead');
     if (bagFilter === 'stash') { var sc = ''; for (var si = 0; si < STASH_MAX; si++) { var sq = S.stash[si]; sc += sq ? cellHTML(sq, 's:' + si, false) : '<div class="cell empty"></div>'; } sg.innerHTML = sc; sg.hidden = sh.hidden = false; sh.textContent = '☁ Сундук · ' + S.stash.length + ' / ' + STASH_MAX; } else { sg.hidden = sh.hidden = true; sg.innerHTML = ''; }
@@ -6955,7 +7220,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     $('selActs').innerHTML = selActsHTML();
     var learnN = S.bag.filter(canLearnBook).length, junkN = junkPreview()[0];
     var slotN = Math.min(Math.max(0, 40 - S.slotMax), S.bag.filter(function (q) { return q && q.slotBook && !q.lock; }).length);
-    var betterN = S.bag.filter(function(q){ if(!q || q.book || q.slot==='bagup') return false; var cur=eqCur(q); return !q.lock && (!cur || itemScore(q)>itemScore(cur)*1.001); }).length;
+    drawGearControls();
+    var betterN = manualGear().worn;
     var selectedSlot = S.sel.indexOf('e:')===0 ? S.sel.slice(2) : '', selectedGear = selectedSlot ? S.eq[selectedSlot] : null;
     var sharpLabel = 'Заточить выбранную вещь';
     var sharpDisabled = true;
@@ -7056,10 +7322,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function refreshAll() { refreshQuest(); renderOpen(); }
   function openPanel(id) { $('charPanel').hidden = id !== 'charPanel'; $('skillPanel').hidden = id !== 'skillPanel'; $('petPanel').hidden = id !== 'petPanel'; renderOpen(); }
-  function closePanels() { $('charPanel').hidden = true; $('skillPanel').hidden = true; $('petPanel').hidden = true; newGameArmed = false; }
+  function closePanels() { gearDraft = null; $('charPanel').hidden = true; $('skillPanel').hidden = true; $('petPanel').hidden = true; newGameArmed = false; }
   function togglePanel(id) { if ($(id).hidden) { openPanel(id); } else closePanels(); }
   var homeCd = 0;
   function onAct(act, v) {
+    if (act === 'gearToggle' || act === 'gearSettings' || act === 'gearApply') { gearAction(act); return; }
     if (act === 'sharpen') { sharpen(v); S.sel = 'e:' + v; }
     else if (act === 'cube') { cubeOpen(+v); }
     else if (act === 'bagf') { bagFilter = v; bagSub = ''; }
@@ -7134,9 +7401,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
   });
   function previewTip(id) {
-    var q = id.indexOf('e:') === 0 ? S.eq[id.slice(2)] : S.bag[+id.slice(2)];
+    var q = id.indexOf('e:') === 0 ? S.eq[id.slice(2)] : id.indexOf('s:') === 0 ? S.stash[+id.slice(2)] : S.bag[+id.slice(2)];
     var it = id ? q : selItem();
-    $('heroDetail').innerHTML = it ? detailHTML(it, id || S.sel, !!id) : '<p class="note dhint">Наведите или нажмите на вещь, чтобы увидеть свойства и сравнение с надетой. ▲ значит, что вещь лучше надетой.</p>';
+    $('heroDetail').innerHTML = it ? detailHTML(it, id || S.sel, !!id) : '<p class="note dhint">Число под вещью — её рейтинг. ▲ означает, что он выше, чем у надетой вещи. Наведи или нажми для сравнения.</p>';
   }
   stage.addEventListener('mouseover', function (e) {
     if ($('charPanel').hidden) return;
@@ -8983,11 +9250,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       equipBag(i); n++;
     }
     if (autoOpt('bagup')) for (i = S.bag.length - 1; i >= 0; i--) if (S.bag[i] && S.bag[i].slot === 'bagup' && S.bagMax < BAG_CAP) useBagUp(i);
-    if (autoOpt('equip')) equipBest(quiet);
-    if (autoOpt('junk') && typeof sellJunk === 'function') sellJunk(true);
-    if (autoOpt('sell')) {
-      var sg = 0, sn = 0; S.bag = S.bag.filter(function (q) { if (q.book || q.lock || q.slot === 'bagup' || !S.pickOff[q.tier]) return true; sg += sellPrice(q); sn++; return false; });
-      S.gold += sg; S.sel = ''; if (sn) sfx('coin');
+    if (!S.invAuto.configured) {
+      if (autoOpt('equip')) equipBest(quiet);
+      if (autoOpt('junk')) sellJunk(true);
     }
     if (autoOpt('fill')) skFill();
     if (autoOpt('train')) metaAutoTrain();
@@ -9229,10 +9494,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (e.target.id === 'lvGo') goDepth(+$('lvInput').value);
   });
   $('lvInput').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' && !transitioning) goDepth(+$('lvInput').value); });
-  var AUTO_OPTS = [['fuse', 'Сливать 3 одинаковые книги в ступень выше'], ['train', 'Тратить золото на тренировку'], ['buffs', 'Поддерживать баффы включёнными'], ['safe', 'Точить шмот только до +5 (выкл: до +10, с риском)'], ['combat', 'Навыки в бою (в 8 м от врага)'], ['books', 'Изучать книги'], ['equip', 'Надевать лучший шмот'], ['sell', 'Продавать из рюкзака вещи рангов 💰 (отмечены внизу инвентаря)'], ['junk', 'Продавать мусор: слабее надетого и без нового свойства'], ['bagup', 'Использовать расширения рюкзака'], ['fill', 'Расставлять и менять навыки на панели'], ['upSk', 'Усиливать навыки'], ['upGear', 'Затачивать шмот (до +5)']];
+  var AUTO_OPTS = [['fuse', 'Сливать 3 одинаковые книги в ступень выше'], ['train', 'Тратить золото на тренировку'], ['buffs', 'Поддерживать баффы включёнными'], ['safe', 'Точить шмот только до +5 (выкл: до +10, с риском)'], ['combat', 'Навыки в бою (в 8 м от врага)'], ['books', 'Изучать книги'], ['equip', 'Надевать лучший шмот'], ['junk', 'Продавать мусор: слабее надетого и без нового свойства'], ['bagup', 'Использовать расширения рюкзака'], ['fill', 'Расставлять и менять навыки на панели'], ['upSk', 'Усиливать навыки'], ['upGear', 'Затачивать шмот (до +5)']];
   function renderAutoPop() {
     var h = '<div class="aphead"><button type="button" class="btn' + (S.autoM ? ' go' : '') + '" data-ap="master">Авто: ' + (S.autoM ? 'ВКЛ' : 'ВЫКЛ') + '</button> <span class="note">' + autoTimeText() + '</span></div><div class="aplist">';
-    AUTO_OPTS.forEach(function (o) { h += '<button type="button" class="btn sm aprow' + (autoOpt(o[0]) ? ' go' : '') + '" data-ap="' + o[0] + '"><span>' + (autoOpt(o[0]) ? '✔' : '✖') + '</span> ' + o[1] + '</button>'; });
+    if (S.invAuto.configured) h += '<div class="note">Экипировка и продажа управляются в инвентаре → Авто.</div>';
+    AUTO_OPTS.forEach(function (o) { if (S.invAuto.configured && (o[0] === 'equip' || o[0] === 'junk')) return; h += '<button type="button" class="btn sm aprow' + (autoOpt(o[0]) ? ' go' : '') + '" data-ap="' + o[0] + '"><span>' + (autoOpt(o[0]) ? '✔' : '✖') + '</span> ' + o[1] + '</button>'; });
     h += '</div><div class="apact"><button type="button" class="btn sm" data-ap="now">Сделать сейчас</button><button type="button" class="btn sm" data-ap="fillnow">Расставить навыки</button><button type="button" class="btn sm warn" data-ap="clear">Снять все навыки</button><button type="button" class="btn sm go" data-ap="close">Закрыть</button></div>';
     $('autoPop').innerHTML = h;
   }
@@ -11340,7 +11606,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function apToggle() { if (!AP.on && !autoAllowed()) return; AP.on = !AP.on; apIdx = 0; apT = 0; apIdle = false; if (AP.on) { S.autoM = true; autoHit = true; ahitSync(); autoAllT = 0; } else { S.autoM = false; autoHit = false; ahitSync(); } try { localStorage.setItem(AH_KEY, autoHit ? '1' : '0'); } catch (e) {} saveDirty = true; renderSkillBar(); apSync(); toast('Авто-прохождение: ' + (AP.on ? 'включено' : 'выключено'), AP.on ? '#9be08a' : '#c9b79a'); }
   var bagHintT = 0;
   function bagFullHint() { var n = performance.now(); if (n - bagHintT < 15000) return; bagHintT = n; toast('<b>Нет места в рюкзаке</b> — проверь инвентарь', '#ff9a6a'); }
-  function bagFull(d) { return S.bag.length >= S.bagMax && !S.autoM && !(d && d.item && (d.item.book || d.item.gold)); }
+  function bagFull(d) { return S.bag.length >= S.bagMax && !S.autoM && !(d && d.item && (d.item.book || d.item.gold || d.item.slot === 'bagup' || gearFits(d.item))); }
   function apDefend() {
     if (!AP.def) return false;
     var best = null, bd = 1e9, i, g, d, hit = S.sinceHit < 2;
@@ -13107,8 +13373,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.55';
+   var VERSION = '1.2.56';
   var LOG = [
+    ['1.2.56', '15 декабря 2026', ['Справа вверху видно, сколько игроков было в игре за последние три минуты. Нажми на число, чтобы открыть список игроков и чат.', 'Под каждой вещью появился рейтинг. Зелёная стрелка показывает улучшение для того же слота.', 'В инвентаре доступно бесплатное «Авто». Можно надевать лучшее, сохранять тип оружия и продавать слабые вещи выбранных видов и редкостей. До включения видны количество и сумма продажи.']],
     ['1.2.55', '15 декабря 2026', ['У Странника без класса появился новый мужской облик с плащом и доспехами. Он виден и в сохранённой игре.', 'Странник меняет оружие вместе с экипировкой, при колдовстве поднимает правую руку. Камеру можно приблизить колесом мыши или жестом двумя пальцами.']],
     ['1.2.51', '14 декабря 2026', ['В инвентаре вещи собраны по типам, книги ячеек можно открыть отдельной быстрой кнопкой.', 'После открытия всех 40 ячеек лишние книги продаются как хлам, новые автоматически обмениваются на золото.', 'Торговец с караваном убран из локаций; быстрые переходы через лагеря сохранены.', 'При переходе на новую глубину игра остаётся в полноэкранном режиме.', 'Кнопка «Задания» показывает цель и ведёт к доступной сюжетной точке; на карте указаны глубины.', 'В замке портал отодвинут от трона, обновлён облик короля.']],
     ['1.2.50', '14 декабря 2026', ['В локациях оставлен один портал для движения вперёд. Возврат в пройденные сюжетные места доступен через карту кампании.', 'Подсказки о переходах обновлены.']],
@@ -13310,7 +13577,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function failure(e){status(e.message==='not_ready'?'ОЧ ещё не подключён: автору нужно обновить Apps Script.':e.message==='unconfirmed'?'Нет подтверждения доставки. Текст сохранён; повторная отправка не создаст копию.':errors[e.message]||'Нет связи с ОЧ. Игра и сохранения работают независимо.');}
   var snapshot={online:[],messages:[]}, ownId='';
-  try{if(window.crypto&&crypto.subtle&&window.TextEncoder)crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)).then(function(buf){ownId=Array.from(new Uint8Array(buf),function(x){return ('0'+x.toString(16)).slice(-2);}).join('').slice(0,24);render();}).catch(function(){});}catch(e){}
+  try{if(window.crypto&&crypto.subtle&&window.TextEncoder)crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)).then(function(buf){ownId=Array.from(new Uint8Array(buf),function(x){return ('0'+x.toString(16)).slice(-2);}).join('').slice(0,24);if(!box.hidden)render();}).catch(function(){});}catch(e){}
   function ownMessage(m){return !!((ownId&&m.player===ownId)||(S.hname&&m.nick===S.hname&&m.platform===platform));}
   function saveHiddenMessages(){try{localStorage.setItem('sunset-oc-hidden-messages',JSON.stringify(hiddenMessages.slice(-200)));}catch(e){}}
   function clearOwnMute(){var ids=[];if(ownId)ids.push(ownId);snapshot.messages.forEach(function(m){if(S.hname&&m.nick===S.hname&&m.platform===platform&&m.player)ids.push(m.player);});if(!ids.length)return;var before=blocked.length;blocked=blocked.filter(function(id){return ids.indexOf(id)<0;});if(blocked.length!==before)try{localStorage.setItem('sunset-oc-muted',JSON.stringify(blocked));}catch(e){}}
@@ -13320,10 +13587,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     el('ocOnline').textContent='Недавно в игре · '+snapshot.online.length;el('ocForm').hidden=tab!=='chat'||!joined;el('ocRestore').hidden=tab!=='chat'||!hiddenMessages.length;
     el('ocOnline').classList.toggle('on',tab==='online');el('ocChat').classList.toggle('on',tab==='chat');
     var rows=tab==='online'?snapshot.online:snapshot.messages.filter(function(m){return Date.now()-(+m.at||0)<86400000&&blocked.indexOf(m.player)<0&&hiddenMessages.indexOf(String(m.id))<0;});
-    if(tab==='online'){var note=document.createElement('small');note.textContent='Сервер видел этих игроков за последние 3 минуты. Статус обновляется примерно каждые 15 секунд.';list.appendChild(note);}
+    if(tab==='online'){var note=document.createElement('small');note.textContent='Сервер видел этих игроков за последние 3 минуты. Список обновляется примерно каждые 10 секунд.';list.appendChild(note);}
     if(!rows.length){var empty=document.createElement('p');empty.textContent=tab==='online'?'Пока нет недавно активных игроков.':'Пока нет сообщений.';list.appendChild(empty);}
     rows.forEach(function(r){
-      var row=document.createElement('div');row.className='ocRow';var title=document.createElement('strong');title.textContent=r.nick+' · #'+String(r.player||r.id).slice(-4);row.appendChild(title);
+      var row=document.createElement('div');row.className='ocRow';var title=document.createElement('strong');title.textContent=r.nick+' · #'+String(r.player||r.id).slice(-4)+(tab!=='online'?'':ownId && r.id===ownId?' · вы':arrivals.has(r.id)?' · недавно в игре':'');row.appendChild(title);
       var meta=document.createElement('small');meta.style.display='block';meta.textContent=tab==='online'?r.platform+' · '+r.ver+' · ур. '+r.lvl+' · глубина '+r.depth:r.platform+' · '+new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.appendChild(meta);
       if(tab==='chat'){
         var text=document.createElement('p');text.textContent=r.text;row.appendChild(text);
@@ -13337,18 +13604,112 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
     list.scrollTop=tab==='chat'&&bottom?list.scrollHeight:oldTop;
   }
-  async function refresh(){if(reading||document.hidden||!joined)return;reading=true;try{var next=await get('t='+Date.now());if(knownPlayers){next.online.forEach(function(r){if(r.id&&r.id!==ownId&&!knownPlayers.has(r.id))showJoin(r.nick);});}knownPlayers=new Set(next.online.map(function(r){return r.id;}).filter(Boolean));noticeMessages(next.messages||[]);snapshot=next;render();status('Подключено · общий чат VK и itch.io');}catch(e){if(!joined)failure(e);else if(!box.hidden)failure(e);}finally{reading=false;nextRead=Date.now()+15000;}}
+  // One shared snapshot for the counter, chat and join notifications.
+  var presence = el('ocCount'), lastSnapshot = 0, failures = 0, focusFrom = btn;
+  var READ_MS = 10000, STALE_MS = 45000, arrivals = new Map();
+  function showPresence() {
+    var fresh = lastSnapshot && Date.now() - lastSnapshot < STALE_MS;
+    var value = fresh ? String(snapshot.online.length) : '–';
+    var caption = fresh ? 'В игре за последние 3 минуты — ' + value :
+      (failures ? 'Нет свежих данных об игроках' : 'Обновляем список игроков');
+    presence.hidden = !S.hname;
+    if (presence.textContent !== value) presence.textContent = value;
+    presence.classList.toggle('waiting', !fresh);
+    presence.title = caption + '. Показать список и чат';
+    presence.setAttribute('aria-label', presence.title);
+  }
+  function acceptSnapshot(next) {
+    if (!Array.isArray(next.online) || !Array.isArray(next.messages)) throw Error('snapshot');
+    var ids = new Set();
+    var players = next.online.filter(function(r){
+      if (!r || !r.id || ids.has(r.id)) return false;
+      ids.add(r.id);
+      if (knownPlayers && r.id !== ownId && !knownPlayers.has(r.id)) {
+        arrivals.set(r.id,Date.now());
+        showJoin(r.nick);
+      }
+      return true;
+    });
+    knownPlayers = ids;
+    arrivals.forEach(function(at,id){
+      if (!ids.has(id) || Date.now()-at >= 180000 || id === ownId) arrivals.delete(id);
+    });
+    if (arrivals.size) players.sort(function(a,b){return (arrivals.get(b.id)||0) - (arrivals.get(a.id)||0);});
+    noticeMessages(next.messages);
+    snapshot = { online:players, messages:next.messages };
+    lastSnapshot = Date.now();
+    failures = 0;
+    showPresence();
+    if (!box.hidden) {
+      render();
+      status('Подключено · общий чат VK и itch.io');
+    }
+  }
+  async function refresh(force) {
+    if (reading || document.hidden || !joined || !S.hname) return;
+    if (!force && Date.now() - lastSnapshot < 2500) return;
+    var started = Date.now();
+    reading = true;
+    try {
+      acceptSnapshot(await get('t=' + Date.now()));
+    } catch (e) {
+      failures++;
+      showPresence();
+      if (!box.hidden) failure(e);
+    } finally {
+      reading = false;
+      nextRead = failures ? Date.now() + Math.min(60000, READ_MS * Math.pow(2, failures)) :
+        Math.max(started + READ_MS, Date.now() + 1500);
+    }
+  }
+  function pollPresence() {
+    if (document.hidden || !S.hname) return;
+    if (lastSnapshot && Date.now() - lastSnapshot >= STALE_MS && !presence.classList.contains('waiting')) showPresence();
+    if (!joined) { autoJoin(); return; }
+    beat();
+    if (Date.now() >= nextRead) refresh();
+  }
+  function resumePresence() {
+    if (document.hidden) return;
+    nextRead = 0;
+    pollPresence();
+  }
+  function openSocial(from) {
+    if (box.hidden) {
+      focusFrom = from;
+      wasPaused = S.paused;
+      S.paused = true;
+      input.down = false;
+      input.camDrag = false;
+      input.camKey = 0;
+      box.hidden = false;
+    }
+    if (from === presence) { tab = 'online'; hideJoin(); }
+    else if (unread) { tab = 'chat'; markRead(); }
+    render();
+    if (tab === 'online') el('ocList').scrollTop = 0;
+    if (joined) {
+      if (lastSnapshot && !failures) status('Подключено · общий чат VK и itch.io');
+      refresh();
+    } else autoJoin();
+    el('ocClose').focus();
+  }
+  presence.onclick = function(){ openSocial(presence); };
+  btn.onclick = function(){ openSocial(btn); };
+  el('ocClose').onclick = close;
+  document.addEventListener('visibilitychange', resumePresence);
+  window.addEventListener('online', resumePresence);
   async function beat(){if(!joined||!S.hname||document.hidden||Date.now()-lastBeat<60000)return;lastBeat=Date.now();try{await post(payload('beat'));}catch(e){if(!box.hidden)failure(e);}}
-  async function autoJoin(){if(joined||joining||!S.hname||Date.now()<nextJoinAttempt)return;joining=true;try{var first=await get('t='+Date.now());knownPlayers=new Set(first.online.map(function(r){return r.id;}).filter(Boolean));snapshot=first;noticeMessages(first.messages||[]);var hello=await post(payload('beat'));if(hello&&hello.id)ownId=hello.id;joined=true;lastBeat=Date.now();render();if(!box.hidden)status('Вы автоматически подключены к общему чату.');refresh();}catch(e){nextJoinAttempt=Date.now()+30000;if(!box.hidden)failure(e);}finally{joining=false;}}
-  function close(){box.hidden=true;S.paused=wasPaused;btn.focus();}
-  btn.onclick=function(){wasPaused=S.paused;S.paused=true;input.down=false;input.camDrag=false;input.camKey=0;box.hidden=false;if(unread){tab='chat';markRead();}render();refresh();el('ocClose').focus();};el('ocClose').onclick=close;
+  async function autoJoin(){if(joined||joining||document.hidden||!S.hname||Date.now()<nextJoinAttempt)return;joining=true;showPresence();try{var first=await get('t='+Date.now());knownPlayers=new Set(first.online.map(function(r){return r.id;}).filter(Boolean));snapshot=first;noticeMessages(first.messages||[]);var hello=await post(payload('beat'));if(hello&&hello.id)ownId=hello.id;joined=true;lastBeat=Date.now();if(!box.hidden)render();refresh(true);}catch(e){failures++;showPresence();nextJoinAttempt=Date.now()+30000;if(!box.hidden)failure(e);}finally{joining=false;}}
+  function close(){box.hidden=true;S.paused=wasPaused;focusFrom.focus();}
+
   msgToast.onclick=function(){tab='chat';btn.click();markRead();};
   box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){var controls=Array.from(box.querySelectorAll('button,input')).filter(function(x){return !x.disabled&&x.getClientRects().length;});var first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
   box.addEventListener('keyup',function(e){e.stopPropagation();});box.addEventListener('pointerdown',function(e){e.stopPropagation();});box.addEventListener('click',function(e){if(e.target===box)close();});
   el('ocOnline').onclick=function(){tab='online';render();refresh();};el('ocChat').onclick=function(){tab='chat';markRead();render();refresh();};
   el('ocRestore').onclick=function(){hiddenMessages=[];saveHiddenMessages();render();};
-  el('ocForm').onsubmit=async function(e){e.preventDefault();if(busy||!joined)return;var text=el('ocText').value.trim();if(!text)return;busy=true;el('ocSend').disabled=true;status('Отправка · ждём подтверждения сервера…');if(!pending||pending.text!==text)pending=payload('say',{text:text});try{await post(pending);pending=null;el('ocText').value='';status('Отправлено');await refresh();}catch(err){if(errors[err.message])pending=null;failure(err);}finally{busy=false;el('ocSend').disabled=false;}};
-  setInterval(function(){autoJoin();beat();if(Date.now()>=nextRead)refresh();},5000);
+  el('ocForm').onsubmit=async function(e){e.preventDefault();if(busy||!joined)return;var text=el('ocText').value.trim();if(!text)return;busy=true;el('ocSend').disabled=true;status('Отправка · ждём подтверждения сервера…');if(!pending||pending.text!==text)pending=payload('say',{text:text});try{await post(pending);pending=null;el('ocText').value='';status('Отправлено');await refresh(true);}catch(err){if(errors[err.message])pending=null;failure(err);}finally{busy=false;el('ocSend').disabled=false;}};
+  setInterval(pollPresence, 2000);
 })();
 
 /* ===== условия игры, отправка результатов, рейтинг ===== */
@@ -13797,7 +14158,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
               if (saveScore(dst) > saveScore(earlier)) localStorage.setItem(recoveryKey, JSON.stringify(dst));
             }
             if (!dst || !dst.S) dst = {v:1, depth:1, S:{}};
-            var common = ['level','xp','kills','gold','itemId','eq','tier','path','look','warN','mageN','bag','bagMax','slotMax','skills','skT','skV','bar','auto','noAuto','lockSk','stash','pickOff','tele','autoM','opt','cls','cls2','gen','hname','pets','petAct','petTm','petChR','ach','cnt','art','fxl','buffs','bfAct','bfOff'];
+            var common = ['level','xp','kills','gold','itemId','eq','tier','path','look','warN','mageN','bag','bagMax','slotMax','skills','skT','skV','bar','auto','noAuto','lockSk','stash','invAuto','pickOff','tele','autoM','opt','cls','cls2','gen','hname','pets','petAct','petTm','petChR','ach','cnt','art','fxl','buffs','bfAct','bfOff'];
             common.forEach(function(k){ if (src.S[k] !== undefined) dst.S[k] = src.S[k]; });
             if (m === 'deep' && !dst.S.expedition) dst.S.expedition = {anchors:{1:true},back:1,shops:{}};
             dst.savedAt = src.savedAt || Date.now();
