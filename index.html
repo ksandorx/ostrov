@@ -27,7 +27,7 @@ window.addEventListener('error',function(e){
  if(document.body)show();else window.addEventListener('DOMContentLoaded',show,{once:true});
 });
 </script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.74</title>
+<title>Остров Заката — версия 1.2.76</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -7215,6 +7215,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function junkPreview(booksOnly) { var n = 0, g = 0; S.bag.forEach(function (it) { if (booksOnly ? isSpentBook(it, true) : isJunk(it)) { n++; g += sellPrice(it); } }); return [n, g]; }
   function sellJunk(quiet, booksOnly) { var n = 0, g = 0; S.bag = S.bag.filter(function (it) { if (booksOnly ? isSpentBook(it, true) : isJunk(it)) { n++; g += sellPrice(it); return false; } return true; }); S.gold += g; S.sel = ''; saveDirty = true; if (n && !quiet) { sfx('coin'); toast((booksOnly ? 'Продано ненужных книг: ' : 'Убрано мусора: ') + '<b>' + n + '</b> шт. за ' + g + ' з.', '#f2cd6a'); } if (!quiet) refreshAll(); return n; }
+  function sellLearnedBooks(quiet) { var n = 0, g = 0; S.bag = S.bag.filter(function (it) { var old = !!(it && !it.lock && isSkillBook(it) && S.skills[it.sid] && !bookKeptForFuse(it) && (it.rar || 0) <= skRar(it.sid) && ((it.rar || 0) < skRar(it.sid) || S.skills[it.sid] >= SK_MAX)); if (old) { n++; g += sellPrice(it); return false; } return true; }); if (n) { S.gold += g; S.sel = ''; saveDirty = true; if (!quiet) { sfx('coin'); toast('Продано лишних книг изученных навыков: <b>' + n + '</b> · +' + g + ' з.', '#f2cd6a'); refreshAll(); } } return n; }
   function sellPreview(t) { var n = 0, g = 0; S.bag.forEach(function (it) { if (it.slot !== 'bagup' && !it.book && !it.lock && it.tier <= t && it.plus === 0) { n++; g += sellPrice(it); } }); return [n, g]; }
   function selItem() {
     var q = S.sel || ''; if (q.indexOf('e:') === 0) return S.eq[q.slice(2)] || null;
@@ -8408,14 +8409,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       placeTag(d.tag, d.x, d.y + 1.7, d.z, 30);
     }
   }
-  function tryPickup(d) {
-    if (d.chest) { openChest(d); refreshAll(); return true; }
+  function tryPickup(d, quiet) {
+    if (d.chest) { openChest(d); if (!quiet) refreshAll(); return true; }
     if (d.gold) {
       var gn = d.item.gold; S.gold += gn; saveDirty = true; sfx('gold');
       floatText(d.x, d.y + 1.2, d.z, '+' + gn + ' з.', '#f2cd6a', 16);
-      addRing(d.x, d.y, d.z, 0xffcf5c, 1.5, 0.4); removeDrop(d); refreshAll(); return true;
+      addRing(d.x, d.y, d.z, 0xffcf5c, 1.5, 0.4); removeDrop(d); if (!quiet) refreshAll(); return true;
     }
-    if (pickupItem(d.item)) { addRing(d.x, d.y, d.z, DCOL[d.item.tier], 1.4, 0.4); removeDrop(d); refreshAll(); return true; }
+    if (pickupItem(d.item)) { addRing(d.x, d.y, d.z, DCOL[d.item.tier], 1.4, 0.4); removeDrop(d); if (!quiet) refreshAll(); return true; }
     return false;
   }
   function giveGold(x, y, z, n) {
@@ -9491,6 +9492,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (s2 = 0; s2 < S.slotMax && left.length; s2++) if (S.bar[s2] < 0) { S.bar[s2] = left.shift(); S.cd[s2] = 0; }
     saveDirty = true;
   }
+  if (S.opt.sellBooks === undefined) S.opt.sellBooks = false;
   function autoOpt(k) { return S.opt[k] !== false; }
   function autoCombat() { return S.autoM && autoEntitled(); }
   function autoAll(quiet) {
@@ -9509,6 +9511,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         equipBag(i); n++;
       }
       n += sellJunk(true, true);
+      if (autoOpt('sellBooks')) n += sellLearnedBooks(true);
     }
     if (autoOpt('bagup') && (!S.invAuto.configured || S.invAuto.bagup)) for (i = S.bag.length - 1; i >= 0; i--) if (S.bag[i] && S.bag[i].slot === 'bagup' && S.bagMax < BAG_CAP) useBagUp(i);
     if (!S.invAuto.configured) {
@@ -9755,7 +9758,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (e.target.id === 'lvGo') goDepth(+$('lvInput').value);
   });
   $('lvInput').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' && !transitioning) goDepth(+$('lvInput').value); });
-  var AUTO_OPTS = [['fuse', 'Сливать 3 одинаковые книги в ступень выше'], ['train', 'Тратить золото на тренировку'], ['buffs', 'Поддерживать баффы включёнными'], ['safe', 'Точить шмот только до +5 (выкл: до +10, с риском)'], ['combat', 'Навыки в бою (в 8 м от врага)'], ['books', 'Изучать книги и продавать лишние'], ['slotbooks', 'Изучать расширение скиллов'], ['equip', 'Надевать лучший шмот'], ['junk', 'Продавать мусор: слабее надетого и без нового свойства'], ['bagup', 'Использовать расширения рюкзака'], ['fill', 'Расставлять и менять навыки на панели'], ['upSk', 'Усиливать навыки'], ['upGear', 'Затачивать шмот (до +5)']];
+  var AUTO_OPTS = [['fuse', 'Сливать 3 одинаковые книги в ступень выше'], ['train', 'Тратить золото на тренировку'], ['buffs', 'Поддерживать баффы включёнными'], ['safe', 'Точить шмот только до +5 (выкл: до +10, с риском)'], ['combat', 'Навыки в бою (в 8 м от врага)'], ['books', 'Изучать книги и продавать ненужные'], ['sellBooks', 'Продавать книги уже изученных навыков'], ['slotbooks', 'Изучать расширение скиллов'], ['equip', 'Надевать лучший шмот'], ['junk', 'Продавать мусор: слабее надетого и без нового свойства'], ['bagup', 'Использовать расширения рюкзака'], ['fill', 'Расставлять и менять навыки на панели'], ['upSk', 'Усиливать навыки'], ['upGear', 'Затачивать шмот (до +5)']];
   function renderAutoPop() {
     var h = '<div class="aphead"><button type="button" class="btn' + (S.autoM ? ' go' : '') + '" data-ap="master">Авто: ' + (S.autoM ? 'ВКЛ' : 'ВЫКЛ') + '</button> <span class="note">' + autoTimeText() + '</span></div><div class="aplist">';
     if (S.invAuto.configured) h += '<div class="note">Экипировка и продажа управляются в инвентаре → Авто.</div>';
@@ -10493,19 +10496,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function artDefK() { return S.art && artOn('def') ? 0.6 : 1; }
   var artImmT = 0;
   function artImmune() { return S.art && artOn('imm') && artImmT % 20 < 5; }
-  var artAuraT = 0;
+  var artAuraT = 0, magnetT = 0;
   function magnetTick(dt) {
     if (!S.magnetUnlocked || !S.magnetOn || S.dead || !player || !drops.length) return;
-    var radius = 1000000, speed = 12, i, d, dx, dz, dd, step;
-    for (i = drops.length - 1; i >= 0; i--) {
+    magnetT -= dt; if (magnetT > 0) return; magnetT = 0.08;
+    var radius = 1000000, speed = 12, i, d, dx, dz, dd, step, moved = 0, picked = 0, budget = 18;
+    for (i = drops.length - 1; i >= 0 && budget > 0; i--) {
       d = drops[i]; if (!d || d.fall > 0 || (!d.gold && !d.chest && !d.item)) continue;
       if (!d.gold && !d.chest && typeof bagFull === 'function' && bagFull(d)) continue;
       dx = player.x - d.x; dz = player.z - d.z; dd = Math.hypot(dx, dz);
       if (dd > radius) continue;
-      if (dd <= 1.35) { tryPickup(d); continue; }
-      step = Math.min(dd - 1.1, speed * dt); d.x += dx / dd * step; d.z += dz / dd * step; d.y = H(d.x, d.z);
-      if (d.g) d.g.position.set(d.x, d.y, d.z); if (d.tag) placeTag(d.tag, d.x, d.y + 1.7, d.z, 30);
+      if (dd <= 1.35) { if (tryPickup(d, true)) { picked++; budget--; } continue; }
+      step = Math.min(dd - 1.1, speed * 0.08); d.x += dx / dd * step; d.z += dz / dd * step; d.y = H(d.x, d.z);
+      if (d.g) d.g.position.set(d.x, d.y, d.z); moved++;
     }
+    if (picked) refreshAll();
   }
   function artTick(dt) {
     if (!S.art || !S.art.eq.length || S.dead) return;
