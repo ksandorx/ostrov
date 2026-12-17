@@ -9377,7 +9377,24 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   try{token=localStorage.getItem('sunset-oc-token')||hex(32);localStorage.setItem('sunset-oc-token',token);joined=localStorage.getItem('sunset-oc-joined')==='1';blocked=JSON.parse(localStorage.getItem('sunset-oc-muted')||'[]');if(!Array.isArray(blocked))blocked=[];hiddenMessages=JSON.parse(localStorage.getItem('sunset-oc-hidden-messages')||'[]');if(!Array.isArray(hiddenMessages))hiddenMessages=[];}catch(e){try{token=hex(32);}catch(ignore){}}
   var platform=location.protocol==='file:'?'локально':(/[?&]vk_app_id=/.test(location.search)?'VK':'itch.io');
   var style=document.createElement('style');style.textContent='#ocBox{position:fixed;inset:0;z-index:250;background:#050306ba;display:grid;place-items:center;padding:8px;box-sizing:border-box}#ocBox[hidden]{display:none}#ocBox .ocCard{width:min(560px,100%);height:min(620px,90vh);height:min(620px,90dvh);min-height:0;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #aa804c;border-radius:14px;background:#1a130e;color:#f5e5cf;font:14px/1.4 var(--font-body, sans-serif);box-shadow:0 12px 50px #0008}#ocBox header,#ocTabs,#ocForm{display:flex;gap:8px;align-items:center}#ocBox header strong{flex:1;font-size:18px}#ocBox button{cursor:pointer;min-height:36px;font:inherit}#ocTabs .on{background:#ff9c59;color:#241609}#ocList{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}#ocList .ocRow{padding:9px 2px;border-bottom:1px solid #76583750}#ocList small,#ocStatus,#ocNotice{font-size:12px;color:#c9b698}#ocList p{margin:4px 0;white-space:pre-wrap}#ocList .ocTools{display:flex;gap:6px;justify-content:flex-end}#ocList .ocTools button{font-size:11px;min-height:28px;padding:3px 7px}#ocText{min-width:0;flex:1;box-sizing:border-box;border:1px solid #8e6d44;background:#100c09;color:#fff;padding:9px;border-radius:8px;font:16px var(--font-body,sans-serif)}#ocConsent{padding:12px;background:#34251a;border-radius:9px}#ocConsent p{margin:0 0 10px}#ocBox [hidden]{display:none!important}@media(max-height:500px){#ocBox .ocCard{height:96dvh;gap:4px;padding:8px}#ocNotice{display:none}}';document.head.appendChild(style);
-  document.head.appendChild(style);
+  style.textContent += `
+    #ocBox .ocCard { width:min(660px,100%);height:min(690px,94vh);height:min(690px,94dvh);
+      background:linear-gradient(155deg,#2c2018,#15100e 72%);box-shadow:0 12px 50px #000b; }
+    #ocBox header { padding-bottom:6px;border-bottom:1px solid #87654060; }
+    #ocList { background:#100c0a99;border:1px solid #8e6d4440;border-radius:10px;padding:8px; }
+    #ocList .ocRow { padding:8px 10px;margin-bottom:6px;border:1px solid #8e6d4440;border-radius:8px;background:#34251d; }
+    #ocList .ocMine { background:#3a2a19;border-color:#ad84576b; }
+    #ocList strong { color:#ffdb9e; }
+    #ocList .ocTools { justify-content:flex-start;flex-wrap:wrap;margin-top:3px; }
+    #ocForm { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 8px; }
+    #ocText { width:100%;min-height:64px;max-height:150px;resize:vertical;line-height:1.35; }
+    #ocCountText { grid-column:1/-1;color:#c9b698;font-size:11px; }
+    #ocText:focus-visible { outline:2px solid #d6a461;outline-offset:1px; }
+    @media(max-width:540px) {
+      #ocBox .ocCard { height:calc(100vh - 16px);height:calc(100dvh - 16px);padding:8px; }
+      #ocText { max-height:105px; }
+      #ocNotice { font-size:11px; }
+    }`;
   var joinStyle=document.createElement('style');joinStyle.textContent='#joinToast{position:fixed;z-index:260;top:max(54px,calc(env(safe-area-inset-top,0px) + 52px));right:max(12px,env(safe-area-inset-right,0px));width:min(360px,calc(100vw - 24px));box-sizing:border-box;padding:12px 14px;border:1px solid #c39150;border-radius:12px;background:linear-gradient(145deg,rgba(42,27,19,.97),rgba(17,12,10,.97));color:#f5e5cf;font:14px/1.35 var(--font-body,sans-serif);box-shadow:0 10px 32px #0009,inset 0 1px #fff2}#joinToast[hidden]{display:none}#joinToast .jtTop{display:flex;align-items:center;gap:8px;padding-right:28px;font-weight:700;font-size:16px}#joinToast .jtDot{width:9px;height:9px;flex:none;border-radius:50%;background:#83d17c;box-shadow:0 0 10px #83d17c99}#joinToast .jtClose{position:absolute;right:7px;top:7px;min-width:30px;min-height:30px;padding:0;border:1px solid #9a7045;border-radius:7px;background:#281a13;color:#f5dfbd;cursor:pointer}#joinToast .jtCheck{display:flex;align-items:center;gap:7px;margin-top:8px;padding-top:7px;border-top:1px solid #8e693d66;color:#ead8bd;font-size:12px}#joinToast .jtFoot{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:#b9a58a;font-size:10px}@media(max-width:600px){#joinToast{top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));width:min(340px,calc(100vw - 20px))}}';document.head.appendChild(joinStyle);
   var joinToast=document.createElement('section');joinToast.id='joinToast';joinToast.hidden=true;joinToast.setAttribute('role','status');joinToast.setAttribute('aria-live','polite');joinToast.innerHTML='<button class="jtClose" type="button" aria-label="Скрыть уведомление">✕</button><div class="jtTop"><span class="jtDot"></span><span id="jtTitle"></span></div><div class="jtCheck"><label><input id="jtDisable" type="checkbox"> Не показывать такие уведомления</label></div><div class="jtFoot"><span>Снова включить: Меню → Интерфейс</span><span>8 сек.</span></div>';document.body.appendChild(joinToast);var joinTimer=0;
   function hideJoin(){joinToast.hidden=true;if(joinTimer)clearTimeout(joinTimer);joinTimer=0;}
@@ -9385,6 +9402,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   joinToast.querySelector('.jtClose').onclick=hideJoin;document.getElementById('jtDisable').onchange=function(){if(!this.checked)return;try{localStorage.setItem('sunset-join-notify','0');var pref=document.getElementById('uiJoinNotify');if(pref)pref.checked=false;}catch(e){}hideJoin();};
   var box=document.createElement('div');box.id='ocBox';box.hidden=true;box.innerHTML='<section class="ocCard" role="dialog" aria-modal="true" aria-label="Чат игроков"><header><strong>Чат игроков</strong><button class="btn sm" id="ocClose" aria-label="Закрыть">✕</button></header><nav id="ocTabs"><button class="btn sm on" id="ocOnline">Игроки онлайн</button><button class="btn sm" id="ocChat">Чат</button><button class="btn sm" id="ocRestore" hidden>Вернуть скрытые</button></nav><div id="ocStatus" role="status">Подключение к общему чату…</div><div id="ocList"></div><form id="ocForm" hidden><input id="ocText" maxlength="280" autocomplete="off" placeholder="Сообщение, до 280 символов" aria-label="Сообщение"><button class="btn go" id="ocSend" type="submit">Отправить</button></form><div id="ocNotice">Вы подключены автоматически. Ник, площадка, версия, уровень и глубина видны участникам. Сообщения хранятся до 24 часов; скрытие действует только на этом устройстве.</div></section>';document.body.appendChild(box);
   function el(id){return document.getElementById(id);}
+  var chatMax = 280, chatDraft = el('ocText');
+  var editor = document.createElement('textarea');
+  editor.id = chatDraft.id;
+  editor.rows = 3;
+  editor.placeholder = 'Напиши сообщение…';
+  editor.setAttribute('aria-label','Сообщение');
+  chatDraft.parentNode.replaceChild(editor,chatDraft);
+  var chatCounter = document.createElement('small');
+  chatCounter.id = 'ocCountText';
+  el('ocForm').appendChild(chatCounter);
+  editor.setAttribute('aria-describedby',chatCounter.id);
+  function updateChatCounter() {
+    chatCounter.textContent = editor.value.trim().length + ' / ' + chatMax + ' · Ctrl+Enter отправить';
+  }
+  editor.addEventListener('input',updateChatCounter);
+  editor.addEventListener('keydown',function(e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      el('ocSend').click();
+    }
+  });
+  updateChatCounter();
   var btn=document.createElement('button');btn.className='btn nb';btn.id='nb-social';btn.textContent='Чат';btn.title='Общий чат игроков';btn.type='button';el('nbar').insertBefore(btn,el('nb-menu'));
   var blinkStyle=document.createElement('style');blinkStyle.textContent='@keyframes ocUnreadPulse{0%,100%{background:#ff9c59;color:#241609;box-shadow:0 0 0 0 #ffad63aa}50%{background:#ffe0a6;color:#241609;box-shadow:0 0 0 7px #ffad6300}}#nb-social.ocUnread{animation:ocUnreadPulse 1.4s ease-in-out infinite;border-color:#ffe0a6;font-weight:800}@media(prefers-reduced-motion:reduce){#nb-social.ocUnread{animation:none;background:#ffb56f;color:#241609;outline:3px solid #ffe0a6}}';document.head.appendChild(blinkStyle);
   var msgStyle=document.createElement('style');msgStyle.textContent='#ocToast{position:fixed;z-index:240;top:max(120px,calc(env(safe-area-inset-top,0px) + 115px));right:max(12px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - 24px));padding:10px 12px;border:1px solid #d5a35b;border-radius:10px;background:#241912f5;color:#ffe0b5;box-shadow:0 6px 22px #0009;text-align:left;cursor:pointer;font:14px/1.35 var(--font-body,sans-serif)}#ocToast[hidden]{display:none}#ocToast strong,#ocToast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ocToast span{color:#f5e5cf;margin-top:3px}@media(max-width:600px){#ocToast{top:max(74px,calc(env(safe-area-inset-top,0px) + 70px))}}';document.head.appendChild(msgStyle);
@@ -9404,7 +9443,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function status(s){el('ocStatus').textContent=s;}
   function payload(action,extra){return Object.assign({oc:1,action:action,token:token,request:hex(16),nick:S.hname||'',platform:platform,ver:window.GAME_VERSION||'v248',lvl:S.level,depth:LV&&LV.depth||1},extra||{});}
-  async function get(query){var ac=new AbortController(),timer=setTimeout(function(){ac.abort();},15000);try{var r=await fetch(endpoint+'?oc=1&'+query,{signal:ac.signal,cache:'no-store',credentials:'omit'});var d=await r.json();if(d.protocol!==1)throw Error('not_ready');return d;}finally{clearTimeout(timer);}}
+  async function get(query){var ac=new AbortController(),timer=setTimeout(function(){ac.abort();},15000);try{var r=await fetch(endpoint+'?oc=1&'+query,{signal:ac.signal,cache:'no-store',credentials:'omit'});var d=await r.json();if(d.protocol!==1)throw Error('not_ready');if(Number.isInteger(d.chatMax)&&d.chatMax>=280&&d.chatMax<=10000){chatMax=d.chatMax;updateChatCounter();}return d;}finally{clearTimeout(timer);}}
   var readyPromise=null;
   function ensureReady(){if(!readyPromise)readyPromise=get('ready=1').catch(function(e){readyPromise=null;throw e;});return readyPromise;}
   var errors={self_report:'На собственное сообщение пожаловаться нельзя.',filter:'Сообщение отклонено: ругань или ссылка.',rate:'Слишком часто. Подождите немного.',nickname:'Ник не прошёл фильтр чата.',banned:'Доступ к ОЧ ограничен модератором.',length:'Введите от 1 до 280 символов.',busy:'Сервис занят. Повторите позже.',missing:'Сообщение уже удалено.',server:'Ошибка сервиса. Попробуйте позже.'};
@@ -9415,7 +9454,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for(var i=0;i<5;i++){if(i)await new Promise(function(resolve){setTimeout(resolve,1500);});var ack=(await get('receipt='+data.request)).receipt;if(ack){if(!ack.ok)throw Error(ack.error||'server');return ack;}}
     throw Error('unconfirmed');
   }
-  function failure(e){status(e.message==='not_ready'?'ОЧ ещё не подключён: автору нужно обновить Apps Script.':e.message==='unconfirmed'?'Нет подтверждения доставки. Текст сохранён; повторная отправка не создаст копию.':errors[e.message]||'Нет связи с ОЧ. Игра и сохранения работают независимо.');}
+  function failure(e){status(e.message==='length'?'Сервер принимает до '+chatMax+' символов. Черновик сохранён.':e.message==='not_ready'?'ОЧ ещё не подключён: автору нужно обновить Apps Script.':e.message==='unconfirmed'?'Нет подтверждения доставки. Текст сохранён; повторная отправка не создаст копию.':errors[e.message]||'Нет связи с ОЧ. Игра и сохранения работают независимо.');}
   var snapshot={online:[],messages:[]}, ownId='';
   try{if(window.crypto&&crypto.subtle&&window.TextEncoder)crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)).then(function(buf){ownId=Array.from(new Uint8Array(buf),function(x){return ('0'+x.toString(16)).slice(-2);}).join('').slice(0,24);if(!box.hidden)render();}).catch(function(){});}catch(e){}
   function ownMessage(m){return !!((ownId&&m.player===ownId)||(S.hname&&m.nick===S.hname&&m.platform===platform));}
@@ -9423,7 +9462,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function clearOwnMute(){var ids=[];if(ownId)ids.push(ownId);snapshot.messages.forEach(function(m){if(S.hname&&m.nick===S.hname&&m.platform===platform&&m.player)ids.push(m.player);});if(!ids.length)return;var before=blocked.length;blocked=blocked.filter(function(id){return ids.indexOf(id)<0;});if(blocked.length!==before)try{localStorage.setItem('sunset-oc-muted',JSON.stringify(blocked));}catch(e){}}
   function render(){
     clearOwnMute();
-    var list=el('ocList'),bottom=list.scrollHeight-list.scrollTop-list.clientHeight<50,oldTop=list.scrollTop;list.replaceChildren();
+    var list=el('ocList'),bottom=list.scrollHeight-list.scrollTop-list.clientHeight<50,oldTop=list.scrollTop;list.textContent='';
     el('ocOnline').textContent='Недавно в игре · '+snapshot.online.length;el('ocForm').hidden=tab!=='chat'||!joined;el('ocRestore').hidden=tab!=='chat'||!hiddenMessages.length;
     el('ocOnline').classList.toggle('on',tab==='online');el('ocChat').classList.toggle('on',tab==='chat');
     var rows=tab==='online'?snapshot.online:snapshot.messages.filter(function(m){return Date.now()-(+m.at||0)<86400000&&blocked.indexOf(m.player)<0&&hiddenMessages.indexOf(String(m.id))<0;});
@@ -9434,12 +9473,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var meta=document.createElement('small');meta.style.display='block';meta.textContent=tab==='online'?r.platform+' · '+r.ver+' · ур. '+r.lvl+' · глубина '+r.depth:r.platform+' · '+new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.appendChild(meta);
       if(tab==='chat'){
         var text=document.createElement('p');text.textContent=r.text;row.appendChild(text);
-        var hide=document.createElement('button');hide.className='btn sm';hide.textContent='Скрыть у себя';hide.style.cssText='font-size:11px;min-height:28px;padding:3px 7px';hide.onclick=function(){hiddenMessages.push(String(r.id));if(hiddenMessages.length>200)hiddenMessages=hiddenMessages.slice(-200);saveHiddenMessages();render();};row.appendChild(hide);
+        if(ownMessage(r))row.classList.add('ocMine');
+        var actions=document.createElement('div');actions.className='ocTools';
+        var hide=document.createElement('button');hide.className='btn sm';hide.textContent='Скрыть у себя';hide.onclick=function(){hiddenMessages.push(String(r.id));if(hiddenMessages.length>200)hiddenMessages=hiddenMessages.slice(-200);saveHiddenMessages();render();};actions.appendChild(hide);
         if(!ownMessage(r)){
-          var actions=document.createElement('div');actions.className='ocTools';
           var mute=document.createElement('button');mute.className='btn sm';mute.textContent='Скрыть игрока';mute.onclick=function(){if(blocked.indexOf(r.player)<0)blocked.push(r.player);try{localStorage.setItem('sunset-oc-muted',JSON.stringify(blocked));}catch(e){}render();};actions.appendChild(mute);
           if(joined){var report=document.createElement('button');report.className='btn sm';report.textContent='Пожаловаться';report.onclick=async function(){report.disabled=true;try{await post(payload('report',{message:r.id}));status('Жалоба отправлена автору.');}catch(e){failure(e);report.disabled=false;}};actions.appendChild(report);}row.appendChild(actions);
-        }
+        }row.appendChild(actions);
       }list.appendChild(row);
     });
     list.scrollTop=tab==='chat'&&bottom?list.scrollHeight:oldTop;
@@ -9544,11 +9584,29 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function close(){box.hidden=true;S.paused=wasPaused;focusFrom.focus();}
 
   msgToast.onclick=function(){tab='chat';btn.click();markRead();};
-  box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){var controls=Array.from(box.querySelectorAll('button,input')).filter(function(x){return !x.disabled&&x.getClientRects().length;});var first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+  box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){var controls=Array.from(box.querySelectorAll('button,input,textarea')).filter(function(x){return !x.disabled&&x.getClientRects().length;});var first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
   box.addEventListener('keyup',function(e){e.stopPropagation();});box.addEventListener('pointerdown',function(e){e.stopPropagation();});box.addEventListener('click',function(e){if(e.target===box)close();});
   el('ocOnline').onclick=function(){tab='online';render();refresh();};el('ocChat').onclick=function(){tab='chat';markRead();render();refresh();};
   el('ocRestore').onclick=function(){hiddenMessages=[];saveHiddenMessages();render();};
-  el('ocForm').onsubmit=async function(e){e.preventDefault();if(busy||!joined)return;var text=el('ocText').value.trim();if(!text)return;busy=true;el('ocSend').disabled=true;status('Отправка · ждём подтверждения сервера…');if(!pending||pending.text!==text)pending=payload('say',{text:text});try{await post(pending);pending=null;el('ocText').value='';status('Отправлено');await refresh(true);}catch(err){if(errors[err.message])pending=null;failure(err);}finally{busy=false;el('ocSend').disabled=false;}};
+  el('ocForm').onsubmit=async function(e){
+    e.preventDefault();
+    if(busy||!joined)return;
+    var draft=editor.value,text=draft.trim();
+    if(!text)return;
+    busy=true;el('ocSend').disabled=true;
+    try {
+      await ensureReady();
+      if(text.length>chatMax){failure(Error('length'));return;}
+      status('Отправляем…');
+      if(!pending||pending.text!==text)pending=payload('say',{text:text});
+      await post(pending);pending=null;
+      if(editor.value===draft)editor.value='';
+      updateChatCounter();status('Отправлено');await refresh(true);
+    }catch(err){
+      if(errors[err.message])pending=null;
+      failure(err);
+    }finally{busy=false;el('ocSend').disabled=false;}
+  };
   setInterval(pollPresence, 2000);
 })();
 
