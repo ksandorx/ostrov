@@ -8,6 +8,7 @@ var localStorage = (function () {
     real.setItem(probe, '1'); real.removeItem(probe);
     return real;
   } catch (e) {
+    window.sunsetTemporaryStorage = true;
     var mem = Object.create(null);
     return {
       getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
@@ -19,6 +20,15 @@ var localStorage = (function () {
     };
   }
 })();
+
+window.addEventListener('DOMContentLoaded', function () {
+  if (!window.sunsetTemporaryStorage) return;
+  var warning = document.createElement('div');
+  warning.className = 'storage-warning';
+  warning.setAttribute('role', 'status');
+  warning.textContent = 'Браузер заблокировал сохранения. Открой игру в обычной вкладке и проверь доступ к данным сайтов.';
+  document.body.appendChild(warning);
+});
 
 window.addEventListener('error',function(e){
  if(!e.message)return;
