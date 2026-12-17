@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><script src="./src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.2.60</title>
+<title>Остров Заката — версия 1.2.61</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -89,6 +89,11 @@
 
   <section class="panel inv" id="charPanel" hidden aria-label="Инвентарь">
     <header><h2 id="heroTitle">Инвентарь</h2><button class="x" type="button" data-close="1" aria-label="Закрыть">&#10005;</button></header>
+    <nav class="phone-inventory" aria-label="Разделы инвентаря">
+      <button type="button" class="btn" data-inv-page="bag" aria-pressed="true">Рюкзак</button>
+      <button type="button" class="btn" data-inv-page="gear" aria-pressed="false">Герой</button>
+      <button type="button" class="btn" data-inv-page="actions" aria-pressed="false">Действия</button>
+    </nav>
     <div class="invgrid">
       <div class="colE">
         <div class="heroName" id="heroName"></div><div class="heroCard" id="heroCard"></div>
@@ -109,6 +114,13 @@
           <div class="gaBar">
             <button type="button" class="btn sm" data-act="gearToggle" id="invAutoToggle" aria-pressed="false">Авто · выкл</button>
             <button type="button" class="btn sm" data-act="gearSettings" id="invAutoSettings" aria-controls="invAutoBody" aria-expanded="false">⚙ Настройки</button>
+            <button type="button" class="btn sm" data-act="gearHelp" id="invAutoHelp" aria-label="Как работает Авто" aria-controls="invAutoGuide" aria-expanded="false">?</button>
+          </div>
+          <div class="gaInfo" id="invAutoGuide" hidden>
+            <p>«Авто» разбирает рюкзак при применении настроек, затем обрабатывает добычу при подборе.</p>
+            <p>Изучение книг, расширение и продажа включаются отдельно. Для экипировки выбери группы и редкость, которые разрешено продавать.</p>
+            <p>🔒 На надетой вещи закрепляет слот. Авто сохранит вещь, даже если найдёт более сильную. Замок в рюкзаке защищает вещь от продажи, изучения и слияния.</p>
+            <p>Снятое с героя по умолчанию остаётся в рюкзаке. При полном рюкзаке для замены нужно место под снятую вещь или разрешение продать её.</p>
           </div>
           <div id="invAutoBody" hidden></div>
         </div>
@@ -239,7 +251,7 @@
 <link rel="stylesheet" id="clarity-1246" href="./css/clarity.css">
 
 <link rel="stylesheet" href="./css/characters.css">
-<div id="obeliskPanel" hidden><h2>✧ Святилище переходов</h2><p>Выбери глубину назначения. Вперёд можно прыгнуть на 1–100 глубин, если герой достаточно силён. Уже посещённые глубины доступны для возврата.</p><div id="obPowerHint" style="margin:-4px 0 10px;color:#ffb08f;font-size:12px"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>Глубина назначения</b><input id="obDepthNum" type="number" min="1" max="100000" step="1" value="1"></div><input id="obDepthRange" type="range" min="1" max="100" value="1"><div style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0"><button data-objump="10">10</button><button data-objump="25">25</button><button data-objump="50">50</button><button data-objump="100">100</button><span style="align-self:center;color:#c9b8ab;font-size:12px">к текущей глубине</span></div><div style="display:flex;gap:8px;justify-content:flex-end;margin:8px 0"><button id="obClose">Закрыть</button><button id="obGo" class="primary">Переместиться</button></div><b>Пройденные глубины · нажми для возврата</b><div id="obeliskHistory"></div></div>
+<div id="obeliskPanel" hidden><h2>✧ Святилище переходов</h2><p>Выбери глубину назначения. Вперёд можно прыгнуть на 1–1000 глубин, если герой достаточно силён. Уже посещённые глубины доступны для возврата.</p><div id="obPowerHint" style="margin:-4px 0 10px;color:#ffb08f;font-size:12px"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>Глубина назначения</b><input id="obDepthNum" type="number" min="1" max="100000" step="1" value="1"></div><input id="obDepthRange" type="range" min="1" max="1000" value="1"><div style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0"><button data-objump="10">10</button><button data-objump="25">25</button><button data-objump="50">50</button><button data-objump="100">100</button><button data-objump="500">500</button><button data-objump="1000">1000</button><span style="align-self:center;color:#c9b8ab;font-size:12px">к текущей глубине</span></div><div style="display:flex;gap:8px;justify-content:flex-end;margin:8px 0"><button id="obClose">Закрыть</button><button id="obGo" class="primary">Переместиться</button></div><b>Пройденные глубины · нажми для возврата</b><div id="obeliskHistory"></div></div>
 <div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p style="color:#c9b8ab">Выбери персонажа или создай нового. До 10 отдельных сохранений.</p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
 
 </body>

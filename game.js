@@ -150,7 +150,7 @@
   var lastSfx = {};
   function sfx(n) {
     var nowT = performance.now();
-    if (lastSfx[n] && nowT - lastSfx[n] < (n === 'gold' ? 140 : 60)) return; lastSfx[n] = nowT;
+    if (lastSfx[n] && nowT - lastSfx[n] < (n === 'gold' ? 180 : n === 'goldDrop' ? 120 : 60)) return; lastSfx[n] = nowT;
     if (n === 'swing') tone(220, 0.09, 'triangle', 0.04, 0.6);
     else if (n === 'hit') tone(150, 0.12, 'square', 0.04, 0.5);
     else if (n === 'kill') tone(300, 0.25, 'sawtooth', 0.04, 0.3);
@@ -158,7 +158,7 @@
     else if (n === 'heal') tone(500, 0.3, 'sine', 0.06, 1.6);
     else if (n === 'hurt') tone(110, 0.15, 'square', 0.05, 0.7);
     else if (n === 'coin') { tone(880, 0.08, 'square', 0.03); setTimeout(function () { tone(1320, 0.12, 'square', 0.03); }, 70); }
-    else if (n === 'goldDrop') { tone(1280, 0.05, 'triangle', 0.016); setTimeout(function () { tone(1720, 0.06, 'sine', 0.012); }, 45); }
+    else if (n === 'goldDrop') { tone(1750, 0.04, 'triangle', 0.016, 0.82); setTimeout(function () { tone(1390, 0.06, 'sine', 0.012, 0.9); }, 55); }
     else if (n === 'gold') {
       [0, 65, 135, 220].forEach(function (ms, i) {
         setTimeout(function () {
@@ -1801,8 +1801,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (!magnetUpgrade && ((+previous.S.level || 1) > (+d.level || 1) + 1 || (+previous.S.kills || 0) > (+d.kills || 0) + 15)) return;
       }
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, savedAt: Date.now(), depth: LV ? LV.depth : 1, S: d }));
-    } catch (e) {}
+      if (saveWarning) { saveWarning.remove(); saveWarning = null; }
+    } catch (e) {
+      saveDirty = true;
+      if (!saveWarning) {
+        saveWarning = document.createElement('div');
+        saveWarning.className = 'storage-warning';
+        saveWarning.setAttribute('role', 'status');
+        saveWarning.textContent = 'Прогресс пока не записан. Проверь доступ браузера к данным сайта и свободное место.';
+        document.body.appendChild(saveWarning);
+      }
+    }
   }
+  var saveWarning = null;
   function fixItem(q) { if (q.tier > 6) q.tier = 6; if (q.slot === 'weapon' && q.wt === undefined) q.wt = 0; if (q.slot === 'off' && q.ot === undefined) q.ot = 0; if (q.tier === 3 && q.set === undefined) q.set = 0; if (!q.aff) q.aff = []; q.plus = q.plus || 0; return q; }
   function loadGame() {
     try {
@@ -1903,14 +1914,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function pickupItem(it) {
     if (S.invAuto.on && invAutoItem(it)) return true;
-    if (it.slot === 'bagup') { S.bag.push(it); bagUpAll(); sfx('level'); return true; }
-    if (it.slotBook && S.slotMax >= 40) { var extraGold = sellPrice(it); S.gold += extraGold; saveDirty = true; toast('Все 40 ячеек открыты: лишняя книга продана за <b>' + extraGold + ' з.</b>', '#ffe08a'); return true; }
+    if (!S.invAuto.configured && it.slot === 'bagup' && !it.lock) { S.bag.push(it); bagUpAll(); sfx('level'); return true; }
+    if (!S.invAuto.configured && it.slotBook && !it.lock && S.slotMax >= 40) { var extraGold = sellPrice(it); S.gold += extraGold; saveDirty = true; toast('Все 40 ячеек открыты: лишняя книга продана за <b>' + extraGold + ' з.</b>', '#ffe08a'); return true; }
     if (S.invAuto.on && gearItem(it) && gearPickup(it)) return true;
     if (S.bag.length >= S.bagMax && S.autoM) {
       autoAll(true);
       if (S.invAuto.on && gearItem(it) && gearPickup(it)) return true;
     }
-    if (S.bag.length >= S.bagMax) { toast('Рюкзак полон: продайте лишнее (C)', '#e07a6a'); return false; }
+    if (S.bag.length >= S.bagMax) { bagFullHint(); return false; }
     S.bag.push(it); sfx(it.tier >= 2 ? 'level' : 'loot');
     toast('В рюкзаке: <b style="color:' + RCOL[it.tier] + '">' + itemName(it) + '</b>', RCOL[it.tier]); saveDirty = true; renderOpen(); return true;
   }
@@ -2002,9 +2013,23 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var sell = p.sell === true && tiers.length > 0 && groups.length > 0;
     var equip = p.equip !== false;
     var books = p.books !== false, bagup = p.bagup !== false, slotbooks = p.slotbooks !== false;
-    return { on:p.on === true && (equip || sell || books || bagup || slotbooks), equip:equip, same:p.same !== false,
+    var sellBooks = p.sellBooks === true, sellExpansions = p.sellExpansions === true;
+    var sellUnusable = p.sellUnusable === true;
+    return { on:p.on === true && (equip || sell || books || bagup || slotbooks || sellBooks || sellExpansions), equip:equip, same:p.same !== false,
       sell:sell, tiers:tiers, groups:groups, books:books, bagup:bagup, slotbooks:slotbooks,
+      equipGroups:Array.isArray(p.equipGroups) ? valid(p.equipGroups, 4) : [0,1,2,3],
+      sellBooks:sellBooks, sellExpansions:sellExpansions, keepFuse:p.keepFuse !== false,
+      closeScores:p.closeScores === true, sellRemoved:p.sellRemoved === true, sellUnusable:sellUnusable,
       configured:p.configured === true || p.on === true };
+  }
+  function autoKeepBook(it, p) {
+    return p.keepFuse && (it.rar || 0) < 4 && (it.rar || 0) >= skRar(it.sid);
+  }
+  function autoSellExtra(it, p) {
+    if (!it || it.lock) return false;
+    if (it.slotBook) return p.sellExpansions && S.slotMax >= 40;
+    if (it.slot === 'bagup') return p.sellExpansions && S.bagMax >= BAG_CAP;
+    return p.sellBooks && isSkillBook(it) && !autoKeepBook(it,p) && !canLearnBook(it);
   }
   /* Дополнительные действия инвентарного авто: книги, расширения рюкзака и навыков. */
   function invAutoExtras(quiet) {
@@ -2021,16 +2046,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (p.books) {
       for (i = S.bag.length - 1; i >= 0; i--) {
         var bk = S.bag[i];
-        if (!isSkillBook(bk) || bk.lock || bookKeptForFuse(bk)) continue;
+        if (!canLearnBook(bk)) continue;
         S.bag.splice(i, 1); S.sel = ''; books++;
-        skLearn(bk, true);
+        skLearn(bk, true, true);
       }
     }
     if (p.bagup) {
       var g0 = S.gold;
       for (i = S.bag.length - 1; i >= 0; i--) {
         var bu = S.bag[i];
-        if (!bu || bu.slot !== 'bagup') continue;
+        if (!bu || bu.slot !== 'bagup' || bu.lock || S.bagMax >= BAG_CAP) continue;
         S.bag.splice(i, 1);
         if (S.bagMax < BAG_CAP) S.bagMax = Math.min(BAG_CAP, S.bagMax + 5);
         else S.gold += 300;
@@ -2038,7 +2063,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       gold = S.gold - g0;
     }
-    if (slots || books || bags) {
+    var sold = 0;
+    S.bag = S.bag.filter(function (it) {
+      if (!autoSellExtra(it,p)) return true;
+      var price = sellPrice(it);
+      S.gold += price; gold += price; sold++; return false;
+    });
+    if (sold) S.sel = '';
+    if (slots || books || bags || sold) {
       saveDirty = true;
       renderSkillBar();
       if (!quiet) {
@@ -2047,11 +2079,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         refreshAll();
       }
     }
-    return slots + books + bags;
+    return slots + books + bags + sold;
   }
   function invAutoItem(it) {
     var p = S.invAuto;
-    if (!p || !p.on || !it) return false;
+    if (!p || !p.on || !it || it.lock) return false;
     if (p.slotbooks && it.slotBook && !it.lock && S.slotMax < 40) {
       S.slotMax++; saveDirty = true; sfx('level');
       addRing(player.x, player.y, player.z, 0xc9a0ff, 3.2, 0.65);
@@ -2059,14 +2091,17 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       renderSkillBar(); if (!$('skillPanel').hidden) renderSkills();
       return true;
     }
-    if (p.books && isSkillBook(it) && !it.lock && !bookKeptForFuse(it)) {
+    if (p.books && canLearnBook(it)) {
       skLearn(it);
       return true;
     }
-    if (p.bagup && it.slot === 'bagup') {
-      if (S.bagMax < BAG_CAP) { S.bagMax = Math.min(BAG_CAP, S.bagMax + 5); toast('Рюкзак: <b>' + S.bagMax + '</b> ячеек', '#ffe08a'); }
-      else { S.gold += 300; toast('Рюкзак полон: <b>+300 з.</b>', '#ffe08a'); }
+    if (p.bagup && it.slot === 'bagup' && S.bagMax < BAG_CAP) {
+      S.bagMax = Math.min(BAG_CAP, S.bagMax + 5);
+      toast('Рюкзак: <b>' + S.bagMax + '</b> ячеек', '#ffe08a');
       saveDirty = true; return true;
+    }
+    if (autoSellExtra(it,p)) {
+      S.gold += sellPrice(it); saveDirty = true; return true;
     }
     return false;
   }
@@ -2080,9 +2115,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function mayAutoSell(q, eq, p) {
     if (!p.sell || !gearItem(q) || q.lock || q.plus !== 0 ||
         p.tiers.indexOf(q.tier) < 0 || p.groups.indexOf(gearGroup(q)) < 0) return false;
+    var unusableOff = q.slot === 'off' && eq.weapon && !offOk(eq.weapon,q);
+    // Парное оружие можно носить в правой руке, поэтому оставляем его для сравнения.
+    if (p.sellUnusable && unusableOff && otOf(q).kind !== 'dual') return true;
     var cur = eq[eqKeyFor(q,eq,true)];
     if (!cur || itemScore(q) >= itemScore(cur)) return false;
-    if (itemScore(cur) - itemScore(q) < AUTO_JUNK_GAP) return false;
+    if (!p.closeScores && itemScore(cur) - itemScore(q) < AUTO_JUNK_GAP) return false;
     // An apparent downgrade may be an upgrade in the other hand.
     if (canDual(q) && offOk(eq.weapon,q) &&
         (!eq.off || itemScore(toOff(Object.assign({},q))) > itemScore(eq.off))) return false;
@@ -2104,7 +2142,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (cur && cur.lock) return;
         var best = cur ? itemScore(cur) : -1, pos = -1;
         left.forEach(function(q,i) {
-          if (q.slot !== slot || q.book || q.lock) return;
+          if (q.slot !== slot || !gearItem(q) || q.lock ||
+              (p.equipGroups && p.equipGroups.indexOf(gearGroup(q)) < 0)) return;
           var score = itemScore(q);
           if (score <= best) return;
           if (k === 'weapon') {
@@ -2125,11 +2164,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         }
       });
     }
-    if (p.sell) left = left.filter(function(q) {
+    function keepGear(q) {
       if (!mayAutoSell(q,eq,p)) return true;
       gold += sellPrice(q);
       sold++;
       return false;
+    }
+    if (p.sell) {
+      left = left.filter(keepGear);
+      if (p.sellRemoved) removed = removed.filter(function (q) {
+        return keepGear(back(Object.assign({}, q)));
+      });
+    }
+    if (p.sellBooks || p.sellExpansions) left = left.filter(function (q) {
+      if (!autoSellExtra(q,p)) return true;
+      gold += sellPrice(q); sold++; return false;
     });
     // Anything taken off the character goes back to the bag, outside the sale.
     return { eq:eq, left:left, removed:removed, worn:worn, sold:sold, gold:gold };
@@ -2165,8 +2214,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function gearFits(it) {
     if (!S.invAuto.on || !gearItem(it)) return false;
     if (mayAutoSell(it,S.eq,S.invAuto)) return true;
-    if (!S.invAuto.equip || S.eq[eqKeyFor(it)]) return false;
-    return gearPlan([it],S.invAuto,false).worn > 0;
+    if (!S.invAuto.equip || it.lock || S.invAuto.equipGroups.indexOf(gearGroup(it)) < 0) return false;
+    if (S.eq[eqKeyFor(it)] && !S.invAuto.sellRemoved) return false;
+    var plan = gearPlan([it],S.invAuto,false);
+    return plan.worn > 0 && plan.removed.length === 0;
   }
   function manualGear() { return gearPlan(S.bag,{equip:true},true); }
   function equipBest(quiet) {
@@ -2195,7 +2246,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     settings.textContent = d ? 'Закрыть' : '⚙ Настройки';
     var body = $('invAutoBody');
     body.hidden = !d;
-    if (!d) { body.replaceChildren(); return; }
+    if (!d) { body.textContent = ''; return; }
     function check(k,label,i,color) {
       var checked = i === undefined ? d[k] : d[k].indexOf(i) >= 0;
       return '<label><input type="checkbox" data-gear="' + k + '"' +
@@ -2205,21 +2256,32 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (!body.firstChild) {
       body.innerHTML = '<div class="gaMain">' + check('equip','Надевать лучшее') + '</div>' +
         '<div id="gaSame">' + check('same','Сохранять тип оружия') + '</div>' +
+        '<div id="gaEquipGroups" class="gaGrid">' +
+        ['Правая рука','Левая рука','Броня','Украшения'].map(function(n,i){return check('equipGroups',n,i);}).join('') + '</div>' +
         '<div class="gaMain">' + check('sell','Продавать слабые вещи') + '</div>' +
-        '<div class="gaBooks">' + check('books','Изучать все книги') + check('bagup','Изучать расширение инвентаря') + check('slotbooks','Изучать расширение скиллов') + '</div>' +
+        '<div class="gaBooks">' + check('books','Изучать и улучшать навыки') + check('bagup','Расширять рюкзак') + check('slotbooks','Открывать ячейки навыков') +
+        check('sellBooks','Продавать книги навыков, которые больше не улучшают их') +
+        check('keepFuse','Оставлять книги для слияния') + check('sellExpansions','Продавать расширения после достижения лимита') + '</div>' +
         '<div id="gaFilters"><div class="gaTitle">Какие вещи</div><div class="gaGrid">' +
         ['Правая рука','Левая рука','Броня','Украшения'].map(function(n,i){return check('groups',n,i);}).join('') +
         '</div><div class="gaTitle">Редкость</div><div class="gaGrid">' +
-        RAR.map(function(n,i){return check('tiers',n,i,RCOL[i]);}).join('') + '</div></div>' +
+        RAR.map(function(n,i){return check('tiers',n,i,RCOL[i]);}).join('') + '</div>' +
+        check('closeScores','Продавать даже при небольшой разнице рейтинга') +
+        check('sellUnusable','Продавать щиты и прочие вещи для левой руки, несовместимые с текущим оружием') +
+        check('sellRemoved','Продавать также вещи, снятые при замене') + '</div>' +
         '<p class="gaInfo" id="gaRule"></p><div class="gaPreview" role="status" id="gaPreview"></div>' +
         '<button class="btn sm" type="button" data-act="gearApply" id="gaApply"></button>';
     }
     $('gaSame').hidden = !d.equip;
+    $('gaEquipGroups').hidden = !d.equip;
     $('gaFilters').hidden = !d.sell;
     $('gaRule').textContent = 'Сначала рюкзак, затем новая добыча. ' +
-      (d.sell ? 'Продажа только при рейтинге ниже надетой вещи. Замок, заточка, книги навыков и снятые при замене вещи защищены.' : 'Автопродажа выключена. Закрепи замком вещи, которые хочешь оставить.') +
+      (d.sell ? 'Обычно продажа сравнивает рейтинг с надетой вещью. ' +
+        (d.sellUnusable ? 'Несовместимые вещи для левой руки могут продаваться без сравнения. ' : '') +
+        'Замок и заточка защищают от продажи.' : 'Продажа экипировки выключена.') +
       (d.slotbooks ? ' Расширение скиллов откроет новую ячейку сразу после изучения.' : '');
-    var error = !d.sell && !d.equip && !d.books && !d.bagup && !d.slotbooks ? 'Выбери действие' :
+    var error = !d.sell && !d.equip && !d.books && !d.bagup && !d.slotbooks && !d.sellBooks && !d.sellExpansions ? 'Выбери действие' :
+      d.equip && !d.equipGroups.length ? 'Выбери, что можно надевать' :
       d.sell && !d.groups.length ? 'Выбери вид вещей' :
       d.sell && !d.tiers.length ? 'Выбери редкость для продажи' : '';
     var plan = gearPlan(S.bag,d,false);
@@ -2231,7 +2293,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   $('invAuto').addEventListener('change',function(e) {
     var t = e.target, key = t.getAttribute('data-gear');
     if (!key || !gearDraft) return;
-    if (key === 'tiers' || key === 'groups') {
+    if (key === 'tiers' || key === 'groups' || key === 'equipGroups') {
       var xs = gearDraft[key].filter(function(i){return i !== +t.value;});
       if (t.checked) xs.push(+t.value);
       gearDraft[key] = xs;
@@ -2240,6 +2302,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   });
   function gearAction(act) {
     var p = S.invAuto;
+    if (act === 'gearHelp') {
+      var guide = $('invAutoGuide');
+      guide.hidden = !guide.hidden;
+      $('invAutoHelp').setAttribute('aria-expanded', String(!guide.hidden));
+      return;
+    }
     if (act === 'gearSettings') {
       gearDraft = gearDraft ? null : gearSettings(p);
       drawGearControls();
@@ -2268,7 +2336,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var extra = invAutoExtras(true);
     if (plan.worn || plan.sold || extra) sfx(plan.sold ? 'coin' : 'level');
     toast('Авто включено · Надето ' + plan.worn + ' · Продано ' + plan.sold +
-      (extra ? ' · Книг и расширений ' + extra : '') +
+      (extra ? ' · Обработано книг и расширений ' + extra : '') +
       (plan.gold ? ' · +' + plan.gold + ' з.' : ''), '#ffe08a');
     renderSkillBar(); refreshAll();
   }
@@ -2585,7 +2653,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function togglePanel(id) { if ($(id).hidden) { openPanel(id); } else closePanels(); }
   var homeCd = 0;
   function onAct(act, v) {
-    if (act === 'gearToggle' || act === 'gearSettings' || act === 'gearApply') { gearAction(act); return; }
+    if (act === 'gearToggle' || act === 'gearSettings' || act === 'gearApply' || act === 'gearHelp') { gearAction(act); return; }
     if (act === 'sharpen') { sharpen(v); S.sel = 'e:' + v; }
     else if (act === 'cube') { cubeOpen(+v); }
     else if (act === 'bagf') { bagFilter = v; bagSub = ''; }
@@ -3223,7 +3291,57 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (inCamp) camps[campIdx].goblins.push(g);
     return g;
   }
-  function aliveCount() { var n = 0; for (var i = 0; i < goblins.length; i++) if (!goblins[i].dead && goblins[i].camp < 0 && !goblins[i].minion) n++; return n; }
+  function aliveCount() { var n = 0; for (var i = 0; i < goblins.length; i++) if (!goblins[i].dead && goblins[i].camp < 0 && !goblins[i].minion && !goblins[i].treasureKind) n++; return n; }
+  var TREASURE_GOBLINS = [
+    {kind:'gold', name:'Золотой казначей', color:0xffbf36, dark:0xc5791d, label:'#ffe08a'},
+    {kind:'gear', name:'Фиолетовый барахольщик', color:0xc86bff, dark:0x713da5, label:'#deb1ff'},
+    {kind:'xp', name:'Бирюзовый хранитель опыта', color:0x50e7df, dark:0x278e89, label:'#9bfff2'}
+  ];
+  function treasureGoblinVariant(depth) {
+    if (depth < 4) return null;
+    var hash = Math.imul(depth ^ 0x7f4a7c15, 0x45d9f3b);
+    hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
+    hash = (hash ^ (hash >>> 16)) >>> 0;
+    return hash % 100 < 12 ? TREASURE_GOBLINS[(hash >>> 8) % TREASURE_GOBLINS.length] : null;
+  }
+  function spawnTreasureGoblin() {
+    if (LV.treasureGoblinSpawned || !camps.length) return;
+    var style = treasureGoblinVariant(LV.depth);
+    if (!style) return;
+    var camp = camps[Math.floor(camps.length / 2)];
+    for (var i = 0; i < 12; i++) {
+      var angle = i * Math.PI / 6, x = camp.x + Math.cos(angle) * 7, z = camp.z + Math.sin(angle) * 7;
+      if (!canStand(x,z) || obsBlocked(x,z,0.65)) continue;
+      var g = spawnGoblin(x,z,false,-1,camp.lvl,{type:'grunt'});
+      LV.treasureGoblinSpawned = true;
+      g.treasureKind = style.kind;
+      g.treasureStyle = style;
+      g.treasureCoins = 0;
+      g.treasureDelay = 0;
+      g.speed *= 1.12;
+      g.maxHp = Math.round(g.maxHp * 1.65); g.hp = g.maxHp;
+      g.name = style.name + ' · ур. ' + g.lvl;
+      var bright = gm(style.color,{e:style.dark}), dark = gm(style.dark);
+      g.mesh.traverse(function (part) {
+        if (part.isMesh && part.material !== hitMat && part.material.isMeshStandardMaterial)
+          part.material = part === g.mesh.userData.body ? dark : bright;
+      });
+      if (style.kind === 'gold') {
+        var sack = mAdd(g.mesh,GG.head,dark,0,0.84,-0.36);
+        sack.scale.set(1.45,1.58,1.05);
+        mAdd(g.mesh,GG.shard,bright,0,1.21,-0.35);
+      } else if (style.kind === 'gear') {
+        var shield = mAdd(g.mesh,GG.crownT,bright,0,0.98,-0.43);
+        shield.scale.set(1.7,1.8,1);
+        mAdd(g.mesh,GG.shard,dark,0,0.98,-0.42).scale.set(2.7,3,1.5);
+      } else {
+        var book = mAdd(g.mesh,GG.body,dark,0,1.25,-0.4);
+        book.scale.set(1,0.55,0.25);
+        mAdd(g.mesh,GG.shard,bright,0,1.54,-0.4);
+      }
+      return;
+    }
+  }
   function tryMove(o, nx, nz, r) {
     var moved = true;
     if (canStand(nx, nz)) { o.x = nx; o.z = nz; }
@@ -3398,6 +3516,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         else if (k === 0 && mg.elite) mg.campElite = true;
       }
     });
+    spawnTreasureGoblin();
     spawned = 0; try { gateMaybe(); } catch (eg) {}
   }
   function readyAltar() {
@@ -3520,17 +3639,37 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (false && !item.book && S.pickOff[item.tier]) { var gp = sellPrice(item); S.gold += gp; S.tele.skipGold = (S.tele.skipGold || 0) + gp; saveDirty = true; return; }
     spawnDrop(x, z, item);
   }
+  var dropTagTime = 0;
   function updateDrops(dt, t) {
+    dropTagTime += dt;
+    if (drops.length > 20 && dropTagTime < 0.05) return;
+    dt = dropTagTime;
+    dropTagTime = 0;
     for (var i = 0; i < drops.length; i++) {
       var d = drops[i]; d.age += dt;
-      var near = Math.hypot(d.x - player.x, d.z - player.z);
+      if (d.goldPile && d.age - dt < 0.48) {
+        var flight = Math.min(1, d.age / 0.48);
+        var trail = Math.pow(1 - flight, 2);
+        var lift = flight < 0.7
+          ? 0.72 * Math.sin(Math.PI * flight / 0.7)
+          : 0.13 * Math.sin(Math.PI * (flight - 0.7) / 0.3);
+        d.goldPile.position.set(d.goldFromX * trail, lift, d.goldFromZ * trail);
+        d.goldPile.rotation.z = Math.sin(flight * Math.PI * 2) * 0.48 * trail;
+      }
+      var dx = d.x - player.x, dz = d.z - player.z;
+      var near = dx * dx + dz * dz <= 900;
+      d.g.visible = near;
+      if (!near) {
+        if (d.tag.style.visibility !== 'hidden') d.tag.style.visibility = 'hidden';
+        continue;
+      }
       d.beam.material.opacity = 0.32 + Math.sin(t * 3 + d.ph) * 0.08;
       if (!d.chest) d.g.rotation.y += dt * (d.gold ? 0.25 : 0.6); d.glow.material.opacity = 0.75 + Math.sin(t * 4 + d.ph) * 0.15;
-      if (near > 30) { d.tag.style.visibility = 'hidden'; continue; }
       placeTag(d.tag, d.x, d.y + 1.7, d.z, 30);
     }
   }
   function tryPickup(d, quiet) {
+    if (!d || drops.indexOf(d) < 0) return false;
     if (d.chest) { openChest(d); if (!quiet) refreshAll(); return true; }
     if (d.gold) {
       var gn = d.item.gold; S.gold += gn; saveDirty = true; sfx('gold');
@@ -3562,8 +3701,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
     }
     if (!goldDropGeo) {
-      goldDropGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.035, 10);
-      goldDropMat = new THREE.MeshStandardMaterial({ color: 0xffc94a, emissive: 0x7a4a00, emissiveIntensity: 0.55, metalness: 0.75, roughness: 0.28, flatShading: true });
+      goldDropGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.042, 12);
+      goldDropMat = new THREE.MeshStandardMaterial({ color: 0xffcf54, emissive: 0x9b5800, emissiveIntensity: 0.6, metalness: 0.45, roughness: 0.36, flatShading: true });
     }
     var a = Math.random() * 6.283, r = 0.7 + Math.random() * 1.2;
     var px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
@@ -3571,12 +3710,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var py = H(px, pz), g = new THREE.Group(); g.position.set(px, py, pz);
     var pts = [[0, 0.05, 0], [-0.16, 0.04, 0.06], [0.17, 0.04, 0.04], [-0.08, 0.09, -0.13],
       [0.1, 0.09, -0.1], [0, 0.14, 0.12], [-0.12, 0.14, 0.1], [0.12, 0.14, 0.12], [0, 0.2, 0]];
-    for (k = 0; k < pts.length; k++) {
-      var c = new THREE.Mesh(goldDropGeo, goldDropMat);
-      c.position.set(pts[k][0], pts[k][1], pts[k][2]);
-      c.rotation.set(Math.random() * 0.18, Math.random() * 6.283, Math.random() * 0.18);
-      c.castShadow = true; g.add(c);
-    }
+    var pile = new THREE.InstancedMesh(goldDropGeo, goldDropMat, pts.length);
+    var coin = new THREE.Object3D();
+    pts.forEach(function (point, index) {
+      coin.position.set(point[0], point[1], point[2]);
+      coin.rotation.set((index % 3 - 1) * 0.28, index * 0.8, (index % 2 - 0.5) * 0.45);
+      coin.updateMatrix();
+      pile.setMatrixAt(index, coin.matrix);
+    });
+    pile.position.set(x - px, 0, z - pz);
+    g.add(pile);
     var gm = new THREE.SpriteMaterial({ map: glowTex, color: 0xffcf5c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8, fog: false });
     var glow = new THREE.Sprite(gm); glow.scale.set(1.8, 1.8, 1); glow.position.y = 0.35; g.add(glow);
     var hit = new THREE.Mesh(DG.hit, dropHitMat); hit.position.y = 0.35; hit.userData.drop = true; g.add(hit);
@@ -3585,7 +3728,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var tag = document.createElement('div'); tag.className = 'dtag gold'; tag.style.setProperty('--rc', '#f2cd6a');
     tag.textContent = '+' + n + ' з.'; $('floaters').appendChild(tag);
     var d = { gold: true, g: g, item: { gold: n, name: '+' + n + ' з.', tier: 2 }, x: px, z: pz, y: py,
-      tag: tag, ph: Math.random() * 6, age: 0, beam: { material: {} }, glow: glow };
+      tag: tag, ph: Math.random() * 6, age: 0, beam: { material: {} }, glow: glow,
+      goldPile: pile, goldFromX: x - px, goldFromZ: z - pz };
     hit.userData.dropRef = d;
     tag.addEventListener('click', function (ev) { ev.stopPropagation(); if (S.paused || transitioning) return; sfxInit(); player.target = null; player.pending = d; player.dest = { x: d.x, z: d.z }; });
     drops.push(d); addRing(px, py, pz, 0xffcf5c, 1.8, 0.5); sfx('goldDrop');
@@ -3625,9 +3769,34 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     saveDirty = true;
     if(chapterClue) saveGame();
   }
+  function treasureGoldBase(g) { return 4 + 1.2 * g.lvl + LV.depth * 2.5; }
+  function rewardTreasureGoblin(g) {
+    if (g.treasureKind === 'gold') {
+      spawnGoldDrop(g.x,g.z,treasureGoldBase(g) * 14);
+    } else if (g.treasureKind === 'gear') {
+      var power = dropPower(LV.depth,g.dropI);
+      for (var i = 0; i < 4; i++) {
+        var tier = i === 0 ? 2 : rollTier(1.5 + LV.depth * 0.12);
+        spawnDrop(g.x,g.z,genItem(randSlot(),power+1,{tier:Math.max(2,tier)}));
+      }
+    } else {
+      gainXp((3 + 1.2 * g.lvl) * 14 * (1 + 0.25 * Math.sqrt(Math.min(LV.depth,20000))));
+    }
+    addRing(g.x,g.y,g.z,g.treasureStyle.color,3.8,0.6);
+    toast(g.treasureStyle.name + ' повержен!',g.treasureStyle.label);
+    saveDirty = true;
+  }
   function killGoblin(g) {
+    if (g.dead) return;
     g.dead = true; g.deadT = 0;
     if (player.target === g) player.target = null;
+    if (g.treasureKind) {
+      S.kills++;
+      sfx('kill');
+      rewardTreasureGoblin(g);
+      refreshQuest();
+      return;
+    }
     extDie(g);
     if (g.minion) { S.kills++; sfx('kill'); if (Math.random() < 0.6) spawnGoldDrop(g.x, g.z, 2 + LV.depth); return; }
     var tk2 = g.lvlBoss ? 'уровневый босс' : g.boss ? 'босс' : (g.type || 'гоблин'); S.tele.killT[tk2] = (S.tele.killT[tk2] || 0) + 1;
@@ -4625,14 +4794,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function autoAll(quiet) {
     var k0 = S.bar.join() + '|' + S.bag.length + '|' + S.gold + '|' + S.bagMax + '|' + S.slotMax + '|' + Object.keys(S.skills).length + '|' + Object.keys(S.skills).reduce(function (a, b) { return a + S.skills[b]; }, 0);
     var n = 0, i, g0 = S.gold, bag0 = S.bag.length;
-    if (autoOpt('fuse')) skFuse(true);
-    if (autoOpt('slotbooks') && (!S.invAuto.configured || S.invAuto.slotbooks)) {
+    if (!S.invAuto.configured && autoOpt('fuse')) skFuse(true);
+    if (!S.invAuto.configured && autoOpt('slotbooks')) {
       for (i = S.bag.length - 1; i >= 0 && S.slotMax < 40; i--) {
         var sbk = S.bag[i]; if (!sbk || !sbk.slotBook || sbk.lock) continue;
         equipBag(i); n++;
       }
     }
-    if (autoOpt('books') && (!S.invAuto.configured || S.invAuto.books)) {
+    if (!S.invAuto.configured && autoOpt('books')) {
       for (i = S.bag.length - 1; i >= 0; i--) {
         var bk = S.bag[i]; if (!isSkillBook(bk) || bk.lock || bookKeptForFuse(bk)) continue;
         equipBag(i); n++;
@@ -4640,7 +4809,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       n += sellJunk(true, true);
       if (autoOpt('sellBooks')) n += sellLearnedBooks(true);
     }
-    if (autoOpt('bagup') && (!S.invAuto.configured || S.invAuto.bagup)) for (i = S.bag.length - 1; i >= 0; i--) if (S.bag[i] && S.bag[i].slot === 'bagup' && S.bagMax < BAG_CAP) useBagUp(i);
+    if (!S.invAuto.configured && autoOpt('bagup')) for (i = S.bag.length - 1; i >= 0; i--) if (S.bag[i] && !S.bag[i].lock && S.bag[i].slot === 'bagup' && S.bagMax < BAG_CAP) useBagUp(i);
     if (!S.invAuto.configured) {
       if (autoOpt('equip')) equipBest(quiet);
       if (autoOpt('junk')) sellJunk(true);
@@ -4689,7 +4858,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     id = pool[Math.floor(Math.random() * pool.length)];
     return skBookOf(id, rar);
   }
-  function skLearn(it, quiet) {
+  function skLearn(it, quiet, deferRender) {
     var id = it.sid, rar = it.rar || 0, have = S.skills[id], cur = skRar(id), def;
     if (!S.skT) S.skT = {};
     if (have) {
@@ -4704,12 +4873,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       S.skills[id] = 1; S.skT[id] = rar; def = skDef(id);
       if (!quiet) { sfx('level'); skRing(player.x, player.y, player.z, def.col, 3 + def.r, 0.7); toast('Изучен новый навык: <b style="color:' + def.rc + '">' + def.name + '</b> (' + SK_RN[rar] + '). Поставьте его в ячейку: кнопка «Навыки» (K)', def.rc); }
     }
-    saveDirty = true; renderSkillBar(); if (!$('skillPanel').hidden) renderSkills();
+    saveDirty = true; if (!deferRender) { renderSkillBar(); if (!$('skillPanel').hidden) renderSkills(); }
   }
   /* слияние: 3 одинаковые книги (один навык, одна редкость) -> 1 книга ступенью выше */
   function skFuse(quiet) {
     var groups = {}, made = 0, k;
-    S.bag.forEach(function (b) { if (isSkillBook(b) && b.rar < 4) { var key = b.sid + ':' + b.rar; (groups[key] = groups[key] || []).push(b); } });
+    S.bag.forEach(function (b) { if (isSkillBook(b) && !b.lock && b.rar < 4) { var key = b.sid + ':' + b.rar; (groups[key] = groups[key] || []).push(b); } });
     for (k in groups) {
       var g = groups[k];
       while (g.length >= 3) {
@@ -5663,7 +5832,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         g.hp -= g.maxHp * (g.boss ? 0.004 : 0.03) * dt; g.state = 'chase';
         if (g.hp <= 0 && !g.dead) { g.hp = 0; killGoblin(g); }
       }
-      for (i = 0; i < drops.length; i++) {
+      // Королевский магнит обрабатывает добычу, пока он включён.
+      for (i = 0; !(S.magnetUnlocked && S.magnetOn) && i < drops.length; i++) {
         d = drops[i]; dx = player.x - d.x; dz = player.z - d.z; dd = Math.hypot(dx, dz);
         if (dd > 1.2) { sp = Math.min(dd - 1, 12 * dt); var mx = d.x + dx / dd * sp, mz = d.z + dz / dd * sp; d.x = mx; d.z = mz; d.y = H(mx, mz); d.g.position.set(mx, d.y, mz); }
       }
@@ -5833,7 +6003,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (boss) g.name = '🩸 ' + g.name; return g;
   }
   function arenaBossWave() { var A = ARENA; if (A.wave % 10 === 0) { var n = A.wave % 100 === 0 ? 5 : 1; for (var i = 0; i < n; i++) arenaSpawn(true); toast('<b>Босс волны!</b>', '#ff5a4a'); } }
-  function arenaCollect() { for (var ps = 0; ps < 3; ps++) drops.slice().forEach(function (d) { try { tryPickup(d); } catch (e) {} }); }
+  function arenaCollect() {
+    var changed = false;
+    for (var ps = 0; ps < 3; ps++) {
+      var picked = false;
+      drops.slice().forEach(function (d) {
+        try { if (tryPickup(d, true)) picked = true; } catch (e) {}
+      });
+      if (!picked) break;
+      changed = true;
+    }
+    if (changed) refreshAll();
+  }
   function arenaReward(w) {
     var d = LV.depth, lvl = arenaLvl(), i, dk = difK(ARENA), rk = 1 + dk * 0.25, n = Math.round((6 + Math.floor(w / 3)) * (1 + dk * 0.15));
     giveGold(player.x, player.y + 2.6, player.z, (4 + 1.2 * lvl) * (8 + w * 2) * rk);
@@ -6397,12 +6578,29 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function petSpIdx(id) { for (var i = 0; i < PET_SP.length; i++) if (PET_SP[i].id === id) return i; return 0; }
   function petHex(si, ci) { return ci > 0 && PET_PAL[ci] ? PET_PAL[ci] : PET_SP[si].col; }
   function petName(si, ci) { return PET_SP[si].n; }
-  function petSpFor(depth) { return (Math.max(1, depth) - 1) % PET_SP.length; }
+  function petSpFor(depth) {
+    if (depth <= 3) return Math.max(0, depth - 1);
+    if (depth % 7 !== 0) return -1;
+    return (Math.floor(depth / 7) + 2) % PET_SP.length;
+  }
+  var PET_STAGES = [{ level:20, depth:5 }, { level:40, depth:15 }, { level:60, depth:30 }];
+  function petStage(p) {
+    var max = PET_SP[p.s].id === 'dragon' ? 3 : 2;
+    var depth = Math.max(S.cnt.maxD || 1, (LV && LV.depth) || 1);
+    var stage = 0;
+    while (stage < max && (p.l >= PET_MAXL ||
+           (p.l >= PET_STAGES[stage].level && depth >= PET_STAGES[stage].depth))) stage++;
+    return stage;
+  }
+  function petStageName(p) {
+    return (PET_SP[p.s].id === 'dragon' ? ['Детёныш','Взрослый','Ездовой','Крылатый'] :
+      ['Детёныш','Взрослый','Ездовой'])[petStage(p)];
+  }
   function petRandCol() { return 0; }
   function petGrow(l) { return 0.7 + 0.9 * Math.min(1, (Math.max(1, l) - 1) / (PET_MAXL - 1)); }
   function petNeed(l) { return Math.round((30 + 20 * l + 1.2 * l * l) * 0.8); }
-  function petFrac(p, kind) { var sp = PET_SP[p.s], m = sp.mods[kind === 'heal' ? 1 : 0]; return Math.min(0.6, (0.10 + 0.002 * (p.l - 1)) * sp.pw * m); }
-  function petLootR(p) { return (14 + p.l * 0.15) * PET_SP[p.s].mods[2]; }
+  function petFrac(p, kind) { var sp = PET_SP[p.s], m = sp.mods[kind === 'heal' ? 1 : 0]; return Math.min(0.6, (0.10 + 0.002 * (p.l - 1)) * sp.pw * m * (1 + petStage(p) * 0.12)); }
+  function petLootR(p) { return (14 + p.l * 0.15 + petStage(p) * 2) * PET_SP[p.s].mods[2]; }
 
   /* ---------- модель ---------- */
   var gpSph = new THREE.IcosahedronGeometry(0.5, 1), gpCone = new THREE.ConeGeometry(0.5, 1, 5), gpBox = new THREE.BoxGeometry(1, 1, 1);
@@ -6473,7 +6671,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (i = 0; i < u.wings.length; i++) u.wings[i].rotation.z = u.wings[i].userData.s * (0.3 + Math.sin(t * (moving ? 14 : 4) + i) * (moving ? 0.5 : 0.12));
     if (u.tail && sp.tail === 'long') u.tail.rotation.z = Math.sin(t * 5 + (p.ph || 0)) * 0.3;
   }
-  function petScale(p) { var l = p.l || 1; p.mesh.scale.setScalar(PET_SP[p.si !== undefined ? p.si : p.s].sz * petGrow(l) * (p.wild ? 0.95 : 1)); }
+  function petSize(p) { return PET_SP[p.s].sz * petGrow(p.l || 1) * (p.wild ? 1.65 : 1 + petStage(p) * 0.14); }
+  function petScale(p) { p.mesh.scale.setScalar(petSize(p)); }
   function gY(x, z) { var h = H(x, z); return P && P.liqLevel > -50 ? Math.max(h, P.liqLevel - 0.15) : h; }
 
   /* ---------- поляна и дикие питомцы ---------- */
@@ -6500,7 +6699,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function buildPets() {
     petDisposeLevel(); S.cnt.maxD = Math.max(S.cnt.maxD || 1, P.depth);
-    var si = petSpFor(P.depth), sp = PET_SP[si], sp0 = petSpot(), y = H(sp0.x, sp0.z), i;
+    var si = petSpFor(P.depth);
+    if (si < 0 || petOwnedIdx(si, 0) >= 0) return;
+    var sp = PET_SP[si], sp0 = petSpot(), y = H(sp0.x, sp0.z), i;
     glade = { x: sp0.x, z: sp0.z, y: y, si: si, R: 6.5 };
     var g = new THREE.Group(); g.position.set(sp0.x, y, sp0.z);
     for (i = 0; i < 12; i++) { if (i % 4 === 3) continue; var an = i / 12 * 6.283, st = new THREE.Mesh(rockGeo, rockMat); st.position.set(Math.cos(an) * 7.8, 0.1 + (H(sp0.x + Math.cos(an) * 7.8, sp0.z + Math.sin(an) * 7.8) - y), Math.sin(an) * 7.8); st.scale.set(0.35, 0.28, 0.35); st.rotation.set(i, i * 2, 0); st.receiveShadow = true; g.add(st); }
@@ -6513,22 +6714,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var sg2 = sg.clone(); sg2.rotation.y = Math.PI; sg2.position.z = -0.04; g.add(sg2);
     var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff9ad0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5, fog: false })); gl.scale.set(3, 3, 1); gl.position.y = 2.1; g.add(gl);
     W(g); worldDisposables.push(tx, mt);
-    var n = depth1Count();
-    for (i = 0; i < n; i++) spawnWild();
+    spawnWild();
     if (myPet) { myPet.x = player.x; myPet.z = player.z; }
   }
-  function depth1Count() { return 10; }
-  var wildN = 0;
   function spawnWild() {
     if (!glade) return;
-    var ci = 0, ws = P.depth === 1 ? (wildN++ % 2) : P.depth <= 3 ? (wildN++ % 3) : glade.si, a = R() * 6.283, d = R() * glade.R * 0.8, x = glade.x + Math.cos(a) * d, z = glade.z + Math.sin(a) * d;
+    var ci = 0, ws = glade.si, a = R() * 6.283, d = R() * glade.R * 0.8, x = glade.x + Math.cos(a) * d, z = glade.z + Math.sin(a) * d;
     if (!canStand(x, z)) { x = glade.x; z = glade.z; }
     var w = { si: ws, s: ws, c: ci, l: 1, wild: true, x: x, z: z, y: gY(x, z), tx: x, tz: z, wt: R() * 3, face: R() * 6.28, ph: R() * 6, scared: 0, run: false, mesh: petBuild(ws, ci) };
     petScale(w); w.mesh.position.set(x, w.y, z); petRoot.add(w.mesh); wild.push(w); return w;
   }
   function updateWild(dt, t) {
     var i, w, dx, dz, d, sp, spd, mv;
-    for (i = wildQ.length - 1; i >= 0; i--) { wildQ[i] -= dt; if (wildQ[i] <= 0) { wildQ.splice(i, 1); if (wild.length < 10) spawnWild(); } }
+    for (i = wildQ.length - 1; i >= 0; i--) { wildQ[i] -= dt; if (wildQ[i] <= 0) { wildQ.splice(i, 1); if (!wild.length && glade && petOwnedIdx(glade.si, 0) < 0) spawnWild(); } }
     for (i = 0; i < wild.length; i++) {
       w = wild[i]; sp = PET_SP[w.si]; mv = false; w.run = false;
       if (w.scared > 0) {
@@ -6600,7 +6798,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var lab, bc = '#ff9ad0';
     if (tame) lab = 'Приручаем…';
     else {
-      lab = '🐾 Приручить всех рядом (' + grp.length + ')';
+      lab = '🐾 Приручить питомца';
     }
     if (petBtn.hidden) petBtn.hidden = false;
     if (petBtn._l !== lab) { petBtn._l = lab; petBtn.textContent = lab; petBtn.style.borderColor = bc; }
@@ -6610,11 +6808,26 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   /* ---------- свой питомец ---------- */
   function petAddXp(p, n) {
-    if (p.l >= PET_MAXL) return; p.x += n;
-    while (p.l < PET_MAXL && p.x >= petNeed(p.l)) { p.x -= petNeed(p.l); p.l++; if (myPet && S.pets[S.petAct] === p) { addRing(myPet.x, myPet.y, myPet.z, 0xff9ad0, 2.4, 0.6); } toast(petName(p.s, p.c) + ': уровень <b>' + p.l + '</b>', '#ff9ad0'); }
+    if (p.l >= PET_MAXL) return;
+    var before = p.l, stageBefore = petStage(p);
+    p.x += n;
+    while (p.l < PET_MAXL && p.x >= petNeed(p.l)) {
+      p.x -= petNeed(p.l);
+      p.l++;
+    }
+    if (p.l > before) {
+      if (myPet && S.pets[S.petAct] === p) addRing(myPet.x, myPet.y, myPet.z, 0xff9ad0, 2.4, 0.6);
+      toast(petName(p.s, p.c) + ': уровень <b>' + p.l + '</b>' +
+        (petStage(p) > stageBefore ? ' · ' + petStageName(p) : ''), '#ff9ad0');
+    }
     if (p.l >= PET_MAXL) p.x = 0; saveDirty = true;
   }
-  function petGainXp(n) { var p = S.pets[S.petAct]; if (p) petAddXp(p, Math.max(1, Math.round(n * 0.7))); (S.petTm || []).forEach(function (ti) { var q = S.pets[ti]; if (q && ti !== S.petAct) petAddXp(q, Math.max(1, Math.round(n * 0.5))); }); }
+  function petGainXp(n) {
+    if (!(n > 0)) return;
+    var xp = Math.max(1, Math.round(n * 0.1));
+    var crew = new Set([S.petAct].concat(S.petTm || []));
+    crew.forEach(function (i) { if (S.pets[i]) petAddXp(S.pets[i], xp); });
+  }
   function petSetActive(i) { S.petAct = i; var k = (S.petTm || []).indexOf(i); if (k >= 0) S.petTm.splice(k, 1); saveDirty = true; renderOpen(); }
   var SLOT_N = { heal: '💚 Хил', atk: '⚔ Боец', loot: '📦 Грузчик' }, SLOT_K = ['heal', 'atk', 'loot'];
   function petSlots() {
@@ -6715,7 +6928,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   /* ---------- езда ---------- */
   var WATER_SP = { duck: 1, penguin: 1, bat: 1, slime: 1, frog: 1, turtle: 1, ghost: 1, owl: 1, dragon: 1 }, rideLastX = 0, rideLastZ = 0, rideBtn = $('petRide'), achT = 2;
-  function mountPet() { var p = S.pets[S.petAct]; return p && p.l >= PET_MAXL ? p : null; }
+  function mountPet() { var p = S.pets[S.petAct]; return p && petStage(p) >= 2 ? p : null; }
   function rideMul() { var p = S.ride ? mountPet() : null; return p ? (1.35 + (PET_SP[p.s].mods[3] - 1) * 0.8) * (PET_SP[p.s].id === 'dragon' ? 1.25 : 1) : 1; }
   function rideWater() { var p = S.ride ? mountPet() : null; return !!(p && WATER_SP[PET_SP[p.s].id] && P && P.b.id !== 'lava'); }
   function rideSet(on) {
@@ -6740,9 +6953,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (dd < 3) { S.cnt.km = (S.cnt.km || 0) + dd; if (!canStand0(player.x, player.z)) S.cnt.wkm = (S.cnt.wkm || 0) + dd; }
       rideLastX = player.x; rideLastZ = player.z;
       m.x = player.x; m.z = player.z; m.y = player.y; m.face = pg.rotation.y; m.run = true;
-      m.mesh.position.set(m.x, m.y, m.z); m.mesh.rotation.y = m.face; petAnim(m, dt, t, mv);
+      var liftTarget = sp.id === 'dragon' && petStage(p) >= 3 && mv ? 1.5 : 0;
+      m.rideLift = (m.rideLift || 0) + (liftTarget - (m.rideLift || 0)) * Math.min(1, dt * 5);
+      m.mesh.position.set(m.x, m.y + m.rideLift, m.z); m.mesh.rotation.y = m.face; petAnim(m, dt, t, mv);
       var seat = m.mesh.scale.x * (sp.lh + sp.bs[1] * 0.8 + (sp.hop && mv ? 0.1 : 0));
-      pg.position.y += seat;
+      pg.position.y += seat + m.rideLift;
       if (heroLegs) { heroLegs[0].rotation.x = -1.35; heroLegs[1].rotation.x = -1.35; }
       if (rideWater()) BF.water = true;
     }
@@ -6772,7 +6987,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     [[7, 8000]].forEach(function (a) { achAdd('full' + a[0], '🏅', 'Весь отряд', 'Приручить всех питомцев (' + a[0] + ')', function () { return [PS().full, a[0]]; }, a[1]); });
     [[10, 500], [25, 1500], [50, 5000], [100, 20000]].forEach(function (a) { achAdd('pl' + a[0], '⭐', 'Питомец ур. ' + a[0], 'Довести питомца до уровня ' + a[0], function () { return [PS().maxL, a[0]]; }, a[1]); });
     [[10, 500], [50, 3000]].forEach(function (a) { achAdd('tf' + a[0], '💨', 'Не повезло ×' + a[0], 'Зверьки не поддавались: ' + a[0] + ' раз', function () { return [S.cnt.tameFail || 0, a[0]]; }, a[1]); });
-    achAdd('ride1', '🐴', 'В седле', 'Впервые оседлать питомца (нужен уровень ' + PET_MAXL + ')', function () { return [S.cnt.ridden || 0, 1]; }, 3000);
+    achAdd('ride1', '🐴', 'В седле', 'Впервые оседлать питомца на ездовой стадии', function () { return [S.cnt.ridden || 0, 1]; }, 3000);
     [[1000, 2000, '1 км'], [5000, 6000, '5 км'], [20000, 20000, '20 км']].forEach(function (a) { achAdd('km' + a[0], '🏇', 'Наездник: ' + a[2], 'Проехать верхом ' + a[2], function () { return [Math.round(S.cnt.km || 0), a[0]]; }, a[1]); });
     achAdd('wkm', '🌊', 'По воде аки по суху', 'Проехать 300 м по воде', function () { return [Math.round(S.cnt.wkm || 0), 300]; }, 5000);
     [[100, 300], [1000, 2000], [10000, 15000]].forEach(function (a) { achAdd('k' + a[0], '⚔', 'Убито: ' + a[0], 'Победить гоблинов: ' + a[0], function () { return [S.kills, a[0]]; }, a[1]); });
@@ -6863,20 +7078,23 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     SLOT_K.forEach(function (k) { var q = S.pets[slN[k]]; sh += '<div class="pslot' + (q ? ' on' : '') + (slN[k] === si && q ? ' sel' : '') + '" data-pact="slot" data-slot="' + k + '" data-v="' + slN[k] + '"' + (q ? ' data-pdrag="' + slN[k] + '" draggable="true"' : '') + '><b>' + SLOT_N[k] + '</b>' + (q ? '<span class="pt" style="--c:#' + ('000000' + petHex(q.s, q.c).toString(16)).slice(-6) + '">' + petFace(q.s, q.c) + '<i>' + q.l + '</i></span><small>' + PET_SP[q.s].n + '</small><button type="button" class="px" data-pact="sclr" data-v="' + slN[k] + '" title="Убрать">✕</button>' : '<span class="pe">+</span><small>перетащи или тапни</small>') + '</div>'; });
     sh += '</div>';
     var cr0 = S.petChR | 0; sh += '<div class="pchr"><span>📦 Грузчик открывает сундуки:</span>' + [[0, 'Выкл'], [5, '5 м'], [10, '10 м'], [30, '30 м'], [50, '50 м']].map(function (a) { return '<button type="button" class="btn sm' + (cr0 === a[0] ? ' go' : '') + '" data-pact="chr" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
-    if (!p) d = '<div class="note">' + (S.pets.length ? 'Выберите питомца в коллекции.' : 'Питомцев пока нет. На каждой локации есть <b>поляна питомцев</b> (над ней розовая подпись): подойди к зверькам и нажми «Приручить всех рядом». Три роли: 💚 хил лечит, ⚔ боец бьёт, 📦 грузчик собирает лут.') + '</div>';
+    if (!p) d = '<div class="note">' + (S.pets.length ? 'Выберите питомца в коллекции.' : 'Ищи розовую метку на карте. На редких полянах можно встретить и приручить одного питомца.') + '</div>';
     else {
       var sp = PET_SP[p.s], col = { c: petHex(p.s, p.c) }, act = si === S.petAct, need = petNeed(p.l), pc = p.l >= PET_MAXL ? 100 : Math.round(p.x / need * 100);
       d = '<div class="pdh"><div class="pt big" style="--c:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petFace(p.s, p.c) + '</div><div><div class="pdn" style="color:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petName(p.s, p.c) + '</div><div class="note" style="margin:0">' + ROLE_N[sp.role] + ' · сила ×' + sp.pw + ' · уровень ' + p.l + ' / ' + PET_MAXL + '</div></div></div>';
       d += '<div class="pcol"><span>Цвет:</span>' + PET_PAL.map(function (hx, ci) { return '<button type="button" class="pcb' + ((p.c | 0) === ci ? ' on' : '') + '" data-pact="col" data-v="' + si + ':' + ci + '" title="' + (ci ? 'Перекрасить' : 'Родной цвет') + '" style="background:#' + ('000000' + (hx || sp.col).toString(16)).slice(-6) + '">' + (ci ? '' : '↺') + '</button>'; }).join('') + '</div>';
       d += '<div class="pbar"><i style="width:' + pc + '%"></i><span>' + (p.l >= PET_MAXL ? 'Максимальный уровень' : p.x + ' / ' + need + ' опыта') + '</span></div>';
-      d += '<p class="note">' + sp.d + ' Размер: ×' + (sp.sz * petGrow(p.l)).toFixed(2) + '. Опыт идёт от твоего опыта, пока питомец с тобой.</p>';
+      var ps = petStage(p), next = ps < (sp.id === 'dragon' ? 3 : 2) ? PET_STAGES[ps] : null;
+      d += '<p class="note">' + sp.d + ' Стадия: <b>' + petStageName(p) + '</b> · размер ×' + petSize(p).toFixed(2) + '. Питомец в команде получает 10% опыта героя.' +
+        (next ? ' Следующая стадия: ур. ' + p.l + '/' + next.level + ' и посещение глубины ' + next.depth + '.' : '') + '</p>';
+      if (ps === 3) d += '<p class="note">Крылатый дракон взлетает при движении и опускается при остановке. Маршрут идёт над проходимой поверхностью.</p>';
       var eff = (p.r === 'atk' ? '⚔ Боец. ' : p.r === 'heal' ? '💚 Хил. ' : '📦 Грузчик. ') + (p.r === 'atk' ? 'Кусает врагов: ' + Math.round(petFrac(p, 'atk') * 100) + '% твоего урона раз в 1.3 с.' : p.r === 'heal' ? 'Лечит тебя на ' + Math.round(petFrac(p, 'heal') * 100) + '% здоровья, когда оно ниже 85% (раз в 7 с).' : 'Сам подбирает вещи в радиусе ' + Math.round(petLootR(p)) + ' м' + ((S.petChR | 0) > 0 ? ' и открывает сундуки в радиусе ' + S.petChR + ' м от тебя.' : ' (сундуки не открывает: включи ниже).'));
       d += '<p class="note"><b>' + eff + '</b></p>';
       var inTm = (S.petTm || []).indexOf(si) >= 0;
       d += '<div class="prole">' + (act ? '<button type="button" class="btn" data-pact="drop" data-v="0">Убрать питомца</button>' : inTm ? '<button type="button" class="btn go" data-pact="tmain" data-v="' + si + '">Сделать главным</button><button type="button" class="btn" data-pact="tdrop" data-v="' + si + '">Убрать из команды</button>' : '<button type="button" class="btn go" data-pact="use" data-v="' + si + '">' + (S.petAct < 0 ? 'Взять с собой' : 'В команду') + '</button>') + '</div>';
       d += '<p class="note">Команда: до <b>3 питомцев</b> сразу. Перетащи питомца в окошко «Хил», «Боец» или «Грузчик» вверху (или выбери питомца и тапни окошко). Седлать можно главного (первого в команде).</p>';
-      if (p.l >= PET_MAXL) d += '<p class="note"><b>Верховая езда открыта:</b> скорость ×' + ((1.35 + (sp.mods[3] - 1) * 0.8) * (sp.id === 'dragon' ? 1.25 : 1)).toFixed(2) + (WATER_SP[sp.id] ? ', по воде ходит' : ', по воде не ходит') + '. ' + (act ? 'Клавиша R.' : 'Возьмите питомца с собой.') + '</p>' + (act ? '<div class="prole"><button type="button" class="btn go" data-pact="ride" data-v="0">' + (S.ride ? 'Слезть' : 'Оседлать') + '</button></div>' : '');
-      else d += '<p class="note">🔒 Верховая езда (скорость' + (WATER_SP[sp.id] ? ', ходьба по воде' : '') + ') откроется на ' + PET_MAXL + ' уровне.</p>';
+      if (ps >= 2) d += '<p class="note"><b>Верховая езда открыта:</b> скорость ×' + ((1.35 + (sp.mods[3] - 1) * 0.8) * (sp.id === 'dragon' ? 1.25 : 1)).toFixed(2) + (WATER_SP[sp.id] ? ', по воде ходит' : ', по воде не ходит') + '. ' + (act ? 'Клавиша R.' : 'Возьмите питомца с собой.') + '</p>' + (act ? '<div class="prole"><button type="button" class="btn go" data-pact="ride" data-v="0">' + (S.ride ? 'Слезть' : 'Оседлать') + '</button></div>' : '');
+      else d += '<p class="note">🔒 Верховая езда откроется на 40-м уровне питомца после посещения 15-й глубины.</p>';
     }
     var map = {}; S.pets.forEach(function (q, k) { map[q.s] = k; });
     [['heal', '💚 Хилы: лечат героя'], ['atk', '⚔ Бойцы: бьют врагов'], ['loot', '📦 Грузчики: подбирают лут и открывают сундуки']].forEach(function (rl) {
@@ -7060,7 +7278,17 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function apToggle() { if (!AP.on && !autoAllowed()) return; AP.on = !AP.on; apIdx = 0; apT = 0; apIdle = false; if (AP.on) { S.autoM = true; autoHit = true; ahitSync(); autoAllT = 0; } else { S.autoM = false; autoHit = false; ahitSync(); } try { localStorage.setItem(AH_KEY, autoHit ? '1' : '0'); } catch (e) {} saveDirty = true; renderSkillBar(); apSync(); toast('Авто-прохождение: ' + (AP.on ? 'включено' : 'выключено'), AP.on ? '#9be08a' : '#c9b79a'); }
   var bagHintT = 0;
   function bagFullHint() { var n = performance.now(); if (n - bagHintT < 15000) return; bagHintT = n; toast('<b>Нет места в рюкзаке</b> — проверь инвентарь', '#ff9a6a'); }
-  function bagFull(d) { return S.bag.length >= S.bagMax && !S.autoM && !(d && d.item && (d.item.book || d.item.gold || d.item.slot === 'bagup' || gearFits(d.item))); }
+  function bagFull(d) {
+    if (S.bag.length < S.bagMax || S.autoM) return false;
+    var it = d && d.item, p = S.invAuto;
+    if (!it || it.lock) return true;
+    if (it.gold) return false;
+    if (!p.configured && (it.slot === 'bagup' || (it.slotBook && S.slotMax >= 40))) return false;
+    if (!p.on) return true;
+    return !(autoSellExtra(it,p) || (p.books && canLearnBook(it)) ||
+      (p.slotbooks && it.slotBook && S.slotMax < 40) ||
+      (p.bagup && it.slot === 'bagup' && S.bagMax < BAG_CAP) || gearFits(it));
+  }
   function apDefend() {
     if (!AP.def) return false;
     var best = null, bd = 1e9, i, g, d, hit = S.sinceHit < 2;
@@ -8213,7 +8441,23 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       g.moving = false; extPassive(g, dt); g.atkCd -= dt; if (g.swing > 0) g.swing -= dt; if (g.flash > 0) g.flash -= dt;
       var safe = !g.lvlBoss && Math.hypot(player.x - FIRE.x, player.z - FIRE.z) < SAFE_R; if (g.hitT > 0) g.hitT -= dt;
       if ((S.dead || safe) && g.state === 'chase') { g.state = 'return'; g.pth = null; g.pathCd = 0; }
-      if (g.state === 'idle') {
+      if (g.treasureKind && !S.dead && !safe && dp < 13) {
+        var escape = Math.atan2(-dzp,-dxp);
+        for (var turn = 0; turn < 3; turn++) {
+          var direction = escape + (turn === 1 ? 0.9 : turn === 2 ? -0.9 : 0);
+          var nx = g.x + Math.cos(direction) * 3, nz = g.z + Math.sin(direction) * 3;
+          if (Math.hypot(nx-g.hx,nz-g.hz) > 15 || !canStand(nx,nz) || obsBlocked(nx,nz,0.45)) continue;
+          moveG(g,nx,nz,g.speed,dt);
+          break;
+        }
+        g.state = 'idle';
+        g.treasureDelay -= dt;
+        if (g.treasureKind === 'gold' && g.moving && g.treasureCoins < 4 && g.treasureDelay <= 0) {
+          g.treasureCoins++;
+          g.treasureDelay = 1.1;
+          spawnGoldDrop(g.x,g.z,3 * treasureGoldBase(g));
+        }
+      } else if (g.state === 'idle') {
         if (!S.dead && !safe && dp < g.aggro) g.state = 'chase';
         else {
           g.wt -= dt;
@@ -8357,7 +8601,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (altarTag) altarTag.remove();
     altarTag = document.createElement('div'); altarTag.className = 'ctag altar'; $('floaters').appendChild(altarTag);
     if (portalTag) portalTag.remove();
-    portalTag = document.createElement('div'); portalTag.className = 'ctag portal'; portalTag.style.color = '#d8c4ff'; portalTag.style.pointerEvents = 'auto'; portalTag.style.cursor = 'pointer'; portalTag.title = 'Открыть перемещение по глубинам'; portalTag.addEventListener('click', function(ev){ev.stopPropagation();if(!LV||!portal)return;if(Math.hypot(player.x-portal.x,player.z-portal.z)<=7)obOpen();else toast('Подойди к святилищу ближе (5 м).','#d8c4ff');}); $('floaters').appendChild(portalTag);
+    portalTag = document.createElement('div'); portalTag.className = 'ctag portal'; portalTag.style.color = '#d8c4ff'; portalTag.style.pointerEvents = 'auto'; portalTag.style.cursor = 'pointer'; portalTag.title = 'Открыть перемещение по глубинам';
+    portalTag.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (!LV || !portal) return;
+      if (Math.hypot(player.x - portal.x, player.z - portal.z) <= OB_INTERACT_RANGE) obOpen();
+      else toast('Подойди к святилищу ближе (' + OB_INTERACT_RANGE + ' м).', '#d8c4ff');
+    });
+    $('floaters').appendChild(portalTag);
     var b = LV.b;
     var nightN = depth > 1 && Math.random() < 0.5 ? 1 : 0; mix = nightN; mixTarget = nightN; applyState(nightN);
     var villagePrologue = S.prologueStage === 1 && depth === 1, castleScene = !!LV.castle;
@@ -8403,6 +8654,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   /* ===== Святилище переходов v1.2.64 ===== */
   var obeliskMesh = null, obeliskTag = null, obeliskPanel = null;
+  var OB_MAX_JUMP = 1000;
+  var OB_INTERACT_RANGE = 50;
   var OB_HIST_KEY = 'sunset-depth-history-v1-char-' + activeCharacter;
   function obHistory(){try{var a=JSON.parse(localStorage.getItem(OB_HIST_KEY)||'[1]');return Array.isArray(a)?Array.from(new Set(a.map(Number).filter(function(n){return n>=1&&n<=100000;}))).sort(function(a,b){return a-b;}):[1];}catch(e){return [1];}}
   function obRemember(d){var a=obHistory();if(a.indexOf(d)<0)a.push(d);a.sort(function(x,y){return x-y;});try{localStorage.setItem(OB_HIST_KEY,JSON.stringify(a));}catch(e){}}
@@ -8419,7 +8672,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var ex=expeditionState(), hist=obHistory(), known=!!(ex.anchors[d]||ex.back===d||hist.indexOf(d)>=0);
     if(d!==LV.depth && !known){
       var jump=d-LV.depth, power=sanctuaryPower(), need=sanctuaryNeed(d);
-      if(jump<1 || jump>100){toast('Святилище позволяет прыгать вперёд от 1 до 100 глубин.','#ffd36b');return;}
+      if(jump<1 || jump>OB_MAX_JUMP){toast('Святилище позволяет прыгать вперёд от 1 до '+OB_MAX_JUMP+' глубин.','#ffd36b');return;}
       if(power<need){toast('Слишком опасная глубина: нужна сила '+need+', а у героя '+power+'.','#ffb36b');return;}
     }
     obRemember(LV.depth); obRemember(d);
@@ -8430,7 +8683,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
 
   function obBuild(){if(obeliskMesh){scene.remove(obeliskMesh);obeliskMesh=null;}/* Отдельный обелиск убран. Святилище создаётся buildPortal и остаётся видимым. */}
-  function obPowerHint(){var el=document.getElementById('obPowerHint'),n=document.getElementById('obDepthNum');if(!el||!LV)return;var d=Math.max(1,Math.round(+n.value||LV.depth)),known=obHistory().indexOf(d)>=0||d===LV.depth||d===expeditionState().back;el.textContent=known?'Эта глубина уже открыта.':'Требование силы: '+sanctuaryNeed(d)+' · твоя сила: '+sanctuaryPower()+' · максимум прыжка вперёд: +100';el.style.color=known?'#a9e3ff':sanctuaryPower()>=sanctuaryNeed(d)?'#a3ef95':'#ffb08f';}
+  function obPowerHint(){var el=document.getElementById('obPowerHint'),n=document.getElementById('obDepthNum');if(!el||!LV)return;var d=Math.max(1,Math.round(+n.value||LV.depth)),known=obHistory().indexOf(d)>=0||d===LV.depth||d===expeditionState().back;el.textContent=known?'Эта глубина уже открыта.':'Требование силы: '+sanctuaryNeed(d)+' · твоя сила: '+sanctuaryPower()+' · максимум прыжка вперёд: +'+OB_MAX_JUMP;el.style.color=known?'#a9e3ff':sanctuaryPower()>=sanctuaryNeed(d)?'#a3ef95':'#ffb08f';}
   function obOpen(){if(!LV)return;var n=document.getElementById('obDepthNum'),r=document.getElementById('obDepthRange');n.value=LV.depth+1;r.value=1;obRenderHistory();obeliskPanel.hidden=false;obPowerHint();}
   function obUpdateTag(){if(!obeliskMesh||!obeliskTag)return;var vtmp2=new THREE.Vector3(obeliskMesh.x,obeliskMesh.y+4.8,obeliskMesh.z).project(camera);if(vtmp2.z>1){obeliskTag.style.display='none';return;}obeliskTag.style.display='block';obeliskTag.style.transform='translate(-50%,-50%) translate('+(vtmp2.x*.5+.5)*VW+'px,'+(-vtmp2.y*.5+.5)*VH+'px)';obeliskTag.style.zIndex='5';}
   function renderCharacterGate(){var root=document.getElementById('characterSlots');if(!root)return;root.innerHTML='';var list=characterList();for(var i=1;i<=10;i++){var rec=list.find(function(x){return x.id===i;});var b=document.createElement('button');b.className=i===activeCharacter?'selected':'';b.innerHTML='<span>Персонаж '+i+(rec&&rec.name?' · '+String(rec.name).replace(/[<>&]/g,''):'')+'</span><small>'+(localStorage.getItem(BASE_SAVE_KEY+'-char-'+i)?'Есть сохранение':'Пустой слот')+'</small>';b.addEventListener('click',(function(id){return function(){if(id===activeCharacter){renderCharacterGate();return;}try{localStorage.setItem(CHAR_ACTIVE_KEY,String(id));}catch(e){}location.reload();};})(i));root.appendChild(b);}}
@@ -8438,9 +8691,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     obeliskPanel=document.getElementById('obeliskPanel');
     var n=document.getElementById('obDepthNum'),r=document.getElementById('obDepthRange');
     if(n&&r){
-      function syncFromRange(){var jump=Math.max(1,Math.min(100,+r.value||1));n.value=Math.min(100000,(LV?LV.depth:1)+jump);obPowerHint();}
+      function syncFromRange(){var jump=Math.max(1,Math.min(OB_MAX_JUMP,+r.value||1));n.value=Math.min(100000,(LV?LV.depth:1)+jump);obPowerHint();}
       r.addEventListener('input',syncFromRange);
-      n.addEventListener('input',function(){var v=Math.max(1,Math.min(100000,+n.value||1));r.value=Math.max(1,Math.min(100,v-(LV?LV.depth:1)));obPowerHint();});
+      n.addEventListener('input',function(){var v=Math.max(1,Math.min(100000,+n.value||1));r.value=Math.max(1,Math.min(OB_MAX_JUMP,v-(LV?LV.depth:1)));obPowerHint();});
       document.querySelectorAll('[data-objump]').forEach(function(b){b.addEventListener('click',function(){var jump=+b.getAttribute('data-objump');n.value=Math.min(100000,(LV?LV.depth:1)+jump);r.value=jump;obPowerHint();});});
       var go=document.getElementById('obGo'),close=document.getElementById('obClose');
       if(go)go.addEventListener('click',function(){obTravel(n.value);});
@@ -8687,7 +8940,25 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Запуск, приветствие и создание героя. Не перезаписывайте выбранный слот.
   /* ================= СТАРТ ================= */
   var noSave = false; $('cYes').addEventListener('click', function () { noSave = true; });
-  window.addEventListener('beforeunload', function () { if (LV && !noSave && !window.__noSave) saveGame(); });
+  function flushProgress() {
+    if (LV && !noSave && !window.__noSave) saveGame();
+  }
+  window.addEventListener('beforeunload', flushProgress);
+  window.addEventListener('pagehide', flushProgress);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushProgress();
+  });
+  var inventoryPages = document.querySelectorAll('#charPanel [data-inv-page]');
+  Array.prototype.forEach.call(inventoryPages, function (button) {
+    button.addEventListener('click', function () {
+      var panel = document.getElementById('charPanel');
+      panel.setAttribute('data-inv-current', button.getAttribute('data-inv-page'));
+      Array.prototype.forEach.call(inventoryPages, function (tab) {
+        tab.setAttribute('aria-pressed', tab === button ? 'true' : 'false');
+      });
+      panel.scrollTop = 0;
+    });
+  });
   var startDepth = 1;
   var hadSaveAtLaunch = false;
   try { var launchSave = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); hadSaveAtLaunch = !!(launchSave && launchSave.v === 1 && launchSave.S && launchSave.S.eq); } catch (e) {}
@@ -8737,7 +9008,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function welcomePause() {}
     function showRules(on) { main.hidden = on; rl.hidden = !on; if (on) welcomePause(); else if (!fromMenu) welcomePlay(); }
      function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : (hadSave ? 'Продолжить сюжет' : 'Начать сюжет'); if (menuMode) welcomePause(); else welcomePlay(); }
-    function close() { w.hidden = true; welcomePause(); S.paused = fromMenu ? prev : false; sfxInit(); try { window.__musicStart && window.__musicStart(); } catch (e) {} }
+    function close() { w.hidden = true; welcomePause(); S.paused = fromMenu ? prev : false; sfxInit(); try { window.__musicStart && window.__musicStart(); } catch (e) {} if (!fromMenu && saveReady) document.dispatchEvent(new Event('sunset-play-started')); }
     var cr = $('create'), cg = 'm', cc = 'wanderer', c2 = '';
     function crRender() {
       $('cGen').querySelectorAll('[data-g]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-g') === cg); });
@@ -8904,8 +9175,31 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.2.60';
+   var VERSION = '1.2.61';
+  var VK_GROUP = 'https://vk.ru/craftgamescg';
+  var NEWS_SEEN_KEY = 'sunset-news-seen-dec18-2026';
+  function groupLink(text) {
+    return '<a href="' + VK_GROUP + '" target="_blank" rel="noopener noreferrer" style="color:#ffdc91;pointer-events:auto">' + text + '</a>';
+  }
+  var newsNoticeShown = false;
+  document.addEventListener('sunset-play-started', function () {
+    if (newsNoticeShown) return;
+    newsNoticeShown = true;
+    try {
+      if (localStorage.getItem(NEWS_SEEN_KEY)) return;
+      localStorage.setItem(NEWS_SEEN_KEY, '1');
+    } catch (e) {}
+    toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
+  });
   var LOG = [
+    ['1.2.61 · Большое обновление', '18 декабря 2026', [
+      'Инвентарь: настрой, что надевать, какие вещи продавать, когда изучать книги и применять расширения. Замок на надетой вещи закрепляет её в слоте.',
+      'Редкие гоблины: казначей разбрасывает монеты, барахольщик роняет экипировку, хранитель даёт много опыта.',
+      'Питомцы растут и меняют стадии. Крылатый дракон приподнимается над землёй на ходу.',
+      'Святилище открывается с 50 метров. Сильные герои могут прыгнуть на 1000 глубин вперёд и вернуться на посещённые глубины.',
+      'У монет появился отскок. Магнит и артефакт обрабатывают добычу по очереди, а массовый сбор в Кровавых вратах реже обновляет интерфейс.',
+      'На телефоне у инвентаря появились вкладки. При сворачивании игры браузер получает дополнительную команду сохранить прогресс.'
+    ]],
     ['1.2.60', '15 декабря 2026', ['С врагов и сундуков теперь выпадает золото отдельной светящейся кучкой монет.', 'Чем глубже глубина, тем больше золота; элиты, боссы и драконы дают больше.', 'При выпадении и подборе играет приятный перезвон монет.']],
     ['1.2.59', '15 декабря 2026', ['Кнопка «Задания» снизу стала иконкой списка заданий.', 'Рядом добавлена кнопка «Рейтинг сил» с иконкой кубка.']],
     ['1.2.58', '15 декабря 2026', ['В настройках авто инвентаря можно включить «Изучать все книги», «Изучать расширение рюкзака» и «Изучать расширение навыков».', 'После изучения расширения скиллов новая ячейка сразу появляется на панели; авто обрабатывает книги и расширения при подборе добычи.']],
@@ -9034,7 +9328,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   document.head.appendChild(st);
   var tag = document.createElement('div'); tag.id = 'verTag'; tag.textContent = VERSION; document.body.appendChild(tag);
   var box = document.createElement('div'); box.id = 'newsBox'; box.hidden = true;
-  var h = '<div class="cbox"><h2>Что нового</h2>';
+  var h = '<div class="cbox"><h2>Что нового</h2><p>Анонсы обновлений и обсуждение игры — ' + groupLink('в группе «Разработка игр CG»') + '.</p>';
   LOG.forEach(function (e) { h += '<h3>' + e[0] + '<span>' + e[1] + '</span></h3><ul>' + e[2].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; });
   h += '<div class="crow" style="margin-top:12px"><button class="btn sm go" type="button" id="newsClose">Закрыть</button></div></div>';
   box.innerHTML = h; document.body.appendChild(box); box.firstChild.id = 'newsCbox'; if (window.winAdd) window.winAdd('newsCbox', 'Что нового', function () { document.getElementById('newsClose').click(); });
@@ -9052,7 +9346,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var MEMO = [
     ['🎒 Инвентарь (кнопка «Герой»)', ['Нажми на вещь и надень её вручную. Стрелка ▲ у вещи значит «лучше надетой».', 'Вещи продаются вручную из рюкзака.', '«Продать белые» очищает рюкзак одним нажатием: закреплённые, заточенные вещи, книги и расширения рюкзака сохраняются. Другие массовые продажи требуют подтверждения.', 'Ценное убирай в сундук («Всё в сундук»).']],
     ['✨ Навыки', ['Книги падают из лагерей и сундуков. В окне «Герой» → «Навыки» можно изучить все подходящие книги из рюкзака одним нажатием; повторная книга усиливает навык.', 'Открой «Герой» → «Навыки», тапни пустую ячейку внизу, потом навык. В бою жми цифры 1–9.']],
-    ['🐾 Питомцы', ['Тихая поляна с розовой подписью есть на каждой глубине: «Приручить всех рядом».', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
+    ['🐾 Питомцы', ['На некоторых глубинах есть отмеченная розовым поляна с одним питомцем. Подойди и нажми «Приручить питомца».', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
     ['⚔ Бой и глубины', ['Чтобы пройти глубину, не нужно зачищать всю карту: призови босса на алтаре, победи его и войди в портал. Лагеря дают лут и опыт.', 'Глубина засчитывается (для звёзд и рейтинга), когда побеждён босс алтаря.', 'Быстрые пути у лагерей открываются после победы над боссами глубин: +5 после 10, +10 после 25, +25 после 50, +50 после 100, +100 после 200. Вернуться можно кнопкой ↩ внизу.', 'Каждая 10-я глубина: 👑 Король гоблинов. 50, 150, 250…: ⚔ Рыцари (5 разных). 100, 200, 300…: 🐉 Драконы.', 'Кровавые врата: арена волнами. Сложность 1–100, чем выше, тем лучше награда.']],
     ['💀 Мучение', ['Открывается перерождениями: каждое перерождение +1 уровень, предела нет.', 'Включается в «Тренировка и перерождение». Карты становятся склепами, карта открывается по мере хода.', 'Враги сильнее, но золото, опыт и лут лучше. Победа над боссом алтаря в Мучении умножает звёзды при перерождении.', 'Только в Мучении падают уникальные вещи Мучения.']],
     ['🧭 Путешествие', ['Режим выбирается на стартовом экране, у него свой герой. Перед началом появится короткая памятка.', 'Одна бесконечная карта: чем дальше от начала, тем сильнее враги. Каждые 160 м новый край.', 'Логова боссов с табличкой уровня: 🟢 легко, 🟡 в самый раз, 🔴 опасно, 💀 почти смерть. Подойди, и выйдет хозяин логова.', 'Карта открывается по мере хода: «🗺 Карта» или клавиша M.']],
