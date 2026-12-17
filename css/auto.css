@@ -1,0 +1,54 @@
+/* Автоматизация и онлайн */
+
+/* A small, persistent companion to the FPS readout. */
+#ocCount {
+  pointer-events:auto; touch-action:manipulation; cursor:pointer; position:relative;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
+  min-width:40px; min-height:24px; padding:2px 9px; border-radius:14px;
+  color:#fff6db; font:700 13px/1.1 var(--font-data, sans-serif); font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 3px #000; border:1px solid #e8cf9840; background:#140d0975; opacity:.82;
+}
+#ocCount::before { content:""; width:6px; height:6px; border-radius:50%; background:#96ed8b; box-shadow:0 0 5px #93f87e91; }
+#ocCount.waiting::before { background:#dbbd91; box-shadow:none; }
+#ocCount:hover,#ocCount:focus-visible { opacity:1; background:#20160edb; border-color:#deb880; }
+@media (pointer:coarse) { #ocCount { min-height:30px; min-width:46px; } }
+
+/* Keep square slots and their existing drag/drop targets. */
+#charPanel .gearScore {
+  pointer-events:none; position:absolute; bottom:0; left:0; right:0; padding:1px 0;
+  background:linear-gradient(180deg,#100b07a6,#100a07fa 80%); color:#ffe5af; text-shadow:0 1px 2px #000;
+  border-radius:0 0 4px 4px; font:700 11px/1.08 Arial,sans-serif; text-align:center;
+  font-variant-numeric:tabular-nums; letter-spacing:.015em;
+}
+#charPanel .gearScore.better { color:#a3f496; }
+#charPanel .gearScore.wide { font-size:9px; letter-spacing:-.03em; }
+#charPanel .cell .pl { bottom:14px; padding:0 2px; border-radius:3px; background:#160e0aab; }
+#charPanel .cell.kind-equipbook:not(.mk)::after { left:auto; right:1px; bottom:14px; font-size:7px; padding:1px; }
+#charPanel .cell.kind-equipbook.mk::after { content:'✕'; left:auto; bottom:auto; background:#89291c; }
+#charPanel .ratingLine { color:#ffdf91; font-weight:bold; margin-top:4px; font-variant-numeric:tabular-nums; }
+#charPanel .ratingLine .up { color:#a3ef95; }
+#charPanel .ratingLine .dn { color:#ff9d87; }
+#invAuto { margin:0 0 11px; padding-bottom:10px; border-bottom:1px solid #865725; font:calc(13px * var(--invfont,1))/1.3 var(--font-body,sans-serif); color:#f8e6cb; }
+#invAuto .gaBar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+#invAuto .btn { min-width:0; min-height:38px; width:100%; padding:5px 2px; font-size:calc(14px * var(--invfont,1)); border-radius:7px; }
+#invAutoToggle[aria-pressed=true] { border-color:#adcf7d; color:#e7ffc2; background:linear-gradient(#516333,#243316); }
+#invAutoSettings[aria-expanded=true] { border-color:#dfae66; color:#ffe3a2; }
+#invAutoBody { padding-top:5px; }
+#invAuto label { display:flex; align-items:center; gap:5px; min-height:28px; cursor:pointer; overflow-wrap:anywhere; }
+#invAuto label:hover { color:#ffcc77; }
+#invAuto input { accent-color:#e69331; margin:0; width:15px; height:15px; flex:none; cursor:pointer; }
+#invAuto .gaMain { color:#ffe3aa; font-weight:bold; margin-top:3px; }
+#gaSame { padding-left:20px; font-size:.94em; }
+#invAuto .gaGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr)); column-gap:5px; font-size:.95em; }
+#invAuto .gaTitle { padding-top:6px; margin-top:5px; border-top:1px solid #78512c80; color:#dfb478; font:bold 1em Georgia,serif; }
+#invAuto .gaBooks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); column-gap:6px; margin-top:5px; padding-top:5px; border-top:1px solid #78512c80; }
+#invAuto .gaInfo { margin:7px 0; color:#d5c2ac; font-size:.93em; }
+#invAuto .gaPreview { color:#ffdf8a; background:#110c08; padding:8px 4px; border-radius:5px; text-align:center; font-variant-numeric:tabular-nums; }
+#invAuto #gaApply { margin-top:6px; border-color:#e6ac58; background:linear-gradient(#be6620,#6a2f0b); color:#fff2d6; }
+#invAuto #gaApply:disabled { filter:grayscale(.7); opacity:.58; }
+@media(max-width:800px){
+  #charPanel .colD { order:0; }
+  #invAuto label { min-height:33px; }
+  #invAuto .btn { min-height:42px; }
+}
+@media(max-width:480px){ #charPanel .colD { padding-top:18px; } }

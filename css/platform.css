@@ -1,0 +1,12 @@
+/* Платформа и верхняя панель */
+.itch-hidden{display:none!important} #nbar .nbA,#nbar .nbG{display:none!important}
+
+/* v251: selection controls occupy a stable area, so inventory rows never jump. */
+#charPanel .colB .selacts {
+  height: 112px;
+  min-height: 112px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  align-content: flex-start;
+  scrollbar-gutter: stable;
+}

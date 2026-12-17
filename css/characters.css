@@ -1,0 +1,8 @@
+/* Слоты героев и святилище */
+
+#obeliskPanel{position:fixed;z-index:100;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:85vh;overflow:auto;background:rgba(22,15,12,.98);border:1px solid #d6a45c;border-radius:12px;padding:16px;box-shadow:0 20px 70px #000;color:#f6e9dc;font:14px Rubik,system-ui}
+#obeliskPanel[hidden],#characterGate[hidden]{display:none!important}#obeliskPanel h2,#characterGate h2{font:700 23px Philosopher,serif;color:#f2cd6a;margin:0 0 8px}#obeliskPanel p{color:#c9b8ab;margin:4px 0 12px;font-size:12px;line-height:1.4}
+#obeliskPanel input[type=number]{width:88px;padding:7px;background:#100b09;color:#fff;border:1px solid #8a6a3a;border-radius:6px}#obeliskPanel input[type=range]{width:100%;accent-color:#ff9a5c}
+#obeliskPanel button,#characterGate button{background:#38251a;color:#ffe8c8;border:1px solid #b98a4a;border-radius:6px;padding:7px 10px;margin:3px;cursor:pointer}#obeliskPanel button.primary,#characterGate button.primary{background:#ff9a5c;color:#2a1408;font-weight:700}
+#obeliskHistory{display:flex;flex-wrap:wrap;gap:4px;max-height:130px;overflow:auto;padding:5px;border:1px solid #59432c;border-radius:6px}
+#characterGate{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:12px}#characterGate .cgbox{width:min(520px,96vw);max-height:90vh;overflow:auto;background:#1c1612;border:1px solid #9a7441;border-radius:14px;padding:18px;text-align:center}#characterSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}#characterSlots button{display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:48px}#characterSlots button.selected{border-color:#ffb36b;background:#56331f}
