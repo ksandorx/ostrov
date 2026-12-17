@@ -6,3 +6,37 @@
 #obeliskPanel button,#characterGate button{background:#38251a;color:#ffe8c8;border:1px solid #b98a4a;border-radius:6px;padding:7px 10px;margin:3px;cursor:pointer}#obeliskPanel button.primary,#characterGate button.primary{background:#ff9a5c;color:#2a1408;font-weight:700}
 #obeliskHistory{display:flex;flex-wrap:wrap;gap:4px;max-height:130px;overflow:auto;padding:5px;border:1px solid #59432c;border-radius:6px}
 #characterGate{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:12px}#characterGate .cgbox{width:min(520px,96vw);max-height:90vh;overflow:auto;background:#1c1612;border:1px solid #9a7441;border-radius:14px;padding:18px;text-align:center}#characterSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}#characterSlots button{display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:48px}#characterSlots button.selected{border-color:#ffb36b;background:#56331f}
+.phone-inventory { display: none; }
+.storage-warning {
+  position: fixed; top: 8px; left: 8px; right: 8px; z-index: 2147483647;
+  padding: 8px; background: #472816; color: #fff3dc;
+  font: 14px/1.3 sans-serif; pointer-events: none;
+}
+@media (max-width: 700px), (pointer: coarse) and (max-width: 1100px) {
+  .panel, #autoPop, #bfPop, #artPop, #apPop, #lvPop, .cbox {
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  #charPanel.panel.inv, #skillPanel.panel.inv, #petPanel.panel.inv {
+    top: 6px !important; right: 6px !important;
+    bottom: 6px !important; left: 6px !important;
+    inset: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+           max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)) !important;
+  }
+  #charPanel .phone-inventory {
+    display: flex; position: sticky; top: 0; z-index: 6;
+    gap: 4px; background: #21150f; padding: 4px 0;
+  }
+  #charPanel .phone-inventory button { flex: 1; min-height: 36px; }
+  #charPanel .phone-inventory [aria-pressed="true"] { border-color: #ffb875; color: #ffd59b; }
+  #charPanel .invgrid { display: block; }
+  #charPanel .invgrid > .colE, #charPanel .invgrid > .colB, #charPanel .invgrid > .colD {
+    display: none; width: 100%; max-height: none; min-height: 0; overflow: visible;
+  }
+  #charPanel:not([data-inv-current]) .colB,
+  #charPanel[data-inv-current="bag"] .colB,
+  #charPanel[data-inv-current="gear"] .colE,
+  #charPanel[data-inv-current="actions"] .colD { display: block; }
+  #charPanel .bag:not([hidden]) { max-height: none; overflow: visible; }
+}
