@@ -4488,7 +4488,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
 
   /* ---- помощники ---- */
-  function skRing(x, y, z, col, r, dur) { addRing(x, y, z, col, r, dur * 1.7); }
+  function skRing(x, y, z, col, r, dur) {
+    if (compactLootEffects() || (LV && LV.arena)) {
+      if (fxList.length >= 6) return;
+      addRing(x, y, z, col, r, dur);
+      return;
+    }
+    addRing(x, y, z, col, r, dur * 1.7);
+  }
   var skLater = [], skZones = [], skSparks = [], skMats = {};
   function later(sec, fn) { skLater.push({ t: sec, fn: fn }); }
   function foesAll() { var r = []; for (var i = 0; i < goblins.length; i++) { var g = goblins[i]; if (!g.dead && g.mesh.visible && Math.abs(g.x - player.x) < (isMobile || LITE ? 34 : 48) && Math.abs(g.z - player.z) < (isMobile || LITE ? 34 : 48)) r.push(g); } return r; }
@@ -5863,7 +5870,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       // Королевский магнит обрабатывает добычу, пока он включён.
       for (i = 0; !(S.magnetUnlocked && S.magnetOn) && i < drops.length; i++) {
-        d = drops[i]; dx = player.x - d.x; dz = player.z - d.z; dd = Math.hypot(dx, dz);
+        d = drops[i];
+        if (!d.gold && !d.chest && bagFull(d)) continue;
+        dx = player.x - d.x; dz = player.z - d.z; dd = Math.hypot(dx, dz);
         if (dd > 1.2) { sp = Math.min(dd - 1, 12 * dt); var mx = d.x + dx / dd * sp, mz = d.z + dz / dd * sp; d.x = mx; d.z = mz; d.y = H(mx, mz); d.g.position.set(mx, d.y, mz); }
       }
       artAuraT += dt; if (artAuraT >= 1) { artAuraT = 0; S.hp = Math.max(1, S.hp - 1000); }
