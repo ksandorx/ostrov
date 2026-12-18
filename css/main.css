@@ -885,3 +885,30 @@ html:not(.startup-ready) body{background-size:contain}
   body:not(.layEdit) #petRide { bottom: calc(146px + env(safe-area-inset-bottom, 0px)); }
   body:not(.layEdit) #petTame { bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ПК: оставляем отдельные полосы для навыков, статистики и уведомлений. */
+@media (min-width: 701px) and (pointer: fine) {
+  body.all-skill-panels:not(.layEdit) #toasts {
+    top: auto !important;
+    bottom: 154px;
+    left: auto;
+    right: clamp(72px, 9vw, 178px);
+    width: min(260px, 30vw);
+    align-items: flex-end;
+    transform: none;
+    translate: none !important;
+  }
+}
+@media (min-width: 701px) and (max-width: 1050px) and (pointer: fine) {
+  body.all-skill-panels:not(.layEdit) #skTop {
+    left: auto;
+    right: 48px;
+    transform: none;
+    --ss: clamp(23px, 3.2vw, 29px);
+  }
+  body.all-skill-panels:not(.layEdit) .hud .title { margin-left: 32px; }
+  body.all-skill-panels:not(.layEdit) .hud .title h1 {
+    font-size: clamp(16px, 2.4vw, 22px);
+    line-height: 1.08;
+  }
+}
