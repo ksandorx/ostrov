@@ -7958,8 +7958,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       ['width', 'max-width', 'max-height'].forEach(function (pn) { var v = og[pn]; if (v) e.style.setProperty(pn, v); else e.style.removeProperty(pn); });
     }
     function winKey(it) { return it.id === 'charPanel' && matchMedia('(max-width:600px)').matches ? 'charPanel:phone' : it.id; }
+    function phoneRank(it) { return it.id === 'rankCbox' && matchMedia('(max-width:600px), (pointer:coarse) and (max-width:900px)').matches; }
     function put(it) {
-      var o = W[winKey(it)]; var e = it.el;
+      var o = phoneRank(it) ? null : W[winKey(it)]; var e = it.el;
       if (!o) { e.style.translate = ''; e.style.scale = ''; if (it.id === 'charPanel') e.style.removeProperty('--invfont'); restoreSize(it); return; }
       restoreSize(it);
       if (o.w) { e.style.setProperty('width', o.w + 'px', 'important'); e.style.setProperty('max-width', 'none', 'important'); }
@@ -8066,7 +8067,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function place(it) {
       if (it.el.hidden || !it.el.offsetWidth) { it.bar.hidden = true; it.rs.hidden = true; return; }
       var toolsOn = it.id === 'charPanel' || it.el.classList.contains('wktools');
-      if (!toolsOn) { it.bar.hidden = true; it.rs.hidden = true; return; }
+      if (!toolsOn || phoneRank(it)) { it.bar.hidden = true; it.rs.hidden = true; return; }
       it.bar.hidden = false; it.rs.hidden = false;
       var r = it.el.getBoundingClientRect(), bw = it.bar.offsetWidth || 120; it.rs.style.left = Math.max(0, Math.min(innerWidth - 22, r.right - 22)) + 'px'; it.rs.style.top = Math.max(0, Math.min(innerHeight - 22, r.bottom - 22)) + 'px';
       var top = it.id === 'charPanel' ? r.top + 5 : r.top - 30; if (top < 2) top = r.top + 4;
@@ -9797,12 +9798,26 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     #rankList .rr.podium-3 { border-color:#a66b49; }
     #rankList .rr.me { box-shadow:inset 3px 0 #e7b365; }
     #rankList .rv { text-align:right;color:#ffd69b;font-variant-numeric:tabular-nums; }
-    @media(max-width:500px) {
-      #rankBox #rankCbox { padding:9px; }
-      #rankCbox h2 { font-size:21px; }
-      #rankTabs button { font-size:12px; }
-      #rankCbox .rank-podium { gap:4px; }
-      #rankCbox .rank-leader { padding:6px 3px;font-size:12px; }
+    @media (max-width:600px), (pointer:coarse) and (max-width:900px) {
+      #rankBox { box-sizing:border-box;padding:8px;
+        padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+                max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+      #rankBox #rankCbox { width:100%;max-width:100%;
+        max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:10px; }
+      #rankCbox h2 { font-size:21px;margin-bottom:6px; }
+      #rankCbox #rankTabs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:4px; }
+      #rankCbox #rankTabs button { min-width:0;min-height:44px;padding:4px;font-size:12px;overflow-wrap:break-word; }
+      #rankCbox #rankList { overflow-x:hidden; }
+      #rankCbox .rank-podium { grid-template-columns:minmax(0,1fr);gap:4px; }
+      #rankCbox .rank-leader { grid-template-columns:1.75rem minmax(0,1fr);padding:6px;gap:2px 6px;text-align:left; }
+      #rankCbox .rank-medal { grid-row:1 / span 3;align-self:center; }
+      #rankCbox .rank-leader b { grid-column:2; }
+      #rankCbox #rankList .rr { grid-template-columns:2em minmax(0,1fr);gap:3px 6px; }
+      #rankCbox #rankList .rv { grid-column:2;text-align:left;overflow-wrap:anywhere; }
+      #rankCbox .rank-foot button { min-height:44px; }
+    }
+    @media (max-height:450px) and (pointer:coarse) and (max-width:900px) {
+      #rankCbox #rankTabs { grid-template-columns:repeat(5,minmax(0,1fr)); }
     }
   `;
   document.head.appendChild(rankStyle);
