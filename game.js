@@ -3765,7 +3765,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     floatText(x, y, z, '+' + n + ' з.', '#f2cd6a', 14);
   }
   /* Золото падает отдельной добычей: кучка монет светится, подбирается питомцем или вручную. */
-  var goldDropGeo = null, goldDropMat = null;
+  var goldDropGeo = null, goldDropMat = null, goldTieGeo = null, goldTieMat = null;
   function spawnGoldDrop(x, z, n) {
     n = Math.round(n * (1 + S.goldB / 100));
     if (!(n > 0)) return null;
@@ -3782,27 +3782,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
     }
     if (!goldDropGeo) {
-      goldDropGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.042, 12);
-      goldDropMat = new THREE.MeshStandardMaterial({ color: 0xffcf54, emissive: 0x9b5800, emissiveIntensity: 0.6, metalness: 0.45, roughness: 0.36, flatShading: true });
+      // Один общий мешочек и завязка для всей денежной добычи.
+      var profile = [[0, 0], [0.19, 0.015], [0.26, 0.10], [0.25, 0.22],
+        [0.18, 0.32], [0.095, 0.36], [0.14, 0.45], [0.08, 0.44], [0, 0.39]];
+      goldDropGeo = new THREE.LatheGeometry(profile.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 9);
+      goldDropMat = new THREE.MeshStandardMaterial({ color: 0xaa6937, roughness: 0.92, flatShading: true });
+      goldTieGeo = new THREE.TorusGeometry(0.105, 0.024, 4, 9);
+      goldTieMat = new THREE.MeshStandardMaterial({ color: 0xfad174, emissive: 0x573412, roughness: 0.55 });
     }
     var a = Math.random() * 6.283, r = 0.7 + Math.random() * 1.2;
     var px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
     if (!canStand(px, pz)) { px = x; pz = z; }
     var py = H(px, pz), g = new THREE.Group(); g.position.set(px, py, pz);
-    var pts = [[0, 0.05, 0], [-0.16, 0.04, 0.06], [0.17, 0.04, 0.04], [-0.08, 0.09, -0.13],
-      [0.1, 0.09, -0.1], [0, 0.14, 0.12], [-0.12, 0.14, 0.1], [0.12, 0.14, 0.12], [0, 0.2, 0]];
-    var pile = new THREE.InstancedMesh(goldDropGeo, goldDropMat, pts.length);
-    var coin = new THREE.Object3D();
-    pts.forEach(function (point, index) {
-      coin.position.set(point[0], point[1], point[2]);
-      coin.rotation.set((index % 3 - 1) * 0.28, index * 0.8, (index % 2 - 0.5) * 0.45);
-      coin.updateMatrix();
-      pile.setMatrixAt(index, coin.matrix);
-    });
+    var pile = new THREE.Group();
+    pile.add(new THREE.Mesh(goldDropGeo, goldDropMat));
+    var tie = new THREE.Mesh(goldTieGeo, goldTieMat);
+    tie.rotation.x = Math.PI / 2;
+    tie.position.y = 0.365;
+    pile.add(tie);
     pile.position.set(x - px, 0, z - pz);
     g.add(pile);
-    var gm = new THREE.SpriteMaterial({ map: glowTex, color: 0xffcf5c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8, fog: false });
-    var glow = new THREE.Sprite(gm); glow.scale.set(1.8, 1.8, 1); glow.position.y = 0.35; g.add(glow);
+    var gm = new THREE.SpriteMaterial({ map: glowTex, color: 0xffcf5c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35, fog: false });
+    var glow = new THREE.Sprite(gm); glow.scale.set(1.15, 1.15, 1); glow.position.y = 0.25; g.add(glow);
     var hit = new THREE.Mesh(DG.hit, dropHitMat); hit.position.y = 0.35; hit.userData.drop = true; g.add(hit);
     g.scale.setScalar(Math.min(1.8, 0.8 + Math.sqrt(n) * 0.035));
     scene.add(g);
@@ -4985,7 +4986,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   (function () {
     var conts = [$('skBottom'), $('skTop'), $('skLeft'), $('skRight')];
     for (var s = 0; s < 40; s++) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'skill empty'; if (s >= 20) b.classList.add('empty-extra'); conts[Math.floor(s / 10)].appendChild(b); skBtns[s] = b;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'skill empty'; conts[Math.floor(s / 10)].appendChild(b); skBtns[s] = b;
       (function (s) { b.addEventListener('click', function () { useSkill(s); }); })(s);
     }
   })();
@@ -5992,7 +5993,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   arenaMod.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;width:340px;max-width:calc(100vw - 24px);background:rgba(30,10,10,.97);border:2px solid #c03030;border-radius:12px;padding:14px;color:#f6dcd4;font:14px sans-serif;text-align:center';
   document.body.appendChild(arenaMod);
   var arenaCss = document.createElement('style'); arenaCss.textContent = 'body.inarena #toasts{top:164px!important}body.inarena .ctag.altar{display:none!important}'; document.head.appendChild(arenaCss);
-  var arenaExitBtn = document.createElement('button'); arenaExitBtn.type = 'button'; arenaExitBtn.className = 'btn'; arenaExitBtn.textContent = 'Выйти с арены'; arenaExitBtn.hidden = true;
+  var arenaExitBtn = document.createElement('button'); arenaExitBtn.id = 'arenaExitBtn'; arenaExitBtn.type = 'button'; arenaExitBtn.className = 'btn'; arenaExitBtn.textContent = 'Выйти с арены'; arenaExitBtn.hidden = true;
   arenaExitBtn.style.cssText = 'position:fixed;top:112px;left:50%;transform:translateX(-50%);z-index:50';
   document.body.appendChild(arenaExitBtn);
   arenaExitBtn.addEventListener('click', function () { sfxInit(); if (ARENA && !ARENA.over) { arenaMod.hidden = true; arenaExit(); } });
@@ -7864,7 +7865,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var hasSaved = false; try { var rawL = localStorage.getItem(LK); hasSaved = !!rawL; L = JSON.parse(rawL || '{}') || {}; } catch (e) {}
     var PC_PRESET = { toasts: { x: 720, y: 765, s: 1.15 }, targetbar: { x: 0, y: 0, s: 1 }, petRide: { x: -198, y: -40, s: 1 }, petTame: { x: 116, y: -88, s: 1 }, 'b-char': { x: 800, y: -407, s: 0.93 }, 'b-skills': { x: 509, y: -375, s: 1 }, 'b-pets': { x: 422, y: -344, s: 1 }, 'b-auto': { x: 470, y: -141, s: 1 }, 'b-apl': { x: 710, y: -91, s: 1 }, 'b-apset': { x: 705, y: -90, s: 1 }, 'b-menu': { x: -111, y: 64, s: 1 }, 'b-full': { x: -169, y: 100, s: 1.05 }, 'b-lvl': { x: 377, y: 79, s: 1 }, 'b-ahit': { x: 547, y: 110, s: 1 }, 'b-home': { x: 1140, y: 110, s: 1 }, 'b-loot': { x: 434, y: -116, s: 1 }, quest: { x: -71, y: -14, s: 1 }, light: { x: 270, y: -808, s: 1.18 }, skTop: { x: 66, y: 9, s: 1.15 }, skLeft: { x: 110, y: -245, s: 1.14 }, skRight: { x: -241, y: -247, s: 1.03 }, mini: { x: 29, y: -34, s: 0.82 }, btns: { x: -397, y: 8, s: 1.15 }, hp: { x: 93, y: 5, s: 0.72 }, mp: { x: -94, y: 4, s: 0.7 }, skills: { x: 2, y: -28, s: 0.8 } };
     /* v232: на новом ПК ставим крупный компактный пресет и сохраняем как базовый */
-    if (!hasSaved && window.matchMedia && window.matchMedia('(pointer: fine)').matches) { L = JSON.parse(JSON.stringify(PC_PRESET)); try { localStorage.setItem(LK, JSON.stringify(L)); } catch (eP) {} }
+    // Для нового профиля ПК используем те же координаты, что после сброса.
+    if (!hasSaved && window.matchMedia && window.matchMedia('(pointer: fine)').matches) L = {};
     /* Перенос старой раскладки: прежний сдвиг прятал здоровье врага за краем узкого окна. */
     if (L.targetbar && L.targetbar.x === -479 && L.targetbar.y === -541 && L.targetbar.s === 1.15) { delete L.targetbar; try { localStorage.setItem(LK, JSON.stringify(L)); } catch (eL) {} }
     var PH_OLD_PRESET = { hp: { x: 6, y: 4, s: 0.7 }, mp: { x: -6, y: 4, s: 0.7 }, skills: { x: 0, y: 6, s: 0.82 }, btns: { x: 0, y: 14, s: 0.72 }, light: { x: -6, y: -4, s: 0.8 }, skTop: { x: 0, y: -26, s: 0.78 }, skLeft: { x: -4, y: 0, s: 0.72 }, skRight: { x: 4, y: 0, s: 0.72 }, mini: { x: 0, y: 0, s: 0.8 }, map: { x: 0, y: 0, s: 0.8 }, quest: { x: 0, y: 0, s: 0.85 } };
@@ -7894,6 +7896,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     ];
     [['nb-hero', 'Герой'], ['nb-auto', 'АВТО'], ['nb-ags', 'Настройки авто'], ['nb-loot', 'Собрать'], ['nb-menu', 'Меню'], ['b-char', 'Инвентарь'], ['b-loot', 'Собрать'], ['b-skills', 'Навыки'], ['b-pets', 'Питомцы'], ['b-auto', 'Авто'], ['b-ahit', 'Удар'], ['b-buff', 'Баффы'], ['b-art', 'Артефакты'], ['b-look', 'Облик'], ['b-apl', 'Прохождение'], ['b-apset', 'Настроить прохождение'], ['b-lvl', 'Уровень'], ['b-menu', 'Меню'], ['b-full', 'На весь экран']].forEach(function (q) {
       T.push([q[0], 'Кнопка «' + q[1] + '»', function () { return $(q[0]); }]);
+    });
+    skBtns.forEach(function (button, index) {
+      T.push(['skill-button-' + index, SK_GN[Math.floor(index / 10)] + ' · ячейка ' + (index % 10 + 1), function () { return button; }]);
     });
     function el(id) { for (var i = 0; i < T.length; i++) if (T[i][0] === id) return T[i][2](); return null; }
     // Optional font scale in the existing layout record. Restore original inline styles on reset.
@@ -7934,6 +7939,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     bar.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99999;background:rgba(24,16,12,.97);border:1px solid #ffd36a;border-radius:10px;padding:8px 10px;color:#f1e4c8;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px)';
     bar.innerHTML = '<span id="layName" style="margin-right:4px;cursor:move" title="Это окно тоже можно перетащить">Тяни элементы. Выбранный: —</span><button class="btn sm" type="button" data-l="m">−</button><button class="btn sm" type="button" data-l="p">+</button><button class="btn sm" type="button" data-l="r1">Сбросить выбранный</button><button class="btn sm" type="button" data-l="rall">Сбросить всё</button><button class="btn sm" type="button" data-l="undo" title="Ctrl+Z">↶ Отменить</button><button class="btn sm" type="button" data-l="redo" title="Ctrl+Y">↷ Вернуть</button><button class="btn sm" type="button" data-l="tool" id="layTool" title="Рамкой выделять несколько элементов и двигать группой (Shift+клик — добавить, Ctrl+A — все)">⬚ Выделять</button><span title="Прозрачность выбранного">◐</span><input id="layOp" type="range" min="5" max="100" value="100" style="width:90px"><span id="layOv" style="min-width:36px">100%</span><input id="laySc" type="range" min="10" max="600" value="100" title="Размер выбранного, %" style="width:120px"><span id="laySv" style="min-width:42px">100%</span><span style="opacity:.6">|</span><select id="laySlot" class="btn sm"><option value="1">Слот 1</option><option value="2">Слот 2</option><option value="3">Слот 3</option></select><button class="btn sm" type="button" data-l="dup" title="Создать ещё одну такую же кнопку">＋ Копия кнопки</button><button class="btn sm" type="button" data-l="ddel" title="Удалить выбранную копию">Удалить копию</button><span style="opacity:.6">|</span><button class="btn sm" type="button" data-l="sv">Сохранить</button><button class="btn sm" type="button" data-l="ld">Загрузить</button><button class="btn sm" type="button" data-l="tx">Текстом</button><button class="btn sm go" type="button" data-l="done">Готово</button><button class="btn sm" type="button" data-l="cancel" title="Выйти и вернуть всё как было до входа">✕ Отмена</button><div id="layTx" hidden style="flex-basis:100%"><textarea id="layTa" rows="3" style="width:100%;box-sizing:border-box;background:#120c08;color:#f1e4c8;border:1px solid #8a6a3a;border-radius:6px;font:11px monospace" placeholder="Раскладка в виде текста"></textarea><div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" type="button" data-l="tcp">Скопировать</button><button class="btn sm" type="button" data-l="tap">Применить из текста</button></div></div>';
     bar.className = 'laybar'; document.body.appendChild(bar);
+    [['done', '✓', 'Готово'], ['sv', '💾', 'Сохранить в слот'], ['cancel', '✕', 'Отмена']].forEach(function (item) {
+      var button = bar.querySelector('[data-l="' + item[0] + '"]');
+      button.textContent = item[1];
+      button.title = item[2];
+      button.setAttribute('aria-label', item[2]);
+    });
     var compact = document.createElement('span'); compact.className = 'layCompact';
     compact.innerHTML = '<span>Размер</span><button class="btn sm" data-l="m" aria-label="Уменьшить размер">−</button><button class="btn sm" data-l="p" aria-label="Увеличить размер">+</button>' +
       '<span>Текст</span><button class="btn sm" data-l="font-minus" aria-label="Уменьшить текст">−</button><button class="btn sm" data-l="font-plus" aria-label="Увеличить текст">+</button>' +
@@ -7951,14 +7962,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     document.head.appendChild(st);
     st.textContent += `
       .laybar .layCompact,.laybar .layCompactMore { display:none; }
-      @media (max-width:700px), (pointer:coarse) and (max-width:1100px) {
-        .laybar { box-sizing:border-box;width:min(380px,calc(100vw - 12px));padding:4px!important;gap:3px!important; }
+        .laybar { box-sizing:border-box;width:min(340px,calc(100vw - 12px));max-height:45vh;overflow:auto;padding:4px!important;gap:3px!important; }
         .laybar #layName { flex-basis:100%;font-size:11px;touch-action:none;text-align:center; }
         .laybar .layCompact { display:grid;grid-template-columns:repeat(3,minmax(0,1fr) 32px 32px);width:100%;gap:2px;align-items:center;font-size:10px;overflow-wrap:break-word; }
         .laybar .layCompactMore { display:inline-block; }
         .laybar .layCompact button { min-width:0;min-height:36px;padding:0; }
         .laybar:not(.layExpanded)>:not(#layName):not(.layCompact):not(.layCompactMore):not([data-l="done"]):not([data-l="cancel"]) { display:none; }
-      }
       @media (max-width:360px) {
         .laybar .layCompact { grid-template-columns:repeat(3,minmax(0,1fr) 27px 27px); }
       }
@@ -8104,6 +8113,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function phoneRank(it) { return it.id === 'rankCbox' && matchMedia('(max-width:600px), (pointer:coarse) and (max-width:900px)').matches; }
     function put(it) {
       var o = phoneRank(it) ? null : W[winKey(it)]; var e = it.el;
+      e.style.opacity = o && o.o != null ? String(o.o / 100) : '';
       if (!o) { e.style.translate = ''; e.style.scale = ''; if (it.id === 'charPanel') e.style.removeProperty('--invfont'); restoreSize(it); return; }
       restoreSize(it);
       if (o.w) { e.style.setProperty('width', o.w + 'px', 'important'); e.style.setProperty('max-width', 'none', 'important'); }
@@ -8141,6 +8151,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         bh.addEventListener('pointermove', function (ev) { if (!brz || ev.pointerId !== brz.pid) return; var o = W['blk:' + brz.q]; o.w = Math.max(40, Math.round(brz.w0 + (ev.clientX - brz.sx) / brz.k)); o.h = Math.max(30, Math.round(brz.h0 + (ev.clientY - brz.sy) / brz.k)); bput(brz.q, brz.x); bplace(); });
         bh.addEventListener('pointerup', function () { if (brz) { brz = null; wsave(); } });
       }
+      var opacityControls = document.createElement('span');
+      opacityControls.innerHTML = '<button type="button" data-w="om" title="Прозрачнее" aria-label="Прозрачнее">◐−</button><button type="button" data-w="op" title="Менее прозрачно" aria-label="Менее прозрачно">◐+</button>';
+      while (opacityControls.firstChild) bar.insertBefore(opacityControls.firstChild, bar.querySelector('[data-w="r"]'));
       var bz = null;
       if (blks) {
         bz = document.createElement('div'); bz.className = 'wkbar wkbz'; bz.hidden = true; bz.style.zIndex = 302;
@@ -8194,6 +8207,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var b = ev.target.closest('[data-w]'); if (!b) return; var a = b.getAttribute('data-w'); if (it.bhook(a)) return; var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 });
         if (a === 'x') { if (it.close) it.close(); else e.hidden = true; return; }
         if (a === 'r') delete W[winKey(it)];
+        else if (a === 'om' || a === 'op') o.o = Math.max(25, Math.min(100, (o.o == null ? 100 : o.o) + (a === 'op' ? 10 : -10)));
         else if (a === 'fm' || a === 'fp') o.f = Math.max(0.75, Math.min(1.5, Math.round(((o.f || 1) + (a === 'fp' ? 0.1 : -0.1)) * 100) / 100));
         else o.s = Math.max(0.3, Math.min(4, Math.round(((o.s || 1) + (a === 'p' ? 0.1 : -0.1)) * 100) / 100));
         put(it); wsave(); place(it);
@@ -9141,8 +9155,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var closeButton = $('mClose'), toggle = closeButton.cloneNode(false);
     toggle.id = 'mSkillPanels';
     closeButton.parentNode.insertBefore(toggle, closeButton);
-    var enabled = false;
-    try { enabled = localStorage.getItem('ostrov.showAllSkillPanels') === '1'; } catch (e) {}
+    var enabled = window.matchMedia('(min-width: 701px) and (pointer: fine)').matches;
+    try {
+      var saved = localStorage.getItem('ostrov.showAllSkillPanels');
+      if (saved !== null) enabled = saved === '1';
+    } catch (e) {}
     function render() {
       document.body.classList.toggle('all-skill-panels', enabled);
       toggle.textContent = 'Все панели навыков: ' + (enabled ? 'вкл' : 'выкл');
