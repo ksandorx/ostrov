@@ -596,6 +596,16 @@ body.all-skill-panels #skLeft { left: 8px; right: auto; }
 body.all-skill-panels #skRight { left: auto; right: 8px; }
 body.all-skill-panels .skstrip { --ss: clamp(24px, 8vw, 36px); }
 body.all-skill-panels .skstrip .skill.empty:not([hidden]) { display: grid; }
+body.all-skill-panels .skstrip .skill[hidden] { display: none; }
+@media (min-width: 701px) and (pointer: fine) {
+  body.all-skill-panels #skLeft,
+  body.all-skill-panels #skRight {
+    --ss: clamp(20px, 4.5vh, 36px);
+    grid-template-columns: var(--ss);
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
 /* v232: стандартная раскладка умений для ПК */
 @media (min-width: 701px) and (pointer: fine) {
   .skstrip.side { display: grid; grid-template-columns: repeat(5, var(--ss)); grid-auto-flow: row; grid-auto-rows: var(--ss); flex-direction: initial; gap: 5px; }
@@ -810,3 +820,68 @@ html:not(.startup-ready) body{background:#100b0b url('../assets/welcome.jpg') ce
 /* v249: static original artwork */
 #welcome .welcome-title-art{z-index:0;object-fit:contain;background:#100b0b;-webkit-mask-image:none!important;mask-image:none!important;opacity:1;transform:none;animation:none}
 html:not(.startup-ready) body{background-size:contain}
+
+/* Узкий viewport включает компактную раскладку и внутри iframe ВК.
+   Пользовательские смещения сохраняются и снова действуют в широком окне. */
+@media (max-width: 1050px), (max-height: 580px) {
+  body:not(.layEdit) .hud .title,
+  body:not(.layEdit) #stage #targetbar,
+  body:not(.layEdit) #stage .dock .orb,
+  body:not(.layEdit) #stage .dock .mid,
+  body:not(.layEdit) #nbar,
+  body:not(.layEdit) #petRide,
+  body:not(.layEdit) #petTame,
+  body:not(.layEdit) #b-full,
+  body:not(.layEdit) #b-map,
+  body:not(.layEdit) #b-quests,
+  body:not(.layEdit) #b-rank,
+  body:not(.layEdit).all-skill-panels #skTop,
+  body:not(.layEdit).all-skill-panels #skLeft,
+  body:not(.layEdit).all-skill-panels #skRight { translate: none !important; scale: none !important; }
+  body:not(.layEdit) .hud .title {
+    max-width: 47vw;
+    overflow-wrap: anywhere;
+    font-size: clamp(12px, 2vw, 19px);
+  }
+  body:not(.layEdit) #stage #targetbar { top: calc(60px + env(safe-area-inset-top, 0px)); }
+  body:not(.layEdit) #arenaHud {
+    top: calc(98px + env(safe-area-inset-top, 0px)) !important;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    font-size: 11px !important;
+    padding: 4px 8px !important;
+  }
+  body:not(.layEdit) #arenaExitBtn {
+    top: calc(140px + env(safe-area-inset-top, 0px)) !important;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  body:not(.layEdit).all-skill-panels #skTop {
+    top: calc(170px + env(safe-area-inset-top, 0px));
+    --ss: clamp(18px, 7vw, 29px);
+    gap: 2px;
+  }
+  body:not(.layEdit).all-skill-panels #skLeft,
+  body:not(.layEdit).all-skill-panels #skRight {
+    --ss: clamp(18px, 5vh, 29px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  body:not(.layEdit) #stage .dock {
+    --orb: clamp(38px, 8vw, 62px);
+    --sk: clamp(17px, 5vw, 32px);
+  }
+  body:not(.layEdit) #b-quests,
+  body:not(.layEdit) #b-rank,
+  body:not(.layEdit) #b-map {
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+    width: 30px;
+    height: 30px;
+  }
+  body:not(.layEdit) #b-map { right: 8px !important; }
+  body:not(.layEdit) #b-quests { right: 42px !important; }
+  body:not(.layEdit) #b-rank { right: 76px !important; }
+  body:not(.layEdit) #petRide { bottom: calc(146px + env(safe-area-inset-bottom, 0px)); }
+  body:not(.layEdit) #petTame { bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
+}
