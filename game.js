@@ -2492,6 +2492,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       return ia - ib;
     });
   }
+  var lastBagMarkup;
   function renderChar() {
     $('heroTitle').textContent = 'Инвентарь'; $('heroName').textContent = (S.hname ? S.hname + ' · ' : '') + className() + ' · уровень ' + S.level; $('goldHero').textContent = S.gold; $('bagCount').textContent = S.bag.length + ' / ' + S.bagMax;
     var lr = '';
@@ -2541,7 +2542,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var sg = $('stashGrid'), sh = $('stashHead');
     if (bagFilter === 'stash') { var sc = ''; for (var si = 0; si < STASH_MAX; si++) { var sq = S.stash[si]; sc += sq ? cellHTML(sq, 's:' + si, false) : '<div class="cell empty"></div>'; } sg.innerHTML = sc; sg.hidden = sh.hidden = false; sh.textContent = '☁ Сундук · ' + S.stash.length + ' / ' + STASH_MAX; } else { sg.hidden = sh.hidden = true; sg.innerHTML = ''; }
     if (bagFilter !== 'all' && bagFilter !== 'stash') for (var pe = shown; pe < 12; pe++) cells += '<div class="cell empty"></div>';
-    $('bagGrid').innerHTML = cells;
+    if (cells !== lastBagMarkup) {
+      $('bagGrid').innerHTML = cells;
+      lastBagMarkup = cells;
+    }
     var whites = 0, blues = 0; S.bag.forEach(function (q) { if (!q.lock && q.plus === 0 && q.slot !== 'bagup' && !q.book) { if (q.tier === 0) whites++; if (q.tier <= 1) blues++; } });
     $('selActs').innerHTML = selActsHTML();
     var learnN = S.bag.filter(canLearnBook).length, junkN = junkPreview()[0], bookN = junkPreview(true)[0];
@@ -5801,19 +5805,22 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function artDefK() { return S.art && artOn('def') ? 0.6 : 1; }
   var artImmT = 0;
   function artImmune() { return S.art && artOn('imm') && artImmT % 20 < 5; }
-  var artAuraT = 0, magnetT = 0;
+  var artAuraT = 0, magnetT = 0, magnetIndex = -1;
   function magnetTick(dt) {
-    if (!S.magnetUnlocked || !S.magnetOn || S.dead || !player || !drops.length) return;
+    if (!S.magnetUnlocked || !S.magnetOn || S.dead || !player || !drops.length) { magnetIndex = -1; return; }
     magnetT -= dt; if (magnetT > 0) return; magnetT = 0.08;
-    var radius = 1000000, speed = 12, i, d, dx, dz, dd, step, moved = 0, picked = 0, budget = 18;
-    for (i = drops.length - 1; i >= 0 && budget > 0; i--) {
-      d = drops[i]; if (!d || d.fall > 0 || (!d.gold && !d.chest && !d.item)) continue;
+    var radius = 1000000, speed = 12, d, dx, dz, dd, step, picked = false;
+    var budget = Math.min(18, drops.length);
+    // Продолжаем с предыдущей позиции, даже если часть вещей нельзя подобрать.
+    while (budget-- > 0 && drops.length) {
+      if (magnetIndex < 0 || magnetIndex >= drops.length) magnetIndex = drops.length - 1;
+      d = drops[magnetIndex--]; if (!d || d.fall > 0 || (!d.gold && !d.chest && !d.item)) continue;
       if (!d.gold && !d.chest && typeof bagFull === 'function' && bagFull(d)) continue;
       dx = player.x - d.x; dz = player.z - d.z; dd = Math.hypot(dx, dz);
       if (dd > radius) continue;
-      if (dd <= 1.35) { if (tryPickup(d, true)) { picked++; budget--; } continue; }
+      if (dd <= 1.35) { if (tryPickup(d, true)) picked = true; continue; }
       step = Math.min(dd - 1.1, speed * 0.08); d.x += dx / dd * step; d.z += dz / dd * step; d.y = H(d.x, d.z);
-      if (d.g) d.g.position.set(d.x, d.y, d.z); moved++;
+      if (d.g) d.g.position.set(d.x, d.y, d.z);
     }
     if (picked) refreshAll();
   }
