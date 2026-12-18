@@ -10181,6 +10181,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var anchor = box.querySelector('h2'), after = anchor ? anchor.nextSibling : box.firstChild;
   var frag = document.createDocumentFragment();
   var primary=mk('div','mprimary');take(primary,'mClose');frag.appendChild(primary);
+  // Keep the entry reachable when the legacy HUD tools are hidden.
+  var autoEntry = mk('button', 'btn sm');
+  autoEntry.type = 'button';
+  autoEntry.textContent = 'Авто всё и настройки';
+  autoEntry.onclick = function () {
+    var pop = g('apPop');
+    if (!pop) return;
+    menuEl.hidden = true;
+    S.paused = prePause;
+    pop.hidden = false;
+    apRender();
+  };
+  var autoEntryRow = mk('div', 'crow');
+  autoEntryRow.appendChild(autoEntry);
+  frag.appendChild(autoEntryRow);
   var settings = sec('⚙ Настройки', false);
   var tabs = mk('nav', 'settings-tabs');
   tabs.setAttribute('aria-label', 'Разделы настроек');
