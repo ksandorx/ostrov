@@ -9451,10 +9451,22 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     #ocText { width:100%;min-height:64px;max-height:150px;resize:vertical;line-height:1.35; }
     #ocCountText { grid-column:1/-1;color:#c9b698;font-size:11px; }
     #ocText:focus-visible { outline:2px solid #d6a461;outline-offset:1px; }
-    @media(max-width:540px) {
-      #ocBox .ocCard { height:calc(100vh - 16px);height:calc(100dvh - 16px);padding:8px; }
-      #ocText { max-height:105px; }
+    #ocBox .ocCard > :not(#ocList) { flex-shrink:0; }
+    #ocTabs { flex-wrap:wrap; }
+    #ocList .ocRow { background:transparent;border:0;border-bottom:1px solid #8e6d4440;border-radius:0;margin:0; }
+    #ocList .ocMine { background:#3a2a19; }
+    @media (max-width:600px), (pointer:coarse) and (max-width:900px) {
+      #ocBox { top:var(--oc-top,0px); height:var(--oc-height,100%); bottom:auto;
+        padding:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+          max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+      #ocBox .ocCard { width:100%;height:100%;padding:8px; }
+      #ocBox button { min-height:44px; }
+      #ocList .ocTools button { min-height:36px; }
+      #ocText { min-height:52px;max-height:105px;resize:none; }
       #ocNotice { font-size:11px; }
+      #ocBox.oc-short .ocCard { gap:4px;padding:6px; }
+      #ocBox.oc-short #ocNotice { display:none; }
+      #ocBox.oc-short #ocText { min-height:44px;max-height:58px; }
     }`;
   var joinStyle=document.createElement('style');joinStyle.textContent='#joinToast{position:fixed;z-index:260;top:max(54px,calc(env(safe-area-inset-top,0px) + 52px));right:max(12px,env(safe-area-inset-right,0px));width:min(360px,calc(100vw - 24px));box-sizing:border-box;padding:12px 14px;border:1px solid #c39150;border-radius:12px;background:linear-gradient(145deg,rgba(42,27,19,.97),rgba(17,12,10,.97));color:#f5e5cf;font:14px/1.35 var(--font-body,sans-serif);box-shadow:0 10px 32px #0009,inset 0 1px #fff2}#joinToast[hidden]{display:none}#joinToast .jtTop{display:flex;align-items:center;gap:8px;padding-right:28px;font-weight:700;font-size:16px}#joinToast .jtDot{width:9px;height:9px;flex:none;border-radius:50%;background:#83d17c;box-shadow:0 0 10px #83d17c99}#joinToast .jtClose{position:absolute;right:7px;top:7px;min-width:30px;min-height:30px;padding:0;border:1px solid #9a7045;border-radius:7px;background:#281a13;color:#f5dfbd;cursor:pointer}#joinToast .jtCheck{display:flex;align-items:center;gap:7px;margin-top:8px;padding-top:7px;border-top:1px solid #8e693d66;color:#ead8bd;font-size:12px}#joinToast .jtFoot{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:#b9a58a;font-size:10px}@media(max-width:600px){#joinToast{top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));width:min(340px,calc(100vw - 20px))}}';document.head.appendChild(joinStyle);
   var joinToast=document.createElement('section');joinToast.id='joinToast';joinToast.hidden=true;joinToast.setAttribute('role','status');joinToast.setAttribute('aria-live','polite');joinToast.innerHTML='<button class="jtClose" type="button" aria-label="Скрыть уведомление">✕</button><div class="jtTop"><span class="jtDot"></span><span id="jtTitle"></span></div><div class="jtCheck"><label><input id="jtDisable" type="checkbox"> Не показывать такие уведомления</label></div><div class="jtFoot"><span>Снова включить: Меню → Интерфейс</span><span>8 сек.</span></div>';document.body.appendChild(joinToast);var joinTimer=0;
@@ -9615,6 +9627,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     nextRead = 0;
     pollPresence();
   }
+  var chatViewport = window.visualViewport;
+  function fitChat() {
+    if (box.hidden) return;
+    var height = chatViewport ? chatViewport.height : window.innerHeight;
+    box.style.setProperty('--oc-height', height + 'px');
+    box.style.setProperty('--oc-top', (chatViewport ? chatViewport.offsetTop : 0) + 'px');
+    box.classList.toggle('oc-short', height < 460);
+  }
+  window.addEventListener('resize', fitChat);
+  if (chatViewport) {
+    chatViewport.addEventListener('resize', fitChat);
+    chatViewport.addEventListener('scroll', fitChat);
+  }
   function openSocial(from) {
     if (box.hidden) {
       focusFrom = from;
@@ -9624,6 +9649,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       input.camDrag = false;
       input.camKey = 0;
       box.hidden = false;
+      fitChat();
     }
     if (from === presence) { tab = 'online'; hideJoin(); }
     else if (unread) { tab = 'chat'; markRead(); }
