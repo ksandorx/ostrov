@@ -10944,7 +10944,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var status = panel.querySelector('p'), lobby = panel.querySelector('div');
     var list = lobby.querySelector('div'), canvas = panel.querySelector('canvas');
     var ctx = canvas.getContext('2d'), socket, ownId, activeCode, roster = [], goal, timer;
-    fields[0].value = window.OSTROV_COOP_URL || '';
+    var configRequest;
+    fields[0].value = window.OSTROV_COOP_URL || (location.protocol === 'http:' ? 'ws://' + location.host + '/coop' : '');
     function send(data) {
       if (socket && socket.readyState === 1 && socket.bufferedAmount < 16384) socket.send(JSON.stringify(data));
     }
@@ -10972,7 +10973,25 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       canvas.hidden = lobby.hidden = true;
       clearInterval(timer);
     }
-    open.onclick = function () { showMenu(false); panel.hidden = false; };
+    open.onclick = function () {
+      showMenu(false);
+      panel.hidden = false;
+      if (fields[0].value) { buttons[1].click(); return; }
+      if (configRequest) return;
+      status.textContent = 'Ищем адрес сервера…';
+      configRequest = fetch(new URL('./coop-config.json', location.href), { cache: 'no-cache' })
+        .then(function (response) {
+          if (!response.ok) throw new Error();
+          return response.json();
+        }).then(function (config) {
+          var address = new URL(config.url);
+          if (address.protocol !== 'wss:') throw new Error();
+          if (!fields[0].value) fields[0].value = address.href;
+          if (!panel.hidden && !socket) buttons[1].click();
+        }).catch(function () {
+          if (!socket) status.textContent = 'Публичный сервер комнат ещё не настроен.';
+        }).then(function () { configRequest = null; });
+    };
     buttons[0].onclick = function () { disconnect(); panel.hidden = true; };
     buttons[1].onclick = function () {
       disconnect();
