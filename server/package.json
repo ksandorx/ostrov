@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "scripts": { "start": "node coop.mjs" },
+  "dependencies": { "ws": "^8.18.0" }
+}
