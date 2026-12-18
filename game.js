@@ -9371,7 +9371,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Чат и присутствие. Не меняйте формат запросов без проверки сервера.
 /* Общий чат: автоматическое подключение; системное событие входа показывается отдельно от сообщений. */
 (function(){
-  var endpoint='https://script.google.com/macros/s/AKfycbxZ4ITnYnENb4fMnQ7MsX6UHussaxbjaGtCWvHTxSUJwfIHcXD9VaDny5CvVrKpwn5v4w/exec';
+  var endpoint='https://script.google.com/macros/s/AKfycbwbowChv_XdB8qk8mhDD1q1sZGd8Zga2ol7Ah9hEjBiaVVAh44331FLe_qLSYlDdnjxzA/exec';
   var token='',joined=false,joining=false,tab='online',busy=false,reading=false,wasPaused=false,lastBeat=0,nextRead=0,nextJoinAttempt=0,blocked=[],hiddenMessages=[],pending=null,knownPlayers=null;
   function hex(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,function(x){return ('0'+x.toString(16)).slice(-2);}).join('');}
   try{token=localStorage.getItem('sunset-oc-token')||hex(32);localStorage.setItem('sunset-oc-token',token);joined=localStorage.getItem('sunset-oc-joined')==='1';blocked=JSON.parse(localStorage.getItem('sunset-oc-muted')||'[]');if(!Array.isArray(blocked))blocked=[];hiddenMessages=JSON.parse(localStorage.getItem('sunset-oc-hidden-messages')||'[]');if(!Array.isArray(hiddenMessages))hiddenMessages=[];}catch(e){try{token=hex(32);}catch(ignore){}}
@@ -9706,22 +9706,91 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   /* рейтинг */
   var rb = document.createElement('div'); rb.id = 'rankBox'; rb.hidden = true;
-  rb.innerHTML = '<div class="cbox"><h2>🏆 Рейтинг сил</h2><div id="rankTabs"></div><div id="rankList"></div><div class="crow" style="margin-top:10px"><button class="btn sm go" type="button" id="rankClose">Закрыть</button><button class="btn sm" type="button" id="rankTerms">Условия</button></div></div>';
+  var rankStyle = document.createElement('style');
+  rankStyle.textContent = `
+    #rankBox #rankCbox { box-sizing:border-box;width:min(720px,96vw);padding:16px;
+      max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);
+      display:flex;flex-direction:column;overflow:hidden;
+      background:linear-gradient(145deg,#322218,#17110e 65%);border:1px solid #a87c44; }
+    #rankCbox h2 { margin:0 0 10px;font:700 26px Georgia,serif;color:#f5d493; }
+    #rankTabs { display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px; }
+    #rankTabs button { min-height:32px;border-radius:6px; }
+    #rankTabs button.on { background:#eeb874;color:#26180d;border-color:#ffe0a2; }
+    #rankCbox .rank-caption { margin:6px 0;color:#d9bd94;font-size:12px; }
+    #rankCbox #rankList { min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:4px;
+      scrollbar-color:#a87c44 #251a13; }
+    #rankCbox .rank-podium { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:6px 0 10px; }
+    #rankCbox .rank-leader { min-width:0;padding:10px 8px;display:grid;gap:4px;text-align:center;
+      border:1px solid #a66b49;border-radius:9px;background:linear-gradient(#493025,#281c17);overflow-wrap:anywhere; }
+    #rankCbox .rank-leader.podium-1 { border-color:#d4a554;background:linear-gradient(#59401f,#302119); }
+    #rankCbox .rank-leader.podium-2 { border-color:#9c9b9e;background:linear-gradient(#3f3a38,#25201d); }
+    #rankCbox .rank-medal { font-size:19px; }
+    #rankCbox .rank-leader strong { color:#fff1d2; }
+    #rankCbox .rank-leader small { color:#d5b996; }
+    #rankCbox .rank-leader b { color:#ffdc95;font-variant-numeric:tabular-nums; }
+    #rankCbox .rank-foot { flex:none;margin-top:8px;padding-top:8px;border-top:1px solid #89653e70; }
+    #rankList .rr { margin:4px 0;padding:7px;display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(4em,auto);
+      gap:6px;align-items:center;background:#291c16;border:1px solid #7754366b;border-radius:7px;overflow-wrap:anywhere; }
+    #rankList .rr.podium-1 { border-color:#d4a554;background:#4b331c; }
+    #rankList .rr.podium-2 { border-color:#9c9b9e; }
+    #rankList .rr.podium-3 { border-color:#a66b49; }
+    #rankList .rr.me { box-shadow:inset 3px 0 #e7b365; }
+    #rankList .rv { text-align:right;color:#ffd69b;font-variant-numeric:tabular-nums; }
+    @media(max-width:500px) {
+      #rankBox #rankCbox { padding:9px; }
+      #rankCbox h2 { font-size:21px; }
+      #rankTabs button { font-size:12px; }
+      #rankCbox .rank-podium { gap:4px; }
+      #rankCbox .rank-leader { padding:6px 3px;font-size:12px; }
+    }
+  `;
+  document.head.appendChild(rankStyle);
+  rb.innerHTML = '<div class="cbox" role="dialog" aria-modal="true" aria-labelledby="rankTitle"><h2 id="rankTitle">🏆 Рейтинг сил</h2><div id="rankTabs" aria-label="Показатели рейтинга"></div><div id="rankList"></div><div class="crow rank-foot"><button class="btn sm go" type="button" id="rankClose">Закрыть</button><button class="btn sm" type="button" id="rankTerms">Условия</button></div></div>';
   document.body.appendChild(rb); rb.firstChild.id = 'rankCbox'; if (window.winAdd) window.winAdd('rankCbox', 'Рейтинг', function () { $$('rankClose').click(); });
   var TABS = [['d', 'Глубина', function (v) { return String(v); }], ['l', 'Уровень', function (v) { return String(v); }], ['m', 'Урон', function (v) { return Number(v).toLocaleString('ru'); }], ['t', 'Время', function (v) { v = +v; return v >= 60 ? Math.floor(v / 60) + ' ч ' + (v % 60) + ' мин' : v + ' мин'; }], ['g', 'Врата', function (v) { return 'сложн. ' + v; }], ['zone', 'Путешествие', function (v) { return Math.round(+v) + ' м'; }], ['u', 'Мучение', function (v) { return '💀 ' + (window.__torm ? window.__torm.roman(+v) : v); }]];
   var tab = 'd', data = null, loadT = 0, was = false;
+  TABS.push(['eff', 'Урон за час', function (v) { return Math.round(v).toLocaleString('ru'); }]);
+  function rankValue(row, key) {
+    if (key === 'eff') return +row.t > 0 ? (+row.m || 0) * 60 / +row.t : 0;
+    return +row[key] || 0;
+  }
   var tabsEl = $$('rankTabs');
   TABS.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.textContent = t[1]; b.setAttribute('data-k', t[0]); b.addEventListener('click', function () { tab = t[0]; draw(); }); tabsEl.appendChild(b); });
   function draw() {
-    [].forEach.call(tabsEl.children, function (b) { b.classList.toggle('on', b.getAttribute('data-k') === tab); });
+    [].forEach.call(tabsEl.children, function (b) {
+      var selected = b.getAttribute('data-k') === tab;
+      b.classList.toggle('on', selected);
+      b.setAttribute('aria-pressed',String(selected));
+    });
     var el = $$('rankList');
     if (data === 'err') { el.innerHTML = '<div id="rankMsg">Рейтинг сейчас недоступен (нет сети или связь с таблицей закрыта). Попробуй позже.</div>'; return; }
     if (!data) { el.innerHTML = '<div id="rankMsg">Загрузка…</div>'; return; }
     var f = TABS.filter(function (t) { return t[0] === tab; })[0], me = (S.hname || '').toLowerCase();
-    var best = {}; data.forEach(function (r) { if (!r.n || !(+r[tab] > 0)) return; var k = String(r.n).toLowerCase().trim(); if (!best[k] || +r[tab] > +best[k][tab]) best[k] = r; });
-    var rows = Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return b[tab] - a[tab]; }).slice(0, 100);
+    var best = Object.create(null);
+    data.forEach(function (r) {
+      if (!r.n || rankValue(r,tab) <= 0) return;
+      var k = String(r.n).toLowerCase().trim();
+      if (!best[k] || rankValue(r,tab) > rankValue(best[k],tab)) best[k] = r;
+    });
+    var rows = Object.keys(best).map(function (k) { return best[k]; }).sort(function (a,b) {
+      return rankValue(b,tab) - rankValue(a,tab);
+    }).slice(0,100);
     if (!rows.length) { el.innerHTML = '<div id="rankMsg">Пока здесь пусто. Игроков пока нет. Играй: ты можешь стать первым!</div>'; return; }
-    el.innerHTML = rows.map(function (r, i) { return '<div class="rr' + (me && String(r.n).toLowerCase() === me ? ' me' : '') + '"><span class="rn">' + (i + 1) + '</span><span>' + esc(r.n) + '<span class="rc">' + esc(r.c || '') + ' · ур. ' + (+r.l || 0) + '</span></span><span class="rv">' + f[2](r[tab]) + '</span></div>'; }).join('');
+    var leaders = rows.slice(0,3).map(function(r,i) {
+      return '<div class="rank-leader podium-' + (i+1) + '"><span class="rank-medal" aria-label="Место ' +
+        (i+1) + '">' + ['🥇','🥈','🥉'][i] + '</span><strong>' + esc(r.n) + '</strong><small>' +
+        esc(r.c || '') + ' · ур. ' + (+r.l || 0) + '</small><b>' + f[2](rankValue(r,tab)) + '</b></div>';
+    }).join('');
+    el.innerHTML = '<div class="rank-caption">Топ 100 · ' + f[1] +
+      (tab === 'eff' ? ' · максимальный удар ÷ часы игры' : '') + '</div>' +
+      '<div class="rank-podium">' + leaders + '</div>' +
+      rows.slice(3).map(function (r, i) {
+        var cls = 'rr' + (me && String(r.n).toLowerCase() === me ? ' me' : '');
+        return '<div class="' + cls + '"><span class="rn">' + (i + 4) + '</span><span>' +
+          esc(r.n) + '<span class="rc">' + esc(r.c || '') + ' · ур. ' + (+r.l || 0) +
+          '</span></span><span class="rv">' + f[2](rankValue(r,tab)) + '</span></div>';
+      }).join('');
+    el.scrollTop = 0;
   }
   function load() {
     if (data && data !== 'err' && Date.now() - loadT < 60000) { draw(); return; }
@@ -10015,7 +10084,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else h += '<small>Обычная игра на острове.</small>';
     return h;
   }
-  function inject() { if (!mb || mb.hidden) return; var b = mb.querySelector('#tormBox'); var inner = mb.firstElementChild; if (!inner) return; if (!b) { b = document.createElement('div'); b.id = 'tormBox'; inner.appendChild(b); } var h = block(); if (b._h !== h) { b.innerHTML = h; b._h = h; } }
+  function inject() {
+    if (!mb || mb.hidden) return;
+    var inner = mb.firstElementChild;
+    if (!inner) return;
+    var b = inner.querySelector('#tormBox');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'tormBox';
+      inner.insertBefore(b,inner.firstChild);
+    }
+    var h = block();
+    if (b._h !== h) { b.innerHTML = h; b._h = h; }
+  }
   if (mb) {
     new MutationObserver(function () { inject(); }).observe(mb, { childList: true, subtree: false, attributes: true, attributeFilter: ['hidden'] });
     mb.addEventListener('click', function (e) {
