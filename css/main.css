@@ -580,6 +580,22 @@ body .skill, body .skill.empty { padding: 0; }
   body.show-extra-skills .skstrip.side .skill.empty, body.show-extra-skills .skstrip.side .skill.empty-extra { display: grid; }
 }
 body:not(.layEdit) > .laybar { display: none !important; }
+/* Явный режим четырёх панелей поверх компактной раскладки. */
+body.all-skill-panels #skTop { display: flex !important; top: 96px; }
+body.all-skill-panels #skLeft,
+body.all-skill-panels #skRight {
+  display: grid !important;
+  grid-template-columns: repeat(2, var(--ss));
+  grid-auto-rows: var(--ss);
+  margin-left: 0;
+  top: 40%;
+  bottom: auto;
+  transform: none;
+}
+body.all-skill-panels #skLeft { left: 8px; right: auto; }
+body.all-skill-panels #skRight { left: auto; right: 8px; }
+body.all-skill-panels .skstrip { --ss: clamp(24px, 8vw, 36px); }
+body.all-skill-panels .skstrip .skill.empty:not([hidden]) { display: grid; }
 /* v232: стандартная раскладка умений для ПК */
 @media (min-width: 701px) and (pointer: fine) {
   .skstrip.side { display: grid; grid-template-columns: repeat(5, var(--ss)); grid-auto-flow: row; grid-auto-rows: var(--ss); flex-direction: initial; gap: 5px; }
