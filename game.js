@@ -3564,6 +3564,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (g.hp <= 0) killGoblin(g);
   }
   var drops = [], bolts = [];
+  function compactLootEffects() { return NOFX || LITE || isMobile || drops.length > 24; }
   var DCOL = [0xf2f2f2, 0x5aa0ff, 0xffe14a, 0x4be06a, 0xff8a2a, 0xc070ff, 0xffe9a0];
   var DG = { sack: new THREE.SphereGeometry(0.3, 10, 8), tie: new THREE.ConeGeometry(0.12, 0.26, 6), beam: new THREE.CylinderGeometry(0.1, 0.16, 3.6, 8, 1, true), hit: new THREE.SphereGeometry(1.0, 8, 6) };
   var DM = [], dropHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
@@ -3593,7 +3594,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var d = { g: g, item: item, x: px, z: pz, y: py, tag: tag, ph: Math.random() * 6, age: 0, beam: beam, glow: glow };
     hit.userData.dropRef = d; tag.addEventListener('click', function (ev) { ev.stopPropagation(); if (S.paused || transitioning) return; sfxInit(); player.target = null; player.pending = d; player.dest = { x: d.x, z: d.z }; });
     drops.push(d);
-    if (t >= 3) addRing(px, py, pz, DCOL[t], 2.4, 0.8);
+    if (t >= 3 && !compactLootEffects()) addRing(px, py, pz, DCOL[t], 2.4, 0.8);
     if (item.book) { tag.classList.add('book'); }
     if (drops.length > 70) { var rd = drops.filter(function (q) { return !q.gold && !q.chest && !q.item.book && q.item.slot !== 'bagup' && q.item.tier < 3; })[0]; if (rd) { var oldGold=sellPrice(rd.item); S.gold+=oldGold; S.tele.skipGold=(S.tele.skipGold||0)+oldGold; saveDirty=true; removeDrop(rd); } }
   }
@@ -3619,7 +3620,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function openChest(d) {
     if (d.tut && window.tutChestOpen) { window.tutChestOpen(d); return; }
     var dp = LV.depth, r = d.rar || 0, n = r + 1 + (r >= 3 ? r - 2 : 0), i; try { say('chest'); } catch (eS) {}
-    addRing(d.x, d.y, d.z, RCOLN[SK_RCI[r]], 2.2 + r * 0.4, 0.6); sfx('level');
+    if (!compactLootEffects()) addRing(d.x, d.y, d.z, RCOLN[SK_RCI[r]], 2.2 + r * 0.4, 0.6);
+    sfx('level');
     for (i = 0; i < n; i++) spawnDrop(d.x, d.z, genItem(randSlot(), dropPower(dp, 3 + r * 2) + (i === 0 ? 1 + r : 0), { luck: (dp - 1) * 0.12 + 1.5 + r * 1.2, minAff: i === 0 ? 1 + (r > 2 ? 1 : 0) + (r > 3 ? 1 : 0) : (r > 2 && i < 3 ? 1 : 0) }));
     buffDrop(0.45 + r * 0.15, 1 + r);
     spawnGoldDrop(d.x, d.z, (30 + dp * 22 + Math.random() * 35) * (1 + r * 1.5));
@@ -3649,6 +3651,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (drops.length > 20 && dropTagTime < 0.05) return;
     dt = dropTagTime;
     dropTagTime = 0;
+    var compact = compactLootEffects(), labels = null;
+    if (compact) {
+      labels = new Set(drops.map(function (d) {
+        var dx = d.x - player.x, dz = d.z - player.z;
+        var distance = dx * dx + dz * dz;
+        var priority = d.tut ? 900 : (d.chest || (!d.gold && d.item && d.item.tier >= 4)) ? 100 : 0;
+        return { drop: d, distance: distance, score: distance - priority };
+      }).filter(function (entry) {
+        return entry.distance <= 900;
+      }).sort(function (a, b) {
+        return a.score - b.score;
+      }).slice(0, NOFX || LITE || isMobile ? 6 : 12).map(function (entry) { return entry.drop; }));
+    }
     for (var i = 0; i < drops.length; i++) {
       var d = drops[i]; d.age += dt;
       if (d.goldPile && d.age - dt < 0.48) {
@@ -3663,12 +3678,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var dx = d.x - player.x, dz = d.z - player.z;
       var near = dx * dx + dz * dz <= 900;
       d.g.visible = near;
-      if (!near) {
+      var showLabel = near && (!compact || labels.has(d));
+      var showEffects = near && (!compact || (!NOFX && !LITE && !isMobile && showLabel && !d.gold && (d.chest || d.item.tier >= 4)));
+      d.beam.visible = d.glow.visible = showEffects;
+      if (!showLabel) {
         if (d.tag.style.visibility !== 'hidden') d.tag.style.visibility = 'hidden';
         continue;
       }
-      d.beam.material.opacity = 0.32 + Math.sin(t * 3 + d.ph) * 0.08;
-      if (!d.chest) d.g.rotation.y += dt * (d.gold ? 0.25 : 0.6); d.glow.material.opacity = 0.75 + Math.sin(t * 4 + d.ph) * 0.15;
+      if (!compact) {
+        d.beam.material.opacity = 0.32 + Math.sin(t * 3 + d.ph) * 0.08;
+        if (!d.chest) d.g.rotation.y += dt * (d.gold ? 0.25 : 0.6);
+        d.glow.material.opacity = 0.75 + Math.sin(t * 4 + d.ph) * 0.15;
+      }
       placeTag(d.tag, d.x, d.y + 1.7, d.z, 30);
     }
   }
@@ -3678,9 +3699,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (d.gold) {
       var gn = d.item.gold; S.gold += gn; saveDirty = true; sfx('gold');
       floatText(d.x, d.y + 1.2, d.z, '+' + gn + ' з.', '#f2cd6a', 16);
-      addRing(d.x, d.y, d.z, 0xffcf5c, 1.5, 0.4); removeDrop(d); if (!quiet) refreshAll(); return true;
+      if (!compactLootEffects()) addRing(d.x, d.y, d.z, 0xffcf5c, 1.5, 0.4);
+      removeDrop(d); if (!quiet) refreshAll(); return true;
     }
-    if (pickupItem(d.item)) { addRing(d.x, d.y, d.z, DCOL[d.item.tier], 1.4, 0.4); removeDrop(d); if (!quiet) refreshAll(); return true; }
+    if (pickupItem(d.item)) { if (!compactLootEffects()) addRing(d.x, d.y, d.z, DCOL[d.item.tier], 1.4, 0.4); removeDrop(d); if (!quiet) refreshAll(); return true; }
     return false;
   }
   function giveGold(x, y, z, n) {
@@ -3736,7 +3758,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       goldPile: pile, goldFromX: x - px, goldFromZ: z - pz };
     hit.userData.dropRef = d;
     tag.addEventListener('click', function (ev) { ev.stopPropagation(); if (S.paused || transitioning) return; sfxInit(); player.target = null; player.pending = d; player.dest = { x: d.x, z: d.z }; });
-    drops.push(d); addRing(px, py, pz, 0xffcf5c, 1.8, 0.5); sfx('goldDrop');
+    drops.push(d); if (!compactLootEffects()) addRing(px, py, pz, 0xffcf5c, 1.8, 0.5); sfx('goldDrop');
     return d;
   }
   function dropItem(g, luck, delay) {
@@ -5957,9 +5979,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     arenaMod.hidden = false;
   }
   function gateMaybe(force) {
-    gateClear(); if (!LV || LV.arena || ARENA_REQ || (!force && (LV.depth < 2 || isDragonDepth(LV.depth) || LV.depth === arenaLastFrom || Math.random() > 0.18))) return;
-    for (var k = 0; k < 120; k++) {
-      var x = (Math.random() - 0.5) * (HALF * 2 - 16), z = (Math.random() - 0.5) * (HALF * 2 - 16);
+    gateClear();
+    if (!LV || LV.arena || ARENA_REQ) return;
+    var permanent = LV.depth === 10;
+    if (!force && !permanent && (LV.depth < 2 || isDragonDepth(LV.depth) || LV.depth === arenaLastFrom || Math.random() > 0.18)) return;
+    for (var k = 0; k < (permanent && !force ? 480 : 120); k++) {
+      var x, z;
+      if (permanent && !force) {
+        var angle = k * 2.39996323, distance = 16 + k * 0.12;
+        x = HERO0.x + Math.cos(angle) * distance;
+        z = HERO0.z + Math.sin(angle) * distance;
+        if (Math.abs(x) > HALF - 8 || Math.abs(z) > HALF - 8) continue;
+      } else {
+        x = (Math.random() - 0.5) * (HALF * 2 - 16);
+        z = (Math.random() - 0.5) * (HALF * 2 - 16);
+      }
       if (force) { var fa = Math.random() * 6.283, fr = 16 + Math.random() * 10; x = player.x + Math.cos(fa) * fr; z = player.z + Math.sin(fa) * fr; }
       if (!canStand(x, z) || hAt0(x, z) <= P.walkMin + 0.4 || slopeAt(x, z) > 0.5 || obsBlocked(x, z, 2.5)) continue;
       if (Math.hypot(x - FIRE.x, z - FIRE.z) < 14 || Math.hypot(x - HERO0.x, z - HERO0.z) < 12) continue;
