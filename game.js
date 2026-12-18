@@ -9695,7 +9695,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function send(force) {
     if (R.terms !== TERMS_V) return;
     var d = stats(); if (!d.nick || window.nickBad(d.nick)) return;
-    var sig = [d.nick, d.cls, d.lvl, d.depth, d.dmg, d.gate, d.tor, Math.floor(d.mins / 5)].join('|'); if (!force && sig === lastSig) return; lastSig = sig; save();
+    d['золото'] = Number.isFinite(S.gold) ? Math.max(0, Math.floor(S.gold)) : 0;
+    var sig = [d.nick, d.cls, d.lvl, d.depth, d.dmg, d.gate, d.tor, d['золото'], Math.floor(d.mins / 5)].join('|'); if (!force && sig === lastSig) return; lastSig = sig; save();
     try { fetch(URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d), keepalive: true }).catch(function () {}); } catch (e) {}
   }
   setTimeout(function () { send(); }, 45000);
@@ -9803,6 +9804,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var TABS = [['d', 'Глубина', function (v) { return String(v); }], ['l', 'Уровень', function (v) { return String(v); }], ['m', 'Урон', function (v) { return Number(v).toLocaleString('ru'); }], ['t', 'Время', function (v) { v = +v; return v >= 60 ? Math.floor(v / 60) + ' ч ' + (v % 60) + ' мин' : v + ' мин'; }], ['g', 'Врата', function (v) { return 'сложн. ' + v; }], ['zone', 'Путешествие', function (v) { return Math.round(+v) + ' м'; }], ['u', 'Мучение', function (v) { return '💀 ' + (window.__torm ? window.__torm.roman(+v) : v); }]];
   var tab = 'd', data = null, loadT = 0, was = false;
   TABS.push(['eff', 'Урон за час', function (v) { return Math.round(v).toLocaleString('ru'); }]);
+  TABS.push(['золото', 'Золото', function (v) { return v.toLocaleString('ru') + ' з.'; }]);
   function rankValue(row, key) {
     if (key === 'eff') return +row.t > 0 ? (+row.m || 0) * 60 / +row.t : 0;
     return +row[key] || 0;
@@ -9828,14 +9830,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var rows = Object.keys(best).map(function (k) { return best[k]; }).sort(function (a,b) {
       return rankValue(b,tab) - rankValue(a,tab);
     }).slice(0,100);
-    if (!rows.length) { el.innerHTML = '<div id="rankMsg">Пока здесь пусто. Игроков пока нет. Играй: ты можешь стать первым!</div>'; return; }
+    if (!rows.length) { el.innerHTML = '<div id="rankMsg">' + (tab === 'золото' ? 'Пока нет данных о золоте. Они появятся после отправки результатов из обновлённой игры.' : 'Пока здесь пусто. Игроков пока нет. Играй: ты можешь стать первым!') + '</div>'; return; }
     var leaders = rows.slice(0,3).map(function(r,i) {
       return '<div class="rank-leader podium-' + (i+1) + '"><span class="rank-medal" aria-label="Место ' +
         (i+1) + '">' + ['🥇','🥈','🥉'][i] + '</span><strong>' + esc(r.n) + '</strong><small>' +
         esc(r.c || '') + ' · ур. ' + (+r.l || 0) + '</small><b>' + f[2](rankValue(r,tab)) + '</b></div>';
     }).join('');
     el.innerHTML = '<div class="rank-caption">Топ 100 · ' + f[1] +
-      (tab === 'eff' ? ' · максимальный удар ÷ часы игры' : '') + '</div>' +
+      (tab === 'eff' ? ' · максимальный удар ÷ часы игры' : tab === 'золото' ? ' · по последнему отправленному балансу' : '') + '</div>' +
       '<div class="rank-podium">' + leaders + '</div>' +
       rows.slice(3).map(function (r, i) {
         var cls = 'rr' + (me && String(r.n).toLowerCase() === me ? ' me' : '');
