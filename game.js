@@ -2116,8 +2116,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (!p.sell || !gearItem(q) || q.lock || q.plus !== 0 ||
         p.tiers.indexOf(q.tier) < 0 || p.groups.indexOf(gearGroup(q)) < 0) return false;
     var unusableOff = q.slot === 'off' && eq.weapon && !offOk(eq.weapon,q);
-    // Парное оружие можно носить в правой руке, поэтому оставляем его для сравнения.
-    if (p.sellUnusable && unusableOff && otOf(q).kind !== 'dual') return true;
+    if (unusableOff) {
+      if (!p.sellUnusable) return false;
+      if (otOf(q).kind !== 'dual') return true;
+      // Парный меч может заменить двуручный в правой руке.
+      var gap = itemScore(eq.weapon) - itemScore(toWeapon(Object.assign({}, q)));
+      return gap > 0 && (p.closeScores || gap >= AUTO_JUNK_GAP);
+    }
     var cur = eq[eqKeyFor(q,eq,true)];
     if (!cur || itemScore(q) >= itemScore(cur)) return false;
     if (!p.closeScores && itemScore(cur) - itemScore(q) < AUTO_JUNK_GAP) return false;
@@ -2423,6 +2428,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function diffTxt(d, u) { if (!d) return '<span class="eq">=</span>'; return '<span class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲ +' : '▼ ') + fnum(d) + (u || '') + '</span>'; }
   function detailHTML(it, id, preview) {
     var bagItem = id.indexOf('b:') === 0 || id.indexOf('s:') === 0 || id.indexOf('shop:') === 0, cur = bagItem ? eqCur(it) : null, c = RCOL[it.tier];
+    var blockedOff = bagItem && it.slot === 'off' && !offOk(S.eq.weapon, it);
     if (it.slotBook) return '<div class="detail" style="--rc:' + c + '"><div class="dh"><div class="cell big" style="--rc:' + c + '">' + (invArt(it) || icon('book', c)) + '</div><div><div class="nm">Книга новой ячейки</div><div class="sub">Редкость ' + RAR[it.tier] + '</div></div></div><p style="margin:6px 0">Открывает одну новую ячейку для навыка. Сейчас открыто ' + S.slotMax + ' из 40.</p><p class="note" style="margin:0">' + (S.slotMax >= 40 ? 'Все ячейки открыты. Лишние книги можно продать через «Продать хлам».' : 'Нажмите «Открыть ячейку», чтобы навсегда расширить панель навыков.') + '</p></div>';
     if (it.book) {
       var bdef = skDef(it.sid, it.rar || 0), have = S.skills[it.sid];
@@ -2433,7 +2439,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     h += '<div class="ratingLine" title="Основная характеристика с заточкой, тип и дополнительные свойства. Без бонуса комплекта.">Рейтинг ' + itemScore(it) +
       (cur ? ' · ' + diffTxt(itemScore(it)-itemScore(cur),'') : '') + '</div>';
     if (isEquipBook(it)) h += '<p class="note">Экипировка: этот фолиант надевается и не изучает навык.</p>';
-    h += '<table class="cmp"><tr><td>' + pLabel(it.slot, it) + '</td><td><b>' + effVal(it) + pUnit(it.slot) + '</b></td>' + (bagItem ? '<td>' + (cur ? diffTxt(effVal(it) - effVal(cur), pUnit(it.slot)) : '<span class="up">новый слот</span>') + '</td>' : '') + '</tr>';
+    if (blockedOff) h += '<p class="note">Двуручное оружие занимает левую руку.</p>';
+    h += '<table class="cmp"><tr><td>' + pLabel(it.slot, it) + '</td><td><b>' + effVal(it) + pUnit(it.slot) + '</b></td>' + (bagItem ? '<td>' + (blockedOff ? '—' : cur ? diffTxt(effVal(it) - effVal(cur), pUnit(it.slot)) : '<span class="up">новый слот</span>') + '</td>' : '') + '</tr>';
     it.aff.forEach(function (a) { var d = a.v - (cur ? affOf(cur, a.k) : 0); h += '<tr><td>' + AFX[a.k].n + '</td><td><b>+' + a.v + AFX[a.k].u + '</b></td>' + (bagItem ? '<td>' + diffTxt(Math.round(d * 10) / 10, AFX[a.k].u) + '</td>' : '') + '</tr>'; });
     if (bagItem && cur) cur.aff.forEach(function (a) { if (!affOf(it, a.k)) h += '<tr><td>' + AFX[a.k].n + '</td><td>—</td><td>' + diffTxt(-a.v, AFX[a.k].u) + '</td></tr>'; });
     h += '</table>';
@@ -2537,7 +2544,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!bfOk(b)) continue;
       shown++;
       var cur = eqCur(b);
-      cells += cellHTML(b, 'b:' + bagIndex, gearItem(b) && (!cur || itemScore(b) > itemScore(cur)));
+      cells += cellHTML(b, 'b:' + bagIndex, gearItem(b) && (b.slot !== 'off' || offOk(S.eq.weapon, b)) && (!cur || itemScore(b) > itemScore(cur)));
     }
     var sg = $('stashGrid'), sh = $('stashHead');
     if (bagFilter === 'stash') { var sc = ''; for (var si = 0; si < STASH_MAX; si++) { var sq = S.stash[si]; sc += sq ? cellHTML(sq, 's:' + si, false) : '<div class="cell empty"></div>'; } sg.innerHTML = sc; sg.hidden = sh.hidden = false; sh.textContent = '☁ Сундук · ' + S.stash.length + ' / ' + STASH_MAX; } else { sg.hidden = sh.hidden = true; sg.innerHTML = ''; }
