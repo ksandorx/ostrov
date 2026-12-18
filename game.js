@@ -4489,7 +4489,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   /* ---- помощники ---- */
   function skRing(x, y, z, col, r, dur) {
-    if (compactLootEffects() || (LV && LV.arena)) {
+    if (compactLootEffects() || arenaLightEffects()) {
       if (fxList.length >= 6) return;
       addRing(x, y, z, col, r, dur);
       return;
@@ -4522,6 +4522,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (var i = 0; i <= n; i++) { var k = i / n; skSpark(lerp(x1, x2, k), lerp(y1, y2, k), lerp(z1, z2, k), col, size, dur, 0); }
   }
   function skBurst(x, y, z, col, r, n) {
+    if (arenaLightEffects()) n = Math.min(n, 3);
     for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, rr = Math.random() * r; skSpark(x + Math.cos(a) * rr, y + 0.3, z + Math.sin(a) * rr, col, 0.9 + Math.random() * 0.9, 0.5 + Math.random() * 0.4, 2 + Math.random() * 3); }
   }
   function skBase(lv) { return baseDmg() * (S.skPow || 1) * skLvK(lv) * (S.rage > 0 ? 1.5 : 1) * (S.mightT > 0 ? 1 + S.mightK : 1); }
@@ -6027,6 +6028,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
   }
   function arenaEnter(mx) { if (transitioning) return; ARENA_REQ = { from: LV.depth, wave: 1, max: mx || 30, dif: ARENA_DIF }; player.dest = null; player.target = null; sfx('portal'); startLevel(LV.depth, false); }
+  function arenaLightEffects() { return !!(LV && LV.arena); }
   function arenaBegin() {
     ARENA = ARENA_REQ; ARENA_REQ = null; ARENA.state = 'fight'; ARENA.spawnT = 0; ARENA.over = false; ARENA.kills = 0; arenaWaveInit();
     LV.arena = true; LV.bossSpawned = true; LV.clearedN = LV.n; gateClear();
@@ -8832,6 +8834,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     sun.position.copy(sun.target.position).addScaledVector(sunDirNow, 120);
     if (playerLight) playerLight.position.y = 2.2 * heroScale();
     placeCamera();
+    sun.castShadow = renderer.shadowMap.enabled && !arenaLightEffects();
     perfMid(); renderer.render(scene, camera); perfGpu();
 
     updateHud(dt); perfEnd();
