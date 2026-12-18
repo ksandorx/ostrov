@@ -10892,4 +10892,109 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   };
 })();
 
+// ===== coop =====
+  // Отдельная сетевая площадка: координаты комнаты не входят в сохранение героя.
+  (function () {
+    var closeMenu = $('mClose');
+    var open = closeMenu.cloneNode(false);
+    open.id = 'coopOpen';
+    open.textContent = 'Играть вместе';
+    closeMenu.parentNode.insertBefore(open, closeMenu);
+    var panel = document.createElement('section');
+    panel.hidden = true;
+    panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#142522;color:white;padding:12px;overflow:auto;box-sizing:border-box';
+    panel.innerHTML = '<button type="button" class="btn">Выйти</button> <input aria-label="Адрес сервера" placeholder="wss://сервер/coop"> <button type="button" class="btn">Подключиться</button><p role="status"></p><div hidden><button type="button" class="btn">Открытая комната</button> <button type="button" class="btn">Комната по коду</button> <input aria-label="Код комнаты" placeholder="Код комнаты" maxlength="16"> <button type="button" class="btn">Войти</button> <button type="button" class="btn">Список комнат</button><div></div></div><canvas hidden width="640" height="360" aria-label="Площадка. Нажмите, чтобы переместиться" style="width:100%;max-width:900px;touch-action:none"></canvas>';
+    document.body.appendChild(panel);
+    var buttons = panel.querySelectorAll('button'), fields = panel.querySelectorAll('input');
+    var status = panel.querySelector('p'), lobby = panel.querySelector('div');
+    var list = lobby.querySelector('div'), canvas = panel.querySelector('canvas');
+    var ctx = canvas.getContext('2d'), socket, ownId, activeCode, roster = [], goal, timer;
+    fields[0].value = window.OSTROV_COOP_URL || '';
+    function send(data) {
+      if (socket && socket.readyState === 1 && socket.bufferedAmount < 16384) socket.send(JSON.stringify(data));
+    }
+    function roomAction(type, code, isPublic) {
+      send({ type: type, code: code, public: isPublic,
+        level: S ? S.level : 1,
+        depth: LV ? LV.depth : 1 });
+    }
+    function draw() {
+      if (!activeCode || !ctx) return;
+      ctx.fillStyle = '#294637';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      roster.forEach(function (p) {
+        ctx.fillStyle = p.id === ownId ? '#f5cb70' : '#9ee4fa';
+        ctx.beginPath();
+        ctx.arc(p.x * canvas.width, p.y * canvas.height, 9, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    function disconnect() {
+      if (socket) socket.close();
+      socket = null;
+      activeCode = ownId = goal = null;
+      roster = [];
+      canvas.hidden = lobby.hidden = true;
+      clearInterval(timer);
+    }
+    open.onclick = function () { showMenu(false); panel.hidden = false; };
+    buttons[0].onclick = function () { disconnect(); panel.hidden = true; };
+    buttons[1].onclick = function () {
+      disconnect();
+      try {
+        var url = new URL(fields[0].value.trim());
+        if (url.protocol !== 'wss:' && url.protocol !== 'ws:') throw new Error();
+        socket = new WebSocket(url.href);
+      } catch (e) { status.textContent = 'Укажи адрес сервера комнаты.'; return; }
+      var current = socket;
+      status.textContent = 'Подключение…';
+      current.onopen = function () { if (socket === current) { lobby.hidden = false; status.textContent = 'Создай комнату или войди к другу.'; } };
+      current.onclose = function () { if (socket === current) { disconnect(); status.textContent = 'Связь с комнатой закрыта.'; } };
+      current.onmessage = function (event) {
+        if (socket !== current) return;
+        var data;
+        try { data = JSON.parse(event.data); } catch (e) { return; }
+        if (data.type === 'joined') {
+          activeCode = data.code;
+          ownId = data.id;
+          lobby.hidden = true;
+          canvas.hidden = false;
+          timer = setInterval(function () {
+            var p = roster.find(function (item) { return item.id === ownId; });
+            if (!p || !goal) return;
+            var dx = goal.x - p.x, dy = goal.y - p.y, distance = Math.hypot(dx, dy);
+            if (distance < 0.003) { goal = null; return; }
+            var step = Math.min(1, 0.025 / distance);
+            send({ type: 'move', x: p.x + dx * step, y: p.y + dy * step });
+          }, 100);
+        }
+        if (data.type === 'state' && data.code === activeCode) {
+          roster = data.players;
+          status.textContent = roster.length + '/4 · Код ' + activeCode + ' · Глубина группы ' + data.depth;
+          draw();
+        }
+        if (data.type === 'error') status.textContent = data.message;
+        if (data.type === 'list') {
+          list.textContent = data.rooms.length ? '' : 'Открытых комнат пока нет.';
+          data.rooms.forEach(function (room) {
+            var button = document.createElement('button');
+            button.className = 'btn';
+            button.textContent = 'Войти · ' + room.count + '/4';
+            button.onclick = function () { roomAction('join', room.code); };
+            list.appendChild(button);
+          });
+        }
+      };
+    };
+    buttons[2].onclick = function () { roomAction('create', '', true); };
+    buttons[3].onclick = function () { roomAction('create', '', false); };
+    buttons[4].onclick = function () { roomAction('join', fields[1].value.trim().toLowerCase()); };
+    buttons[5].onclick = function () { send({ type: 'list' }); };
+    canvas.addEventListener('pointerdown', function (e) {
+      var rect = canvas.getBoundingClientRect();
+      function bound(n) { return Math.max(0.03, Math.min(0.97, n)); }
+      goal = { x: bound((e.clientX - rect.left) / rect.width), y: bound((e.clientY - rect.top) / rect.height) };
+    });
+  })();
+
 })();
