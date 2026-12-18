@@ -541,6 +541,38 @@
 // Декорации, рельеф, лагеря, шахта и порталы. Высота поверхности связана с движением.
   /* ================= ПРЕДМЕТЫ ОКРУЖЕНИЯ: всё на инстансах ================= */
   var worldRoot = null, worldDisposables = [];
+  function shapeScenery(geometry, kind, height) {
+    var vertices = geometry.attributes.position;
+    for (var i = 0; i < vertices.count; i++) {
+      var x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i);
+      var angle = Math.atan2(z, x);
+      if (Math.abs(x) + Math.abs(z) < 0.00001) angle = 0;
+      if (kind === 'pine') {
+        var taper = y / height + 0.5;
+        var edge = 1 + (0.13 * Math.cos(angle * 5) + 0.07 * Math.sin(angle * 3)) * (1 - taper);
+        vertices.setXYZ(i, x * edge + height * 0.09 * taper * taper,
+          y + Math.hypot(x, z) * Math.sin(angle * 3) * 0.12, z * edge);
+      } else {
+        var grain = 1 + 0.11 * Math.sin(x * 5 + y * 3 - z * 4) + 0.06 * Math.cos(z * 6 + y * 4);
+        vertices.setXYZ(i, x * grain, y * grain, z * grain);
+      }
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+  function grassTuft() {
+    var points = [];
+    for (var blade = 0; blade < 3; blade++) {
+      var angle = blade * 2.4, x = Math.cos(angle), z = Math.sin(angle);
+      var width = 0.06, height = 0.38 + blade * 0.04;
+      points.push(-z * width, 0, x * width, z * width, 0, -x * width,
+        x * 0.14, height, z * 0.14);
+    }
+    var geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.computeVertexNormals();
+    return geometry;
+  }
   function gGeo(g, a) {
     if (g === 'cyl') return new THREE.CylinderGeometry(a[0], a[1], a[2], a[3] || 6);
     if (g === 'cone') return new THREE.ConeGeometry(a[0], a[1], a[2] || 6);
@@ -638,6 +670,10 @@
     if (!spots.length) return 0;
     K.parts.forEach(function (pt) {
       var geo = gGeo(pt.g, pt.a);
+      var leafyCone = pt.g === 'cone' && (kind === 'pine' || kind === 'pine2' || kind === 'snowpine');
+      if (leafyCone || pt.g === 'ico' || pt.g === 'dod') {
+        shapeScenery(geo, leafyCone ? 'pine' : 'organic', pt.a[1]);
+      }
       var mat = pt.glow ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: pt.r !== undefined ? pt.r : 0.9, metalness: pt.m || 0, flatShading: false });
       var im = mkInst(geo, mat, spots.length); im.userData.gk = 'prop'; var colors = (pt.col || [0x888888]).map(colObj);
       im.castShadow = !pt.glow; im.receiveShadow = true;
@@ -660,13 +696,13 @@
   function buildCover() {
     var b = P.b, cv = b.cover, n = Math.round(cv.n * 0.21 * (HALF * HALF / 1764) * (P.largeRegion ? 0.5 : 1) * (isMobile ? 0.55 : 1)), geo, mat, glow = cv.glow || cv.kind === 'blade' || cv.kind === 'ember';
     var cols, sy = [0.8, 1.6], s = [0.7, 1.7];
-    if (cv.kind === 'grass') { geo = new THREE.ConeGeometry(0.07, 0.5, 4); geo.translate(0, 0.22, 0); cols = cv.cols || [0x4f9a3a, 0x5aa83f, 0x3f8a3a, 0x68b042, 0x4a8a34]; glow = false; }
+    if (cv.kind === 'grass') { geo = grassTuft(); cols = cv.cols || [0x4f9a3a, 0x5aa83f, 0x3f8a3a, 0x68b042, 0x4a8a34]; glow = false; }
     else if (cv.kind === 'pebble') { geo = new THREE.DodecahedronGeometry(0.2, 0); cols = cv.cols; sy = [0.5, 0.9]; s = [0.6, 1.6]; glow = false; }
     else if (cv.kind === 'blade') { geo = new THREE.ConeGeometry(0.05, 0.75, 4); geo.translate(0, 0.3, 0); cols = cv.cols; }
     else if (cv.kind === 'shard') { geo = new THREE.OctahedronGeometry(0.13, 0); geo.translate(0, 0.12, 0); cols = cv.cols; sy = [1.4, 2.8]; }
     else if (cv.kind === 'ember') { geo = new THREE.OctahedronGeometry(0.1, 0); geo.translate(0, 0.05, 0); cols = cv.cols; sy = [0.9, 1.6]; }
     else { geo = new THREE.CylinderGeometry(0.04, 0.05, 0.5, 4); cols = cv.cols; glow = false; }
-    mat = glow ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial({ color: 0xffffff });
+    mat = glow ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial({ color: 0xffffff, side: cv.kind === 'grass' ? THREE.DoubleSide : THREE.FrontSide });
     var im = mkInst(geo, mat, n); im.userData.gk = 'cover'; var cc = cols.map(colObj), cnt = 0, tries = 0;
     var hmin = P.walkMin + 0.25;
     while (cnt < n && tries < n * 8) {
@@ -717,7 +753,8 @@
     var lv = P.liqLevel, hasLiq = lv > -50, mineCol = C(0x6f6256);
     for (var ti = 0; ti < tp.count; ti++) {
       var cx = tp.getX(ti), cy = tp.getY(ti), cz = tp.getZ(ti);
-      var jit = hash(cx * 3.1, cz * 2.7) * 0.045 - 0.0225;
+      var jit = (hash(cx * 3.1, cz * 2.7) - 0.5) * 0.04 +
+        (fbm(cx * 0.13 + P.nx, cz * 0.13 + P.nz) - 0.5) * 0.13;
       var mixAB = fbm(cx * 0.35 + P.nx, cz * 0.35 + P.nz);
       if (hasLiq && cy < lv - 1.2) cTmp.copy(cBed);
       else if (hasLiq && cy < lv + 0.15) cTmp.copy(cBed).lerp(cWet, sstep(lv - 1.2, lv + 0.15, cy));
@@ -746,7 +783,7 @@
     var g = new THREE.PlaneGeometry(L.size, L.size, seg, seg); g.rotateX(-Math.PI / 2);
     var wp = g.attributes.position; liquidBase = new Float32Array(wp.count * 2);
     for (var wi = 0; wi < wp.count; wi++) { liquidBase[wi * 2] = wp.getX(wi); liquidBase[wi * 2 + 1] = wp.getZ(wi); }
-    liquidMat = new THREE.MeshPhongMaterial({ color: L.color, specular: L.spec, shininess: 110, flatShading: true, transparent: true, opacity: L.op, emissive: L.emis || 0x000000 });
+    liquidMat = new THREE.MeshPhongMaterial({ color: L.color, specular: L.spec, shininess: 75, flatShading: false, transparent: true, opacity: L.op, emissive: L.emis || 0x000000 });
     liquidMesh = new THREE.Mesh(g, liquidMat); liquidMesh.position.y = L.level; liquidMesh.userData.cave = P.b.kind === 'cave';
     track(g); track(liquidMat); W(liquidMesh);
   }
@@ -1420,7 +1457,8 @@
     tmpV.lerpVectors(A.dir, B.dir, m).normalize(); sunDirNow.copy(tmpV); skyUniforms.sunDir.value.copy(tmpV);
     sun.color.lerpColors(A.light, B.light, m); sun.intensity = lerp(A.lightI, B.lightI, m);
     hemi.color.lerpColors(A.hemiS, B.hemiS, m); hemi.groundColor.lerpColors(A.hemiG, B.hemiG, m); hemi.intensity = lerp(A.hemiI, B.hemiI, m);
-    scene.fog.color.copy(skyUniforms.horizon.value); scene.fog.density = lerp(A.fog, B.fog, m);
+    scene.fog.color.copy(skyUniforms.horizon.value).lerp(hemi.color, 0.18);
+    scene.fog.density = lerp(A.fog, B.fog, m) * 1.12;
     if (liquidMat) { liquidMat.color.lerpColors(A.liq, B.liq, m); liquidMat.specular.lerpColors(A.spec, B.spec, m); }
     starMat.opacity = lerp(A.stars, B.stars, m) * sstep(0.35, 1, m);
     cloudTmp.lerpColors(A.cloud, B.cloud, m);
@@ -10007,6 +10045,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     '#menuBox .mbody{padding:2px 10px 10px}#menuBox .mbody .crow{margin:6px 0!important}#menuBox .mbody .srow{margin:4px 0!important}#menuBox .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}#menuBox .mgrid button{margin:0!important;width:100%}' +
     '#menuBox .mfoot{display:flex;gap:6px;margin-top:8px}#menuBox .mfoot button{flex:1;margin:0!important}#menuBox .mfoot .mcont{flex:1.4}#menuBox details.mdanger>summary{color:#ff9a8a}';
   st.textContent += '#menuBox{max-height:min(90vh,620px);overflow-y:auto}#menuBox .mprimary button{width:100%;min-height:50px;margin:2px 0 10px!important;background:#ff9c5e;color:#21120c;font-weight:800}#menuBox details.msec{margin:5px 0}#menuBox .mgrid button{min-height:40px}';
+  st.textContent += `
+    #menuBox .settings-tabs { display:none; }
+    @media (max-width:600px), (pointer:coarse) and (max-width:900px) {
+      #menuBox .settings-tabs { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:8px; }
+      #menuBox .settings-tabs button { min-width:0;min-height:44px;padding:4px;font-size:12px; }
+      #menuBox .settings-tabs [aria-pressed="true"] { background:#ffb477;color:#25160e; }
+      #menuBox .settings-tab:not(.is-current) { display:none; }
+      #menuBox .settings-tab .btn,#gfxBox [data-gf] { min-height:44px; }
+      #menuBox .settings-tab input[type="range"] { min-width:0;max-width:100%; }
+      #gfxBox { box-sizing:border-box;top:8px!important;max-height:calc(100vh - 16px)!important;
+        left:50%!important;transform:translateX(-50%); }
+    }
+  `;
   document.head.appendChild(st);
   function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
   function sec(title, open, cls) { var d = mk('details', 'msec' + (cls ? ' ' + cls : '')); if (open) d.open = true; d.appendChild(mk('summary', '', title)); var b = mk('div', 'mbody'); d.appendChild(b); d._b = b; return d; }
@@ -10014,10 +10065,35 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var anchor = box.querySelector('h2'), after = anchor ? anchor.nextSibling : box.firstChild;
   var frag = document.createDocumentFragment();
   var primary=mk('div','mprimary');take(primary,'mClose');frag.appendChild(primary);
-  var settings=sec('⚙ Настройки',false);take(settings._b,'volM',1);take(settings._b,'volS',1);take(settings._b,'camSens',1);
-  var controls=mk('div','mgrid');['mFull','mGfx','mLay'].forEach(function(id){take(controls,id);});settings._b.appendChild(controls);
-  take(settings._b,'layBtn',1);take(settings._b,'kbToggle',1);
-  var rng=[].filter.call(box.querySelectorAll('.crow'),function(r){return /Дальность автоудара/.test(r.textContent);})[0];if(rng)settings._b.appendChild(rng);frag.appendChild(settings);
+  var settings = sec('⚙ Настройки', false);
+  var tabs = mk('nav', 'settings-tabs');
+  tabs.setAttribute('aria-label', 'Разделы настроек');
+  var graphics = mk('div', 'settings-tab is-current'), audio = mk('div', 'settings-tab'), inputSettings = mk('div', 'settings-tab');
+  var groups = [['Графика', graphics], ['Звук', audio], ['Управление', inputSettings]];
+  groups.forEach(function (group, index) {
+    var button = mk('button', 'btn sm');
+    button.type = 'button';
+    button.textContent = group[0];
+    button.setAttribute('aria-pressed', String(index === 0));
+    button.addEventListener('click', function () {
+      groups.forEach(function (entry, i) {
+        entry[1].classList.toggle('is-current', i === index);
+        tabs.children[i].setAttribute('aria-pressed', String(i === index));
+      });
+    });
+    tabs.appendChild(button);
+  });
+  settings._b.appendChild(tabs);
+  var displayControls = mk('div', 'mgrid');
+  ['mGfx', 'mFull'].forEach(function (id) { take(displayControls, id); });
+  graphics.appendChild(displayControls);
+  take(audio, 'volM', 1); take(audio, 'volS', 1); take(audio, 'mNext');
+  take(inputSettings, 'camSens', 1); take(inputSettings, 'mLay');
+  take(inputSettings, 'layBtn', 1); take(inputSettings, 'kbToggle', 1);
+  var rng = [].filter.call(box.querySelectorAll('.crow'), function (r) { return /Дальность автоудара/.test(r.textContent); })[0];
+  if (rng) inputSettings.appendChild(rng);
+  groups.forEach(function (group) { settings._b.appendChild(group[1]); });
+  frag.appendChild(settings);
   var help=sec('📖 Помощь',false),h=mk('div','mgrid');['mTut','mMemo','mNews','mRules','mRank'].forEach(function(id){take(h,id);});help._b.appendChild(h);frag.appendChild(help);
   var extra=sec('⋯ Дополнительно',false),x=mk('div','mgrid');['mData','mNext','mPerf','mSupBtn','mMeta'].forEach(function(id){take(x,id);});extra._b.appendChild(x);frag.appendChild(extra);
   var danger=sec('⚠ Новая игра и удаление',false,'mdanger'),d=mk('div','mgrid');['mNew','mWipe'].forEach(function(id){take(d,id);});danger._b.appendChild(d);frag.appendChild(danger);
