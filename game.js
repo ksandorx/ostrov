@@ -9137,6 +9137,24 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!campaignMapEl.hidden){e.preventDefault();closeCampaignMap();}});
   $('b-menu').addEventListener('click', function () { sfxInit(); showMenu(true); });
   $('mClose').addEventListener('click', function () { showMenu(false); });
+  (function () {
+    var closeButton = $('mClose'), toggle = closeButton.cloneNode(false);
+    toggle.id = 'mSkillPanels';
+    closeButton.parentNode.insertBefore(toggle, closeButton);
+    var enabled = false;
+    try { enabled = localStorage.getItem('ostrov.showAllSkillPanels') === '1'; } catch (e) {}
+    function render() {
+      document.body.classList.toggle('all-skill-panels', enabled);
+      toggle.textContent = 'Все панели навыков: ' + (enabled ? 'вкл' : 'выкл');
+      toggle.setAttribute('aria-pressed', String(enabled));
+    }
+    toggle.addEventListener('click', function () {
+      enabled = !enabled;
+      try { localStorage.setItem('ostrov.showAllSkillPanels', enabled ? '1' : '0'); } catch (e) {}
+      render();
+    });
+    render();
+  })();
   menuEl.addEventListener('click', function (ev) { if (ev.target === menuEl) showMenu(false); });
   $('mNext').addEventListener('click', function () { sfxInit(); Music.next(); });
   $('mNew').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; askNew(true); });
