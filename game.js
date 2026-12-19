@@ -10931,6 +10931,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 })();
 
 // ===== coop =====
+  var coopSceneActive = false;
   // Отдельная сетевая площадка: координаты комнаты не входят в сохранение героя.
   (function () {
     var closeMenu = $('mClose');
@@ -10946,8 +10947,25 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var buttons = panel.querySelectorAll('button'), fields = panel.querySelectorAll('input');
     var status = panel.querySelector('p'), lobby = panel.querySelector('div');
     var list = lobby.querySelector('div'), canvas = panel.querySelector('canvas');
+    var actions = document.createElement('div');
+    actions.hidden = true;
+    actions.style.marginBottom = '8px';
+    actions.innerHTML = '<button type="button" class="btn">Атаковать ближайшего</button> <button type="button" class="btn">Забрать ближайший мешочек</button>';
+    panel.insertBefore(actions, canvas);
     var socket, ownId, activeCode, roster = [], mobs = [], loot = [], goal, target, timer, world;
     var fieldWidth = 30, fieldLength = 21;
+    function chooseNearest(type, records) {
+      var me = roster.find(function (p) { return p.id === ownId; });
+      if (!me || !me.hp) return;
+      var best, bestDistance = Infinity;
+      records.forEach(function (item) {
+        var distance = Math.hypot((item.x - me.x) * fieldWidth, (item.y - me.y) * fieldLength);
+        if (distance < bestDistance) { best = item; bestDistance = distance; }
+      });
+      if (best) { target = { type: type, id: best.id }; goal = null; }
+    }
+    actions.children[0].onclick = function () { chooseNearest('attack', mobs); };
+    actions.children[1].onclick = function () { chooseNearest('collect', loot); };
     var configRequest;
     fields[0].value = window.OSTROV_COOP_URL || (location.protocol === 'http:' ? 'ws://' + location.host + '/coop' : '');
     function send(data) {
@@ -11121,7 +11139,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       loot = [];
       status.style.height = '';
       status.style.overflow = '';
-      canvas.hidden = lobby.hidden = true;
+      canvas.hidden = lobby.hidden = actions.hidden = true;
       clearInterval(timer);
       if (world) {
         cancelAnimationFrame(world.frame);
@@ -11213,7 +11231,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           roster = data.players;
           mobs = data.mobs || [];
           loot = data.loot || [];
+          actions.hidden = data.wave === undefined;
           var me = roster.find(function (p) { return p.id === ownId; });
+          actions.children[0].disabled = !mobs.length || !me || !me.hp;
+          actions.children[1].disabled = !loot.length || !me || !me.hp;
           var label = roster.length + '/4 · Код ' + activeCode + ' · Глубина ' + data.depth;
           if (data.wave !== undefined) label += ' · Волна ' + (data.wave || 'скоро') + ' · Здоровье ' + (me ? me.hp : 0)
             + '/100 · Золото комнаты ' + data.gold + (me && me.hp === 0 ? ' · Возрождение…' : ' · Тапни на моба или мешочек.');
