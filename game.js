@@ -7960,19 +7960,36 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
     function el(id) { for (var i = 0; i < T.length; i++) if (T[i][0] === id) return T[i][2](); return null; }
     // Optional font scale in the existing layout record. Restore original inline styles on reset.
-    var layoutFonts = new WeakMap();
+    var layoutFonts = new WeakMap(), layoutDimensions = new WeakMap(), layoutTransforms = new WeakMap();
     function apply(id) {
       var e = el(id); if (!e) return;
       var o = L[id], original = layoutFonts.get(e);
+      var custom = id.slice(0, 3) === 'ui:', transform = layoutTransforms.get(e);
+      if (custom && o && !transform) {
+        transform = { translate: e.style.translate, scale: e.style.scale, opacity: e.style.opacity, rotate: e.style.rotate };
+        layoutTransforms.set(e, transform);
+      }
+      if (custom && !o && !transform) return;
       if (original) { e.style.fontSize = original; layoutFonts.delete(e); }
       if (original === '') { e.style.removeProperty('font-size'); layoutFonts.delete(e); }
       if (o && Number.isFinite(o.f) && o.f !== 1) {
         layoutFonts.set(e, e.style.fontSize);
         e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * Math.max(.65, Math.min(1.6, o.f)) + 'px';
       }
-      e.style.translate = o ? (o.x || 0) + 'px ' + (o.y || 0) + 'px' : '';
-      e.style.scale = o && o.s && o.s !== 1 ? o.s : '';
-      e.style.opacity = o && o.o != null && o.o < 1 ? o.o : '';
+      e.style.translate = o && (o.x || o.y) ? (o.x || 0) + 'px ' + (o.y || 0) + 'px' : (transform && transform.translate) || '';
+      e.style.scale = o && o.s && o.s !== 1 ? o.s : (transform && transform.scale) || '';
+      e.style.opacity = o && o.o != null && o.o < 1 ? o.o : (transform && transform.opacity) || '';
+      e.style.rotate = o && Number.isFinite(o.r) && o.r ? o.r + 'deg' : (transform && transform.rotate) || '';
+      var originalSize = layoutDimensions.get(e);
+      if (originalSize) {
+        e.style.width = originalSize.w; e.style.height = originalSize.h;
+        layoutDimensions.delete(e);
+      }
+      if (o && (o.w || o.h)) {
+        layoutDimensions.set(e, { w: e.style.width, h: e.style.height });
+        if (o.w) e.style.width = o.w + 'px';
+        if (o.h) e.style.height = o.h + 'px';
+      }
     }
     function applyAll() { T.forEach(function (t) { apply(t[0]); }); }
     function save() { try { localStorage.setItem(LK, JSON.stringify(L)); } catch (e) {} }
@@ -8006,7 +8023,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var compact = document.createElement('span'); compact.className = 'layCompact';
     compact.innerHTML = '<span>Размер</span><button class="btn sm" data-l="m" aria-label="Уменьшить размер">−</button><button class="btn sm" data-l="p" aria-label="Увеличить размер">+</button>' +
       '<span>Текст</span><button class="btn sm" data-l="font-minus" aria-label="Уменьшить текст">−</button><button class="btn sm" data-l="font-plus" aria-label="Увеличить текст">+</button>' +
-      '<span>Видимость</span><button class="btn sm" data-l="alpha-minus" aria-label="Сделать прозрачнее">−</button><button class="btn sm" data-l="alpha-plus" aria-label="Сделать заметнее">+</button>';
+      '<span>Прозрачн.</span><button class="btn sm" data-l="alpha-minus" aria-label="Сделать прозрачнее">−</button><button class="btn sm" data-l="alpha-plus" aria-label="Сделать заметнее">+</button>' +
+      '<span>Наклон</span><button class="btn sm" data-l="rotate-minus" aria-label="Наклонить влево" title="Наклон влево">↶</button><button class="btn sm" data-l="rotate-plus" aria-label="Наклонить вправо" title="Наклон вправо">↷</button>' +
+      '<span>Ширина</span><button class="btn sm" data-l="width-minus" aria-label="Уменьшить ширину">−</button><button class="btn sm" data-l="width-plus" aria-label="Увеличить ширину">+</button>' +
+      '<span>Высота</span><button class="btn sm" data-l="height-minus" aria-label="Уменьшить высоту">−</button><button class="btn sm" data-l="height-plus" aria-label="Увеличить высоту">+</button>';
     bar.insertBefore(compact, bar.children[1]);
     var more = document.createElement('button'); more.type = 'button'; more.className = 'btn sm layCompactMore'; more.textContent = 'Ещё';
     more.setAttribute('aria-expanded', 'false');
@@ -8030,6 +8050,44 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         .laybar .layCompact { grid-template-columns:repeat(3,minmax(0,1fr) 27px 27px); }
       }
     `;
+    // Идентификаторы закреплённых элементов остаются прежними. Для остального
+    // интерфейса сохраняем путь от ближайшего элемента со стабильным ID.
+    var inspectable = 'button,input,select,textarea,summary,label,a,[role="button"],.panel,.cbox,.ocCard,.campaignCard,.questGuideCard,[role="dialog"],canvas:not(#gl),.hud .title,.hud .tr,.hud span[id],.hud b[id],.panel h2,.panel p,.panel label,.hint,#trvHud,#arenaHud,#tmapL';
+    function elementPath(node) {
+      var parts = [];
+      while (node && node !== document.body && !node.id) {
+        var index = 1, prev = node.previousElementSibling;
+        while (prev) { if (prev.localName === node.localName) index++; prev = prev.previousElementSibling; }
+        parts.unshift(node.localName + ':nth-of-type(' + index + ')');
+        node = node.parentElement;
+      }
+      if (!node || node === document.body || !node.id) return '';
+      return '#' + CSS.escape(node.id) + (parts.length ? '>' + parts.join('>') : '');
+    }
+    function registerElement(node) {
+      var path = elementPath(node);
+      if (!path) return '';
+      var id = 'ui:' + path;
+      if (!T.some(function (item) { return item[0] === id; })) {
+        var label = node.getAttribute('aria-label') || node.title || node.textContent.trim().slice(0, 42) || node.id || 'Элемент';
+        T.push([id, label, function () { return document.querySelector(path); }]);
+      }
+      return id;
+    }
+    function discover(root) {
+      var nodes = Array.from(root.querySelectorAll(inspectable));
+      var known = new Set(T.map(function (t) { return t[2](); }));
+      nodes.forEach(function (node) {
+        if (known.has(node) || !node.offsetWidth || node.closest('.laybar,.wkbar,.wkrs,.wkbz,#welcome,#create,#floaters')) return;
+        registerElement(node);
+      });
+    }
+    Object.keys(L).forEach(function (id) {
+      if (id.slice(0, 3) !== 'ui:') return;
+      var path = id.slice(3);
+      try { document.querySelector(path); } catch (e) { return; }
+      T.push([id, 'Элемент', function () { return document.querySelector(path); }]);
+    });
     function mark(on) { T.forEach(function (t) { var e = t[2](); if (!e || t[3]) return; if (on) { e.setAttribute('data-lay', t[0]); } else { e.removeAttribute('data-lay'); e.classList.remove('laysel'); } }); }
     var SEL = [], tool = 'move';
     function setSel(id) { setSelMany(id ? [id] : []); }
@@ -8061,7 +8119,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function redo() { if (!REDO.length) return; UNDO.push(stateNow()); restore(REDO.pop()); }
     document.addEventListener('keydown', function (ev) { if (!editing || !(ev.ctrlKey || ev.metaKey)) return; if (ev.code === 'KeyA') { ev.preventDefault(); setSelMany(allEls().map(function (p) { return p[0]; })); return; } if (ev.code === 'KeyZ' && !ev.shiftKey) { ev.preventDefault(); undo(); } else if (ev.code === 'KeyY' || (ev.code === 'KeyZ' && ev.shiftKey)) { ev.preventDefault(); redo(); } }, true);
     var cbEnd = null;
-    function enter() { editing = true; UNDO = []; REDO = []; baseSt = stateNow(); document.body.classList.add('layEdit'); mark(true); bar.hidden = false; setSel(''); }
+    function enter() {
+      editing = true; UNDO = []; REDO = []; baseSt = stateNow();
+      discover(document.body); document.body.classList.add('layEdit'); mark(true);
+      bar.hidden = false; setSel('');
+    }
     function leave() { var cb = cbEnd; cbEnd = null; editing = false; document.body.classList.remove('layEdit'); mark(false); bar.hidden = true; save(); if (cb) cb(); }
     function ratio(e) { var p = e.parentElement; if (!p || !p.offsetWidth) return 1; var r = p.getBoundingClientRect().width / p.offsetWidth; return r > 0.1 ? r : 1; }
     var mq = null, mqEl = null;
@@ -8100,13 +8162,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     document.addEventListener('click', function (ev) { if (editing && !bar.contains(ev.target)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
     bar.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-l]'); if (!b) return; var a = b.getAttribute('data-l');
-      if (/^(font|alpha)-(minus|plus)$/.test(a)) {
+      if (/^(font|alpha|rotate|width|height)-(minus|plus)$/.test(a)) {
         if (!SEL.length) return;
         snap();
         var delta = /plus$/.test(a) ? .1 : -.1;
-        eachSel(function (o) {
+        eachSel(function (o, id) {
           if (/^font/.test(a)) o.f = Math.max(.65, Math.min(1.6, (o.f || 1) + delta));
-          else o.o = Math.max(.05, Math.min(1, (o.o == null ? 1 : o.o) + delta));
+          else if (/^alpha/.test(a)) o.o = Math.max(.05, Math.min(1, (o.o == null ? 1 : o.o) + delta));
+          else if (/^rotate/.test(a)) o.r = Math.max(-180, Math.min(180, (o.r || 0) + delta * 50));
+          else {
+            var element = el(id), width = /^width/.test(a), key = width ? 'w' : 'h';
+            if (element) o[key] = Math.max(12, Math.min(width ? innerWidth : innerHeight,
+              (o[key] || (width ? element.offsetWidth : element.offsetHeight)) + delta * 80));
+          }
         });
         syncSl();
         return;
@@ -8129,7 +8197,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var rm = $(sel); if (rm) rm.remove(); for (i3 = 0; i3 < T.length; i3++) if (T[i3][0] === sel) { T.splice(i3, 1); break; }
         delete L[sel]; DUPS.splice(k2, 1); saveDups(); save(); setSel('');
       }
-      else if (a === 'sv') { var sl = slots(); sl[$('laySlot').value] = JSON.parse(JSON.stringify(L)); try { localStorage.setItem(SK, JSON.stringify(sl)); } catch (x) {} b.textContent = 'Сохранено ✓'; setTimeout(function () { b.textContent = 'Сохранить'; }, 1200); }
+      else if (a === 'sv') { var sl = slots(); sl[$('laySlot').value] = JSON.parse(JSON.stringify(L)); try { localStorage.setItem(SK, JSON.stringify(sl)); } catch (x) {} b.textContent = '✓'; setTimeout(function () { b.textContent = '💾'; }, 1200); }
       else if (a === 'ld') { var sl2 = slots(), v = sl2[$('laySlot').value]; if (!v) { b.textContent = 'Слот пуст'; setTimeout(function () { b.textContent = 'Загрузить'; }, 1200); return; } L = JSON.parse(JSON.stringify(v)); save(); applyAll(); syncSl(); }
       else if (a === 'tx') { var tb = $('layTx'); tb.hidden = !tb.hidden; $('layTa').value = JSON.stringify(L); }
       else if (a === 'tcp') { var ta = $('layTa'); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (x) { try { document.execCommand('copy'); } catch (y) {} } b.textContent = 'Скопировано ✓'; setTimeout(function () { b.textContent = 'Скопировать'; }, 1200); }
@@ -8140,6 +8208,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
     layPreset = function (name) { L = JSON.parse(JSON.stringify(name === 'ph' ? PH_PRESET : name === 'pc' ? PC_PRESET : {})); save(); applyAll(); };
     layEnter = function (onStart, onEnd) { cbEnd = onEnd || null; if (onStart) onStart(); enter(); };
+    // Возвращаем раскладку кнопкам, которые окно заново создаёт при открытии или обновлении.
+    var refreshLayout = 0, appliedDynamic = new WeakMap();
+    function reapplyDynamic() {
+      refreshLayout = 0;
+      T.forEach(function (item) {
+        var id = item[0];
+        if (id.slice(0, 3) !== 'ui:' || !L[id]) return;
+        var node = item[2]();
+        if (node && node.offsetWidth && appliedDynamic.get(node) !== L[id]) {
+          apply(id);
+          appliedDynamic.set(node, L[id]);
+        }
+      });
+    }
+    if (window.MutationObserver) new MutationObserver(function (records) {
+      if (refreshLayout || !records.some(function (record) {
+        var target = record.target;
+        return target.nodeType === 1 && target.closest('.panel,.cbox,.ocCard,.campaignCard,.questGuideCard,#hudQuick,#obeliskPanel');
+      })) return;
+      refreshLayout = setTimeout(reapplyDynamic, 100);
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('click', function () { if (!refreshLayout) refreshLayout = setTimeout(reapplyDynamic, 100); });
     var menu = $('mDbg') && $('mDbg').parentNode, ui = $('uiReset'); if (!ui) return;
     var rb = document.createElement('button'); rb.className = 'btn sm go'; rb.type = 'button'; rb.id = 'layBtn'; rb.textContent = '🎛 Расставить элементы на экране';
     ui.parentNode.insertBefore(rb, ui);
@@ -8233,6 +8323,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         bh.addEventListener('pointerup', function () { if (brz) { brz = null; wsave(); } });
       }
       var opacityControls = document.createElement('span');
+      opacityControls.innerHTML = '<button type="button" data-w="edit" title="Настроить окно и его элементы" aria-label="Настроить окно и его элементы">⚙</button>';
+      bar.insertBefore(opacityControls.firstChild, bar.firstChild);
       if (d[0] !== 'charPanel') {
         opacityControls.innerHTML = '<button type="button" data-w="fm" title="Уменьшить текст" aria-label="Уменьшить текст">А−</button><button type="button" data-w="fp" title="Увеличить текст" aria-label="Увеличить текст">А+</button>';
         while (opacityControls.firstChild) bar.insertBefore(opacityControls.firstChild, bar.querySelector('[data-w="r"]'));
@@ -8289,7 +8381,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       });
       rs.addEventListener('pointerup', function () { if (rz) { rz = null; wsave(); } });
       bar.addEventListener('click', function (ev) {
-        var b = ev.target.closest('[data-w]'); if (!b) return; var a = b.getAttribute('data-w'); if (it.bhook(a)) return; var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 });
+        var b = ev.target.closest('[data-w]'); if (!b) return; var a = b.getAttribute('data-w');
+        if (a === 'edit' && layEnter) { layEnter(); return; }
+        if (it.bhook(a)) return; var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 });
         if (a === 'x') { if (it.close) it.close(); else e.hidden = true; return; }
         if (a === 'r') delete W[winKey(it)];
         else if (a === 'om' || a === 'op') o.o = Math.max(25, Math.min(100, (o.o == null ? 100 : o.o) + (a === 'op' ? 10 : -10)));
