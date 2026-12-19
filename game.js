@@ -10964,8 +10964,43 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     actions.style.marginBottom = '8px';
     actions.innerHTML = '<button type="button" class="btn">Атаковать ближайшего</button> <button type="button" class="btn">Забрать ближайший мешочек</button>';
     panel.insertBefore(actions, canvas);
+    var playfield = document.createElement('div');
+    playfield.style.cssText = 'position:relative;width:min(100%,900px)';
+    panel.insertBefore(playfield, canvas);
+    playfield.appendChild(canvas);
+    var teamMap = document.createElement('canvas');
+    teamMap.width = teamMap.height = 96;
+    teamMap.hidden = true;
+    teamMap.style.cssText = 'position:absolute;top:6px;left:6px;width:clamp(54px,8vw,76px);height:auto;pointer-events:none;border:1px solid #c1a477;border-radius:8px';
+    teamMap.setAttribute('role', 'img');
+    teamMap.setAttribute('aria-label', 'Мини-карта комнаты: белая метка — ты, голубые — напарники');
+    playfield.appendChild(teamMap);
+    var map2d = teamMap.getContext('2d');
     var socket, ownId, activeCode, roster = [], mobs = [], loot = [], goal, target, timer, world;
     var fieldWidth = 30, fieldLength = 21;
+    function drawTeamMap() {
+      if (!map2d) return;
+      var me = roster.find(function (p) { return p.id === ownId; });
+      if (!me) return;
+      map2d.clearRect(0, 0, 96, 96);
+      map2d.fillStyle = 'rgba(17,27,24,.9)';
+      map2d.fillRect(0, 0, 96, 96);
+      map2d.strokeStyle = '#86c9df';
+      map2d.lineWidth = 1.5;
+      var x = 7 + me.x * 82, y = 7 + me.y * 82;
+      roster.forEach(function (player) {
+        if (player.id === ownId) return;
+        var px = 7 + player.x * 82, py = 7 + player.y * 82;
+        map2d.globalAlpha = player.hp === 0 ? 0.4 : 1;
+        map2d.beginPath();
+        map2d.moveTo(x, y); map2d.lineTo(px, py); map2d.stroke();
+        map2d.fillStyle = '#8edcf3';
+        map2d.beginPath(); map2d.arc(px, py, 5, 0, Math.PI * 2); map2d.fill();
+      });
+      map2d.globalAlpha = 1;
+      map2d.fillStyle = '#fff4d5';
+      map2d.beginPath(); map2d.arc(x, y, 4, 0, Math.PI * 2); map2d.fill();
+    }
     function chooseNearest(type, records) {
       var me = roster.find(function (p) { return p.id === ownId; });
       if (!me || !me.hp) return;
@@ -11176,7 +11211,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       loot = [];
       status.style.height = '';
       status.style.overflow = '';
-      canvas.hidden = lobby.hidden = actions.hidden = true;
+      canvas.hidden = lobby.hidden = actions.hidden = teamMap.hidden = true;
       clearInterval(timer);
       if (world) {
         cancelAnimationFrame(world.frame);
@@ -11277,6 +11312,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         }
         if (data.type === 'state' && data.code === activeCode) {
           roster = data.players;
+          teamMap.hidden = roster.length < 2;
+          if (!teamMap.hidden) drawTeamMap();
           mobs = data.mobs || [];
           loot = data.loot || [];
           actions.hidden = data.wave === undefined;
