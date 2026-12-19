@@ -5090,7 +5090,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var skQuiet = false;
   function useSkill(slot, auto) {
     if (S.dead || S.paused) return false;
-    if (!auto) sfxInit();
+    if (!auto) { stopAutoForManualInput(); sfxInit(); }
     var id = S.bar[slot];
     if (id === undefined || id < 0) { if (!auto) openPanel('skillPanel'); return false; }
     if (S.cd[slot] > 0) return false;
@@ -5499,7 +5499,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var b = e.target.closest('[data-ap]'); if (!b) return; sfxInit(); var k = b.getAttribute('data-ap');
     if (k === 'master') { if (!S.autoM && !autoAllowed()) return; S.autoM = !S.autoM; if (S.autoM) autoAllT = 0; }
     else if (k === 'close') { $('autoPop').hidden = true; return; }
-    else if (k === 'now') { autoAll(false); }
+    else if (k === 'now') { if (autoAllowed()) autoAll(false); }
     else if (k === 'fillnow') { skFill(); }
     else if (k === 'clear') { for (var q = 0; q < 40; q++) if (!S.lockSk[S.bar[q]]) S.bar[q] = -1; skArm = -1; }
     else S.opt[k] = !autoOpt(k);
@@ -7746,8 +7746,50 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function autoAllTrialActive() {
     return autoAllTrialDepth !== null && LV && LV.depth === autoAllTrialDepth && !S.dead;
   }
-  function autoEntitled() { return autoAllTrialActive() || autoTime.left > 0; }
-  function autoTimeText() { var n = Math.ceil(autoTime.left); return Math.floor(n / 60) + ' мин ' + ('0' + n % 60).slice(-2) + ' с'; }
+  var autoPermanent = false, autoPriceVotes = 0, autoAccessStatus = '', autoAccessPending = false;
+  function autoCheckAccess() {
+    if (autoAccessPending || autoPermanent) return;
+    var launch = location.search.slice(1);
+    if (!/(^|&)vk_user_id=/.test(launch) || !/(^|&)sign=/.test(launch)) {
+      autoAccessStatus = 'Открой игру через ВК в браузере и войди в аккаунт, чтобы проверить доступ.';
+      if (!$('apPop').hidden) apRender();
+      return;
+    }
+    autoAccessPending = true;
+    fetch('https://ostrov-coop.onrender.com/auto-all/access', { method: 'POST', body: launch }).then(function (response) {
+      if (!response.ok) throw new Error('Access check unavailable');
+      return response.json();
+    }).then(function (access) {
+      autoPermanent = access.unlocked === true;
+      autoPriceVotes = Number.isSafeInteger(access.priceVotes) && access.priceVotes > 0 ? access.priceVotes : 0;
+      autoAccessStatus = autoPermanent ? '' : 'Бессрочный доступ пока не подтверждён.';
+    }, function () { autoAccessStatus = 'Сервер доступа временно недоступен. Попробуй ещё раз.'; }).then(function () {
+      autoAccessPending = false;
+      if (!$('apPop').hidden) apRender();
+    });
+  }
+  window.addEventListener('load', autoCheckAccess);
+  window.addEventListener('focus', function () { if (autoPriceVotes) autoCheckAccess(); });
+  function autoCheckout() {
+    if (!autoPriceVotes || autoAccessPending || autoPermanent) return;
+    if (!window.vkBridge || (window.vkBridge.supports && !window.vkBridge.supports('VKWebAppShowOrderBox'))) {
+      autoAccessStatus = 'В этом браузере окно оплаты ВК недоступно. Открой игру в приложении ВК или на ПК.';
+      apRender();
+      return;
+    }
+    autoAccessPending = true;
+    apRender();
+    window.vkBridge.send('VKWebAppShowOrderBox', { type: 'item', item: 'ostrov_auto_all' }).then(function () {
+      autoAccessPending = false;
+      autoCheckAccess();
+    }, function () {
+      autoAccessPending = false;
+      autoAccessStatus = 'Окно покупки закрыто. Если платёж прошёл, нажми «Проверить доступ».';
+      if (!$('apPop').hidden) apRender();
+    });
+  }
+  function autoEntitled() { return autoPermanent || autoAllTrialActive() || autoTime.left > 0; }
+  function autoTimeText() { if (autoPermanent) return 'бессрочный доступ'; var n = Math.ceil(autoTime.left); return Math.floor(n / 60) + ' мин ' + ('0' + n % 60).slice(-2) + ' с'; }
   function autoAllowed() { if (autoEntitled()) return true; toast('Бесплатное время автобоя закончилось. Можно играть вручную или посмотреть рекламу за 15 минут.', '#ffd58a'); var p = $('apPop'); if (p) { p.hidden = false; apRender(); } return false; }
   function stopAutoExpired() { var wasOn = AP.on || S.autoM || autoHit; AP.on = false; S.autoM = false; autoHit = false; try { localStorage.setItem(AH_KEY, '0'); } catch (e) {} ahitSync(); apSync(); renderSkillBar(); if (wasOn) toast('Время автобоя закончилось. Играйте вручную или получите ещё 15 минут за рекламу.', '#ffd58a'); }
   var autoClock = Date.now(), autoSaveClock = autoClock;
@@ -7757,11 +7799,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     autoAllTrialDepth = null;
     if (!autoEntitled()) stopAutoExpired();
   }, 250);
-  setInterval(function () { var now = Date.now(), dt = Math.min(2, Math.max(0, (now - autoClock) / 1000)); autoClock = now; if (!autoAllTrialActive() && (AP.on || S.autoM || autoHit) && !S.paused && !S.dead && document.visibilityState === 'visible' && autoTime.left > 0) { autoTime.left = Math.max(0, autoTime.left - dt); if (autoTime.left === 0) stopAutoExpired(); } if (now - autoSaveClock > 5000) { autoSaveClock = now; autoTimeSave(); } var readout = $('autoTimeReadout'); if (readout) readout.textContent = autoAllTrialActive() ? 'проба на этой глубине' : autoTimeText(); }, 1000);
+  setInterval(function () { var now = Date.now(), dt = Math.min(2, Math.max(0, (now - autoClock) / 1000)); autoClock = now; if (!autoPermanent && !autoAllTrialActive() && (AP.on || S.autoM || autoHit) && !S.paused && !S.dead && document.visibilityState === 'visible' && autoTime.left > 0) { autoTime.left = Math.max(0, autoTime.left - dt); if (autoTime.left === 0) stopAutoExpired(); } if (now - autoSaveClock > 5000) { autoSaveClock = now; autoTimeSave(); } var readout = $('autoTimeReadout'); if (readout) readout.textContent = autoAllTrialActive() ? 'проба на этой глубине' : autoTimeText(); }, 1000);
   window.addEventListener('pagehide', autoTimeSave);
   function autoReward() { var day = new Date().toISOString().slice(0, 10); if (autoTime.day !== day) { autoTime.day = day; autoTime.ads = 0; } if (autoTime.ads >= 3) { toast('Сегодня уже получены все 3 награды за рекламу', '#ffd58a'); return; } if (!window.__sunsetRewardAd) { toast('Реклама за автобой доступна только внутри ВК', '#ffd58a'); return; } window.__sunsetRewardAd(function () { autoTime.left += AUTO_AD; autoTime.ads++; autoTimeSave(); toast('Добавлено 15 минут автобоя. Осталось ' + autoTimeText(), '#9be08a'); apRender(); }); }
   var apSmall = window.matchMedia && window.matchMedia('(max-height: 520px), (max-width: 700px)').matches;
   function apSync() { var b = $('b-apl'); if (b) { b.textContent = (apSmall ? 'Прох.: ' : 'Прохождение: ') + (AP.on ? 'вкл' : 'выкл'); b.classList.toggle('go', AP.on); } if (!$('apPop').hidden) apRender(); }
+  function stopAutoForManualInput() {
+    if (!AP.on && !S.autoM && !autoHit) return;
+    AP.on = false; S.autoM = false; autoHit = false;
+    apIdx = 0; apT = 0; apIdle = false; apPause = 0;
+    player.dest = null; player.pending = null;
+    try { localStorage.setItem(AH_KEY, '0'); } catch (e) {}
+    saveDirty = true;
+    ahitSync(); apSync(); renderSkillBar();
+    toast('Авто выключено · ручное управление', '#c9b79a');
+  }
   function apToggle() { if (!AP.on && !autoAllowed()) return; AP.on = !AP.on; apIdx = 0; apT = 0; apIdle = false; if (AP.on) { S.autoM = true; autoHit = true; ahitSync(); autoAllT = 0; } else { S.autoM = false; autoHit = false; ahitSync(); } try { localStorage.setItem(AH_KEY, autoHit ? '1' : '0'); } catch (e) {} saveDirty = true; renderSkillBar(); apSync(); toast('Авто-прохождение: ' + (AP.on ? 'включено' : 'выключено'), AP.on ? '#9be08a' : '#c9b79a'); }
   var bagHintT = 0;
   function bagFullHint() { var n = performance.now(); if (n - bagHintT < 15000) return; bagHintT = n; toast('<b>Нет места в рюкзаке</b> — проверь инвентарь', '#ff9a6a'); }
@@ -7893,8 +7945,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var done = apStep(st.id, dt) || apT > (st.id === 'kill' || st.id === 'boss' || st.id === 'pets' ? 400 : st.id === 'next' ? 150 : 120);
     if (done) { apIdx++; apT = 0; apWait = 0; player.dest = null; }
   }
+  function autoAccessInfo() {
+    if (autoPermanent) return '<div class="note">Бессрочный доступ активен для этого аккаунта ВК.</div>';
+    var purchase = autoPriceVotes
+      ? '<button type="button" class="btn sm go" data-ap="buy"' + (autoAccessPending ? ' disabled' : '') + '>Купить за ' + autoPriceVotes + ' гол.</button>'
+      : 'Оплата пока недоступна.';
+    return '<div class="note" style="margin:8px 0"><b>Авто всё навсегда · разовый платёж.</b><br>' + purchase +
+      ' <button type="button" class="btn sm" data-ap="access">Проверить доступ</button><div aria-live="polite">' +
+      (autoAccessPending ? 'Подключаемся…' : autoAccessStatus) +
+      '</div>Если уже оплатил, сообщи ссылку на профиль ВК, номер заказа или чека и дату оплаты. <a href="https://vk.ru/craftgamescg" target="_blank" rel="noopener noreferrer">Поддержка игры</a></div>';
+  }
   function apRender() {
     var h = '<div class="aphead" style="position:sticky;top:-8px;z-index:2;background:rgba(24,16,12,.97);padding:4px 0"><button type="button" class="btn' + (AP.on ? ' go' : '') + '" data-ap="run">Авто-прохождение: ' + (AP.on ? 'ВКЛ' : 'ВЫКЛ') + '</button> <button type="button" class="btn go" data-ap="all">▶ Всё сразу</button></div><div class="note" style="margin:6px 0">Автобой: <b id="autoTimeReadout">' + autoTimeText() + '</b> · пробные 30 минут расходуются только во время работы авто. <button type="button" class="btn sm" data-ap="reward">📺 +15 минут</button><br>После пробного времени игра остаётся бесплатной и проходимой вручную.</div><div class="note" style="margin:4px 0">Шаги выполняются сверху вниз: пока шаг не завершён, к следующему не переходит.</div>';
+    h += autoAccessInfo();
     if (autoAllTrialAvailable()) h += '<div class="crow"><button type="button" class="btn go" data-ap="trial-all">Попробовать «Авто всё» на этой глубине</button></div>';
     AP.steps.forEach(function (s, i) {
       h += '<div style="display:flex;gap:4px;align-items:center;margin:3px 0"><label style="flex:1;display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-ap="on" data-i="' + i + '"' + (s.on ? ' checked' : '') + '>' + (i + 1) + '. ' + AP_LBL[s.id] + '</label>' +
@@ -7925,11 +7988,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     b.className = 'btn'; b.type = 'button'; b.id = 'b-apl'; gb.className = 'btn'; gb.type = 'button'; gb.id = 'b-apset'; gb.textContent = '⚙ Настроить'; gb.title = 'Настроить авто-прохождение';
     if (ab) { ab.parentNode.insertBefore(b, ab); ab.parentNode.insertBefore(gb, ab); }
     b.addEventListener('click', function () { sfxInit(); if (apSmall) { pop.hidden = !pop.hidden; if (!pop.hidden) apRender(); } else apToggle(); });
-    if (apSmall) gb.style.display = 'none';
+    gb.setAttribute('aria-label', 'Настройки Авто всё');
     gb.addEventListener('click', function (e) { e.stopPropagation(); sfxInit(); pop.hidden = !pop.hidden; if (!pop.hidden) apRender(); });
     pop.addEventListener('change', function (e) { if (e.target.hasAttribute('data-apda')) { AP.da = e.target.checked ? 1 : 0; apSave(); return; } if (e.target.hasAttribute('data-apg')) { AP.gw = +e.target.value; apSave(); return; } if (e.target.hasAttribute('data-apd')) { ARENA_DIF = +e.target.value; try { localStorage.setItem('sunset-arena-dif', ARENA_DIF); } catch (e3) {} return; } var c = e.target.getAttribute('data-apc'); if (c !== null) { AP.cs[+c] = e.target.checked ? 1 : 0; apSave(); } });
     pop.addEventListener('click', function (e) {
       var t = e.target.closest('[data-ap]'); if (!t) return; var a = t.getAttribute('data-ap'), i = +t.getAttribute('data-i');
+      if (a === 'access') { autoCheckAccess(); apRender(); return; }
+      if (a === 'buy') { autoCheckout(); return; }
       if (a === 'run') apToggle();
       else if (a === 'on') { AP.steps[i].on = t.checked; apIdx = 0; apT = 0; apIdle = false; }
       else if (a === 'loop') AP.loop = t.checked;
@@ -7948,11 +8013,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         toast('Проба «Авто всё» началась. Действуют твои настройки прохождения и рюкзака.', '#ffd58a');
       }
       else if (a === 'all') {
-        if (!AP.on && !autoAllowed()) return;
+        if (!autoAllowed()) return;
         AP.steps = apDefSteps();
         AP.loop = true; AP.near = true; AP.def = true; apIdx = 0; apT = 0; apIdle = false;
         if (!AP.on) apToggle();
-        S.autoM = true; autoHit = true; ahitSync(); saveDirty = true; toast('Авто-прохождение: все шаги включены', '#9be08a');
+        if (S.invAuto.configured) S.invAuto.on = true;
+        S.autoM = true; autoHit = true; autoAllT = 15; apPause = 0; ahitSync(); saveDirty = true; toast('Авто-прохождение: все шаги включены', '#9be08a');
         try { renderSkillBar(); } catch (eB) {}
       }
       else if (a === 'reset') { AP.steps = apDefSteps(); apIdx = 0; apT = 0; apIdle = false; }
@@ -8222,7 +8288,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       ['hero','⚔','Герой','nb-hero'], ['skills','✦','Навыки','b-skills'],
       ['pets','♧','Питомцы','b-pets'], ['quest','☷','Задания','b-quests'],
       ['map','◈','Карта мира','b-map'], ['rank','🏆','Рейтинг','b-rank'],
-      ['coop','↔','Играть вместе','coopOpen',true], ['auto','A','Авто всё','b-auto'],
+      ['coop','↔','Играть вместе','coopOpen',true], ['auto','A','Авто всё','b-apset'],
       ['depth','⇵','Глубины','mDepth',true], ['full','⛶','Во весь экран','b-full']
     ];
     var gear = document.createElement('button'), quick = document.createElement('nav');
@@ -8907,6 +8973,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     doTap(e.clientX, e.clientY);
   });
   function doTap(cx, cy) {
+    stopAutoForManualInput();
     var pk = pickAt(cx, cy);
     if (!pk) { var gpNear = groundAt(cx, cy), nearGob = null, nearDist = 2.2; if (gpNear) for (var gi = 0; gi < goblins.length; gi++) { var foe = goblins[gi]; if (foe.dead) continue; var fd = Math.hypot(foe.x - gpNear.x, foe.z - gpNear.z); if (fd < nearDist) { nearDist = fd; nearGob = foe; } } if (nearGob) pk = { g: nearGob }; }
     if (pk && pk.v) { player.target = null; player.dest = null; player.pending = null; input.mode = 'none'; talkToVillager(pk.v); }
@@ -8958,7 +9025,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (pts.size === 0) { input.down = false; input.camDrag = false; }
     else if (pts.size === 1) { var r = Array.from(pts.values())[0]; input.px = r.x; input.py = r.y; }
   }
-  canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr); canvas.addEventListener('lostpointercapture', endPtr);
+  window.addEventListener('blur', function () {
+    if (joy.id && !player.target && !player.pending) player.dest = null;
+    pts.clear(); pinchPrev = 0; input.down = false; input.camDrag = false;
+    joy.id = 0; joy.x = joy.y = 0; showJoy(false);
+  });
   canvas.addEventListener('wheel', function (e) { e.preventDefault(); radius = Math.min(42, Math.max(5, radius * (1 + e.deltaY * 0.001))); }, { passive: false });
   window.addEventListener('keydown', function (e) {
     if (e.repeat && e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return;
@@ -9031,11 +9103,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var joyMove = false;
     if (!canStand(player.x, player.z)) unstick();
     if (joy.id && (Math.abs(joy.x) > 0.15 || Math.abs(joy.y) > 0.15)) {
+      stopAutoForManualInput();
       joyMove = true;
       var fx = -Math.sin(theta), fz = -Math.cos(theta), rx = Math.cos(theta), rz = -Math.sin(theta), mx = fx * -joy.y + rx * joy.x, mz = fz * -joy.y + rz * joy.x, ml = Math.hypot(mx, mz) || 1;
       player.target = null; player.pending = null; player.dest = { x: player.x + mx / ml * 3, z: player.z + mz / ml * 3 };
     } else if (joy.id && player.dest && !player.target && !player.pending) player.dest = null;
-    if (autoHit && !player.target && !player.pending && !player.dest && !joyMove && !S.dead && !S.paused && !transitioning && !(input.down && input.mode === 'move')) { var ahT = ahitPick(); if (ahT) { player.target = ahT; input.mode = 'attack'; } }
+    if (autoHit && autoEntitled() && !player.target && !player.pending && !player.dest && !joyMove && !S.dead && !S.paused && !transitioning && !(input.down && input.mode === 'move')) { var ahT = ahitPick(); if (ahT) { player.target = ahT; input.mode = 'attack'; } }
     try { heroClassTick(dt); } catch (hcE) {}
     try { if (!joyMove && !(input.down && input.mode === 'move')) apTick(dt); else if (AP.on) apPause = 2.5; } catch (apE) { AP.on = false; perfErr && perfErr('ap', apE); }
     var tg = player.target;

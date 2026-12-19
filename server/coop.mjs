@@ -5,14 +5,57 @@ import { stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { createOstrovAutoAllAccess } from './ostrov-auto-all.mjs';
+import { createAutoAllPayments } from './auto-all-payments.mjs';
+import { createVkAutoAllPayments } from './vk-auto-all-payments.mjs';
 
 const lanHost = process.env.OSTROV_LAN_HOST;
 const site = fileURLToPath(new URL('../site', import.meta.url));
+const confirmedAutoAll = new Set((process.env.OSTROV_AUTO_ALL_PAID_IDS || '').split(',').map(id => id.trim()).filter(id => /^[1-9]\d*$/.test(id)));
+const autoPayments = process.env.OSTROV_ENABLE_RUB_CHECKOUT === '1' ? createAutoAllPayments(process.env) : null;
+const vkPayments = createVkAutoAllPayments(process.env);
+const checkAutoAll = process.env.VK_APP_SECRET && createOstrovAutoAllAccess({
+  secret: process.env.VK_APP_SECRET,
+  hasPaidAccess: async id => confirmedAutoAll.has(id) ||
+    (vkPayments && await vkPayments.hasAccess(id)) || (autoPayments ? await autoPayments.hasAccess(id) : false)
+});
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
   if (req.url === '/health') { res.writeHead(200).end(); return; }
+  if (['/auto-all/access', '/auto-all/checkout', '/auto-all/yookassa', '/auto-all/vk-payment'].includes(req.url) && req.method === 'POST') {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
+    if (!checkAutoAll) { res.writeHead(503, headers).end('{}'); return; }
+    try {
+      let raw = '';
+      for await (const chunk of req) {
+        raw += chunk.toString();
+        if (raw.length > 8192) { res.writeHead(413, headers).end('{}'); return; }
+      }
+      if (req.url === '/auto-all/vk-payment') {
+        if (!vkPayments) { res.writeHead(503, headers).end('{}'); return; }
+        const result = await vkPayments.callback(raw);
+        res.writeHead(200, headers).end(JSON.stringify(result));
+        return;
+      }
+      if (req.url === '/auto-all/yookassa') {
+        if (!autoPayments) { res.writeHead(503, headers).end('{}'); return; }
+        await autoPayments.webhook(JSON.parse(raw));
+        res.writeHead(200, headers).end('{}');
+        return;
+      }
+      const id = checkAutoAll.verifyUser(raw);
+      if (typeof id !== 'string') { res.writeHead(401, headers).end('{}'); return; }
+      const access = await checkAutoAll(raw);
+      if (req.url === '/auto-all/access' || access.unlocked) {
+        res.writeHead(200, headers).end(JSON.stringify({ ...access, priceVotes: vkPayments?.price || null }));
+      } else if (autoPayments) {
+        res.writeHead(200, headers).end(JSON.stringify(await autoPayments.checkout(id)));
+      } else res.writeHead(503, headers).end('{}');
+    } catch { res.writeHead(503, headers).end('{}'); }
+    return;
+  }
   if (!lanHost || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
