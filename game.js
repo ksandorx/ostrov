@@ -1933,7 +1933,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var progressDB, progressMemory = Object.create(null);
   var cloudBridge = null, cloudReady = false, cloudBusy = false, cloudNext = 0, cloudJob = Promise.resolve();
   var pendingCloudSave = null;
-  var cloudSlots = Object.create(null), cloudStatus = '', cloudRestoreBlocked = false;
+  var cloudSlots = Object.create(null), cloudStatus = '', cloudRestoreBlocked = false, cloudUnavailable = false;
   var CLOUD_CHUNK = 1800, CLOUD_MAX = 160;
   function cloudCall(method, params) {
     return new Promise(function (resolve, reject) {
@@ -1999,6 +1999,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (finished) return;
       finished = true; clearTimeout(timer);
       if (!ok) {
+        cloudUnavailable = true;
         cloudRestoreBlocked = !newestProgress(SAVE_KEY);
         cloudStatus = 'Хранилище ВК пока не ответило. Можно повторить загрузку.';
       }
@@ -2015,7 +2016,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       return cloudGet(keys).then(function (values) {
         if (finished) return;
         keys.forEach(function (name, index) {
-          try { var info = cloudManifest(values[name]); if (info && info.count) cloudSlots[index + 1] = info; } catch (e) {}
+          var info = cloudManifest(values[name]); if (info && info.count) cloudSlots[index + 1] = info;
         });
         if (!requestedCharacter && !newestProgress(SAVE_KEY) && !cloudSlots[activeCharacter]) {
           var firstCloudSlot = Object.keys(cloudSlots)[0];
@@ -8326,7 +8327,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (hasSaved && JSON.stringify(L) === JSON.stringify(PH_OLD_PRESET)) { L = {}; try { localStorage.setItem(LK, '{}'); } catch (eM) {} }
     var tg = $('b-char') && $('b-char').parentNode, tools = tg && tg.parentNode, seg = tools && tools.firstElementChild;
     var shortcuts = [
-      ['layout','🎛','Расположение','mLay',true], ['menu','☰','Меню','nb-menu'],
+      ['layout','🎛','Раскладка','mLay',true], ['menu','☰','Меню','nb-menu'],
       ['hero','⚔','Герой','nb-hero'], ['skills','✦','Навыки','b-skills'],
       ['pets','♧','Питомцы','b-pets'], ['quest','☷','Задания','b-quests'],
       ['map','◈','Карта мира','b-map'], ['rank','🏆','Рейтинг','b-rank'],
@@ -8367,10 +8368,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var quickStyle = document.createElement('style');
     quickStyle.textContent = '#hudGear,#hudQuick{position:fixed;right:max(8px,env(safe-area-inset-right));z-index:65}' +
       '#hudGear{bottom:calc(10px + env(safe-area-inset-bottom));width:42px;height:42px;padding:0;font-size:23px;line-height:1}' +
-      '#hudQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:min(320px,calc(100vw - 16px));bottom:calc(58px + env(safe-area-inset-bottom));background:#19150ff5;padding:6px;border:1px solid #916b40;border-radius:10px;box-sizing:border-box}' +
+      '#hudQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;width:min(284px,calc(100vw - 16px));bottom:calc(58px + env(safe-area-inset-bottom));background:#19150ff5;padding:6px;border:1px solid #916b40;border-radius:10px;box-sizing:border-box}' +
       '#hudQuick[hidden],body.creating #hudGear,body.creating #hudQuick,#b-quests,#b-rank,#b-map,#nb-menu,#dupA{display:none!important}' +
-      '#hudQuick button{display:grid;place-items:center;gap:2px;min-width:0;min-height:37px;padding:3px;line-height:1.04;font-size:10px;text-align:center;overflow-wrap:anywhere;white-space:normal}' +
-      '#hudQuick button span:first-child{font-size:1.4em}' +
+      '#hudQuick button{display:grid;place-items:center;gap:2px;min-width:0;min-height:34px;padding:2px;line-height:1.04;font-size:10px;text-align:center;overflow-wrap:anywhere;white-space:normal}' +
+      '#hudQuick button span:first-child{font-size:1.2em}' +
       '#menuBox{max-height:88vh;overflow:auto}#menuBox .crow{gap:4px}#menuBox .crow .btn{padding:4px 8px}';
     document.head.appendChild(quickStyle);
     var T = [
@@ -8463,7 +8464,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     DUPS.forEach(makeDup);
     applyAll();
     var bar = document.createElement('div'); bar.hidden = true;
-    bar.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99999;background:rgba(24,16,12,.97);border:1px solid #ffd36a;border-radius:10px;padding:8px 10px;color:#f1e4c8;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px)';
+    bar.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99999;background:rgba(24,16,12,.97);border:1px solid #ffd36a;border-radius:10px;padding:8px 10px;color:#f1e4c8;font-size:11px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px)';
     bar.innerHTML = '<span id="layName" style="margin-right:4px;cursor:move" title="Это окно тоже можно перетащить">Тяни элементы. Выбранный: —</span><button class="btn sm" type="button" data-l="m">−</button><button class="btn sm" type="button" data-l="p">+</button><button class="btn sm" type="button" data-l="r1">Сбросить выбранный</button><button class="btn sm" type="button" data-l="rall">Сбросить всё</button><button class="btn sm" type="button" data-l="undo" title="Ctrl+Z">↶ Отменить</button><button class="btn sm" type="button" data-l="redo" title="Ctrl+Y">↷ Вернуть</button><button class="btn sm" type="button" data-l="tool" id="layTool" title="Рамкой выделять несколько элементов и двигать группой (Shift+клик — добавить, Ctrl+A — все)">⬚ Выделять</button><span title="Прозрачность выбранного">◐</span><input id="layOp" type="range" min="5" max="100" value="100" style="width:90px"><span id="layOv" style="min-width:36px">100%</span><input id="laySc" type="range" min="10" max="600" value="100" title="Размер выбранного, %" style="width:120px"><span id="laySv" style="min-width:42px">100%</span><span style="opacity:.6">|</span><select id="laySlot" class="btn sm"><option value="1">Слот 1</option><option value="2">Слот 2</option><option value="3">Слот 3</option></select><button class="btn sm" type="button" data-l="dup" title="Создать ещё одну такую же кнопку">＋ Копия кнопки</button><button class="btn sm" type="button" data-l="ddel" title="Удалить выбранную копию">Удалить копию</button><span style="opacity:.6">|</span><button class="btn sm" type="button" data-l="sv">Сохранить</button><button class="btn sm" type="button" data-l="ld">Загрузить</button><button class="btn sm" type="button" data-l="tx">Текстом</button><button class="btn sm go" type="button" data-l="done">Готово</button><button class="btn sm" type="button" data-l="cancel" title="Выйти и вернуть всё как было до входа">✕ Отмена</button><div id="layTx" hidden style="flex-basis:100%"><textarea id="layTa" rows="3" style="width:100%;box-sizing:border-box;background:#120c08;color:#f1e4c8;border:1px solid #8a6a3a;border-radius:6px;font:11px monospace" placeholder="Раскладка в виде текста"></textarea><div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" type="button" data-l="tcp">Скопировать</button><button class="btn sm" type="button" data-l="tap">Применить из текста</button></div></div>';
     bar.className = 'laybar'; document.body.appendChild(bar);
     [['done', '💾', 'Сохранить расположение'], ['sv', '💾', 'Сохранить в слот'], ['cancel', '✕', 'Отмена']].forEach(function (item) {
@@ -8485,7 +8486,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     applyFpsColor();
     fpsColor.oninput = applyFpsColor;
     var beforeFpsColor = fpsColor.value;
-    compact.appendChild(fpsColor);
+
+    var resetLayout = bar.querySelector('[data-l="rall"]');
+    resetLayout.style.gridColumn = '1 / 3';
+    compact.appendChild(resetLayout); compact.appendChild(fpsColor);
     bar.insertBefore(compact, bar.children[1]);
     T.push(['layoutEditor', 'Окно расположения', function () { return bar; }, true]);
     var title = bar.querySelector('#layName');
@@ -8515,13 +8519,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       body.layEdit #nbar.laysel,body.layEdit .dock .mid.laysel { background:transparent; }
       body.layEdit.layDragging [data-lay]:not(.laysel) { outline:none; }
       body.layEdit.layDragging [data-lay].laysel { background-color:transparent; }
-      body .laybar:not(.layExpanded) { width:min(190px,calc(100vw - 12px)) !important; }
+      body .laybar:not(.layExpanded) { display:flex;flex-wrap:wrap;justify-content:center;align-items:center;font-size:11px;max-height:calc(100vh - 16px);width:min(158px,calc(100vw - 12px)) !important; }
       body .laybar .layCompact { font-size:inherit; }
-      body .laybar #layName { font-size:inherit; }
+      body .laybar #layName { font-size:inherit;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
       body .laybar .layCompact button { min-height:23px; }
       .laybar .layCompact,.laybar .layCompactMore { display:none; }
         body .laybar:not(.layExpanded) { width:min(240px,calc(100vw - 12px)); }
-        body .laybar .layCompact { grid-template-columns:1fr 30px 30px; }
+        body .laybar .layCompact { grid-template-columns:1fr 32px 32px; }
+        body .laybar .layCompact [data-l="rall"] {font:inherit;font-size:1em;white-space:nowrap;letter-spacing:-.3px}
+        body .laybar > [data-l="done"] {padding:2px 12px;min-height:26px}
         body .laybar .layCompact button { min-height:26px; }
         .laybar .layCompact input { width:32px;height:24px;padding:0; }
         .laybar [data-l="cancel"] { color:#ff7575; }
@@ -8600,7 +8606,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       SEL = ids.slice(); sel = SEL.length ? SEL[SEL.length - 1] : '';
       T.forEach(function (t) { var e = t[2](); if (e) e.classList.toggle('laysel', SEL.indexOf(t[0]) >= 0); });
       var nm = ''; T.forEach(function (t) { if (t[0] === sel) nm = t[1]; });
-      $('layName').textContent = SEL.length > 1 ? 'Выбрано элементов: ' + SEL.length : nm || 'Нажми на элемент или перетащи его'; syncSl();
+      $('layName').textContent = SEL.length > 1 ? 'Выбрано элементов: ' + SEL.length : nm || 'Выбери элемент'; syncSl();
     }
     function curO() { return L[sel]; }
     var SK = 'sunset-layout-slots-v1';
@@ -8714,7 +8720,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       else if (a === 'tx') { var tb = $('layTx'); tb.hidden = !tb.hidden; $('layTa').value = JSON.stringify(L); }
       else if (a === 'tcp') { var ta = $('layTa'); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (x) { try { document.execCommand('copy'); } catch (y) {} } b.textContent = 'Скопировано ✓'; setTimeout(function () { b.textContent = 'Скопировать'; }, 1200); }
       else if (a === 'tap') { try { var nv = JSON.parse($('layTa').value); if (nv && typeof nv === 'object') { L = nv; save(); applyAll(); syncSl(); b.textContent = 'Применено ✓'; } } catch (x) { b.textContent = 'Не удалось разобрать'; } setTimeout(function () { b.textContent = 'Применить из текста'; }, 1500); }
-      else if (a === 'rall') { L = {}; save(); applyAll(); }
+      else if (a === 'rall') { L = {}; save(); applyAll(); syncSl(); }
       else if (a === 'r1') { SEL.forEach(function (id) { delete L[id]; apply(id); }); save(); syncSl(); }
       else if ((a === 'm' || a === 'p') && SEL.length) { eachSel(function (o) { o.s = Math.max(0.1, Math.min(8, Math.round(((o.s || 1) + (a === 'p' ? 0.1 : -0.1)) * 100) / 100)); }); syncSl(); }
     });
@@ -9608,44 +9614,103 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function obPowerHint(){var el=document.getElementById('obPowerHint'),n=document.getElementById('obDepthNum');if(!el||!LV)return;var d=Math.max(1,Math.round(+n.value||LV.depth)),known=obHistory().indexOf(d)>=0||d===LV.depth||d===expeditionState().back;el.textContent=known?'Эта глубина уже открыта.':'Требование силы: '+sanctuaryNeed(d)+' · твоя сила: '+sanctuaryPower()+' · максимум прыжка вперёд: +'+OB_MAX_JUMP;el.style.color=known?'#a9e3ff':sanctuaryPower()>=sanctuaryNeed(d)?'#a3ef95':'#ffb08f';}
   function obOpen(){if(!LV)return;var n=document.getElementById('obDepthNum'),r=document.getElementById('obDepthRange');n.value=LV.depth+1;r.value=1;obRenderHistory();obeliskPanel.hidden=false;obPowerHint();}
   function obUpdateTag(){if(!obeliskMesh||!obeliskTag)return;var vtmp2=new THREE.Vector3(obeliskMesh.x,obeliskMesh.y+4.8,obeliskMesh.z).project(camera);if(vtmp2.z>1){obeliskTag.style.display='none';return;}obeliskTag.style.display='block';obeliskTag.style.transform='translate(-50%,-50%) translate('+(vtmp2.x*.5+.5)*VW+'px,'+(-vtmp2.y*.5+.5)*VH+'px)';obeliskTag.style.zIndex='5';}
-  function pickCharacter(id) {
+  function pickCharacter(id, action) {
     if (saveReady) saveGame();
     window.__noSave = true;
     progressSetting(CHAR_ACTIVE_KEY, String(id));
     var url = new URL(location.href);
     url.searchParams.set('ostrov_character', String(id));
+    url.searchParams.set('ostrov_open', action);
     if (url.href === location.href) location.reload();
     else location.replace(url.href);
   }
+  var openCreator, enterSaved;
   function renderCharacterGate() {
-    var root = $('characterSlots'); if (!root) return;
+    var root = $('characterSlots'), gate = $('characterGate');
+    gate.hidden = false;
     root.textContent = '';
-    var list = characterList();
+    var free = 0, count = 0, waiting = cloudUnavailable;
+    function action(label, click) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.onclick = click;
+      root.appendChild(b);
+      return b;
+    }
+    function row(id, key, local, cloud) {
+      var data = local && JSON.parse(local).S;
+      var name = (data && data.hname) || (cloud && cloud.name) || 'Герой ' + id;
+      var label = name + (data ? ' · ур. ' + (data.level || 1) : ' · ВК');
+      var play = action('▶ ' + label, function () {
+        if (id !== activeCharacter) return pickCharacter(id, 'play');
+        if (!saveReady) return location.reload();
+        gate.hidden = true;
+        enterSaved();
+      });
+      if (id === activeCharacter) play.className = 'selected';
+      var remove = action('Удалить', function () {
+        root.textContent = '';
+        var msg = $('charSaveStatus');
+        msg.textContent = 'Удалить «' + label + '» и прогресс в этом режиме' + (cloudReady ? ' на устройстве и в ВК?' : ' на устройстве?');
+        action('Отмена', renderCharacterGate);
+        action('Да, удалить', function () {
+          root.textContent = ''; msg.textContent = 'Удаление…';
+          var active = id === activeCharacter;
+          if (active) window.__noSave = true;
+          cloudJob.then(function () {
+            if (!cloudReady) return;
+            var k = cloudKey(key);
+            return cloudGet([k]).then(function (values) {
+              var current = cloudManifest(values[k]), known = cloudSlots[id];
+              if ((current && current.tag || '') !== (known && known.tag || '')) throw Error('changed');
+              if (current) return cloudPut(k, '');
+            });
+          }).then(function () {
+            delete cloudSlots[id];
+            if (active) pendingCloudSave = null;
+            delete progressMemory[key];
+            try {
+              localStorage.setItem(key, 'reset');
+              ['-recovery','-bad','-before-story','-before-share','-before-restore'].forEach(function (suffix) { localStorage.removeItem(key + suffix); });
+            } catch (e) {}
+            progressBackup(key, '', function (ok) {
+              if ((!ok && progressDB) || validProgress(localProgress(key))) {
+                msg.textContent = 'Не удалось очистить локальную копию.';
+                action('Обновить', function () { location.reload(); }); return;
+              }
+              if (active) location.reload();
+              else renderCharacterGate();
+            });
+          }).catch(function () {
+            if (active) window.__noSave = false;
+            msg.textContent = 'ВК не подтвердил удаление. Обнови список.';
+            action('Обновить', function () { location.reload(); });
+          });
+        }).className = 'danger';
+        $('charCreate').hidden = $('charContinue').hidden = true;
+      });
+      remove.className = 'danger'; remove.disabled = waiting;
+    }
     for (var i = 1; i <= 10; i++) {
-      var local = newestProgress(BASE_SAVE_KEY + '-char-' + i);
-      var cloud = cloudSlots[i];
-      var record = list.find(function (item) { return item.id === i; });
-      var name = (local && JSON.parse(local).S.hname) || (cloud && cloud.name) || (record && record.name);
-      var button = document.createElement('button'), title = document.createElement('span'), status = document.createElement('small');
-      button.type = 'button';
-      button.className = i === activeCharacter ? 'selected' : '';
-      title.textContent = 'Персонаж ' + i + (name ? ' · ' + name : '');
-      status.textContent = local || cloud ? 'Есть сохранение' : cloudRestoreBlocked ? 'Не проверен' : 'Пустой слот';
-      button.appendChild(title); button.appendChild(status);
-      button.dataset.character = i;
-      button.onclick = function () { var id = Number(this.dataset.character); if (id !== activeCharacter) pickCharacter(id); };
-      root.appendChild(button);
+      var key = BASE_SAVE_KEY + '-char-' + i, local = newestProgress(key);
+      if (!local && !cloudSlots[i] && !(i === activeCharacter && saveReady)) { if (!free || i === activeCharacter) free = i; continue; }
+      count++; row(i, key, local, cloudSlots[i]);
     }
-    var summary = $('charSaveStatus');
-    if (!summary) {
-      summary = document.createElement('p');
-      summary.id = 'charSaveStatus';
-      summary.setAttribute('role', 'status');
-      root.parentNode.insertBefore(summary, root);
-    }
-    summary.textContent = cloudStatus;
-    $('charCreate').disabled = cloudRestoreBlocked;
-    $('charContinue').textContent = cloudRestoreBlocked ? 'Повторить загрузку' : saveReady ? 'Продолжить игру' : 'Начать сюжет';
+    $('charSaveStatus').textContent = cloudStatus;
+    var create = $('charCreate'), back = $('charContinue');
+    create.hidden = !free || waiting;
+    create.onclick = function () {
+      if (!free || waiting || saveReady && free === activeCharacter) return;
+      if (free !== activeCharacter) return pickCharacter(free, 'new');
+      gate.hidden = true; openCreator();
+    };
+    back.hidden = false;
+    back.textContent = waiting ? 'Повторить загрузку' : 'Назад';
+    back.onclick = function () {
+      if (waiting) return location.reload();
+      gate.hidden = true;
+      if (!saveReady && $('welcome').hidden) location.reload();
+    };
+    gate.querySelector('h2').textContent = 'Персонажи · ' + count + '/10';
   }
   function initUIBindings(){
     obeliskPanel=document.getElementById('obeliskPanel');
@@ -9659,13 +9724,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if(go)go.addEventListener('click',function(){obTravel(n.value);});
       if(close)close.addEventListener('click',function(){if(obeliskPanel)obeliskPanel.hidden=true;});
     }
-    var create=document.getElementById('charCreate');
-    if(create)create.addEventListener('click',function(){var list=characterList(),id=0;for(var i=1;i<=10;i++)if(!list.some(function(x){return x.id===i;})&&!validProgress(progressRead(BASE_SAVE_KEY+'-char-'+i))){id=i;break;}if(!id){toast('Все 10 слотов персонажей заняты.','#ffb36b');return;}var name=prompt('Имя нового персонажа:','Путник '+id);if(name===null)return;name=String(name).replace(/[<>&"]/g,'').trim().slice(0,16)||('Путник '+id);list.push({id:id,name:name});saveCharacterList(list);pickCharacter(id);});
-    var cont=document.getElementById('charContinue');
-    if (cont) cont.addEventListener('click', function () {
-      if (cloudRestoreBlocked) { location.reload(); return; }
-      $('characterGate').hidden = true;
-    });
     var charMenuBtn=document.createElement('button');charMenuBtn.type='button';charMenuBtn.className='btn sm';charMenuBtn.textContent='Персонажи';charMenuBtn.style.marginLeft='6px';charMenuBtn.addEventListener('click',function(){renderCharacterGate();var gate=document.getElementById('characterGate');if(gate)gate.hidden=false;});var menuActions=document.querySelector('#menu .cbox');if(menuActions)menuActions.appendChild(charMenuBtn);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initUIBindings,{once:true});else initUIBindings();
@@ -9964,12 +10022,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     setTimeout(function () { throw stE; }, 0);
     return;
   }
-  function showLaunchCharacters() {
-    renderCharacterGate();
-    $('characterGate').hidden = false;
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLaunchCharacters, { once: true });
-  else showLaunchCharacters();
+
   if (isMobile) setTimeout(function () { toast('Слева джойстик, справа камера. Тап по мешку подбирает вещь', '#ffe08a'); }, 2500);
 
   (function () {
@@ -10025,7 +10078,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var crStep = 1;
     function crGo(n) { crStep = Math.max(1, Math.min(3, n)); cr.setAttribute('data-step', String(crStep)); var t = $('cStepT'); if (t) t.textContent = 'Шаг ' + crStep + ' из 3 · ' + ['имя и пол', 'класс', 'устройство и интерфейс'][crStep - 1]; $('cName').blur(); }
     $('cNext').addEventListener('click', function () { crGo(crStep + 1); });
-    $('cBack').addEventListener('click', function () { crGo(crStep - 1); });
+    $('cBack').addEventListener('click', function () { if (crStep > 1) return crGo(crStep - 1);
+      cr.hidden = true; document.body.classList.remove('creating');
+      if (radius0) radius = radius0;
+      renderCharacterGate(); });
     $('cName').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') crGo(2); });
     $('cName').addEventListener('keyup', function (e) { e.stopPropagation(); });
     function crOpen() { crGo(1); w.hidden = true; cr.hidden = false; document.body.classList.add('creating'); radius0 = radius; radius = 8; try { resize(); } catch (eR) {} if (!dev) devSet(isMobile ? 'ph' : 'pc', isMobile); else devSet(dev, false); crRender(); heroPick(cg, cc, c2); }
@@ -10118,7 +10174,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     $('cGo').addEventListener('click', function () { try { S.hname = String($('cName').value || '').replace(/[<>&"]/g, '').trim().slice(0, 16); } catch (eN) {} cr.hidden = true; document.body.classList.remove('creating'); try { resize(); } catch (eR) {} if (radius0) radius = radius0; grantStarterLoadout(); saveReady = true; saveDirty = true; saveGame(); close(); storyShow(); });
     var welcomeExtras = $('welcomeExtras'), welcomeMenuToggle = $('welcomeMenuToggle');
     welcomeMenuToggle.addEventListener('click', function () { welcomeExtras.hidden = !welcomeExtras.hidden; welcomeMenuToggle.setAttribute('aria-expanded', welcomeExtras.hidden ? 'false' : 'true'); });
-     $('wStart').addEventListener('click', function () { welcomePause(); if (fromMenu || hadSave) { close(); return; } crOpen(); }); $('wRStart').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else close(); });
+     $('wStart').addEventListener('click', function () { welcomePause(); if (fromMenu) close(); else renderCharacterGate(); }); $('wRStart').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else renderCharacterGate(); });
      function bestRecovery() {
        var current = null, best = null;
        try { current = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
@@ -10162,7 +10218,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function supClose() { sb.hidden = true; if (w.hidden) S.paused = !!sb._p; }
     $('supClose').addEventListener('click', supClose); sb.addEventListener('click', function (e) { if (e.target === sb) supClose(); });
     $('wSupBtn').addEventListener('click', supOpen); $('mSupBtn').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; supOpen(); });
-    open(false); try { if (localStorage.getItem('sunset-start-story') === '1') { localStorage.removeItem('sunset-start-story'); crOpen(); } } catch (e) {} document.documentElement.classList.add('startup-ready');
+    openCreator = crOpen;
+    enterSaved = function () { if (!w.hidden) close(); else { menuEl.hidden = true; S.paused = prePause; } };
+    open(false);
+    var launchURL = new URL(location.href), intent = launchURL.searchParams.get('ostrov_open');
+    if (intent) {
+      launchURL.searchParams.delete('ostrov_open');
+      try { history.replaceState(history.state, '', launchURL.href); } catch (e) {}
+      if (intent === 'play' && saveReady) close();
+      else if (intent === 'new' && !saveReady && !cloudUnavailable && !cloudSlots[activeCharacter]) crOpen();
+      else renderCharacterGate();
+    }
+    document.documentElement.classList.add('startup-ready');
   })();
   }); });
 

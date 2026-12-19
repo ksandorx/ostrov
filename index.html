@@ -246,13 +246,14 @@
 
 <script src="./vendor/three.js"></script>
 <script src="./vendor/GLTFLoader.js"></script>
-<script src="./game.js"></script>
+
 <link rel="stylesheet" id="clarity-1246" href="./css/clarity.css">
 
 <link rel="stylesheet" href="./css/characters.css">
 <div id="obeliskPanel" hidden><h2>✧ Святилище переходов</h2><p>Выбери глубину назначения. Вперёд можно прыгнуть на 1–1000 глубин, если герой достаточно силён. Уже посещённые глубины доступны для возврата.</p><div id="obPowerHint" style="margin:-4px 0 10px;color:#ffb08f;font-size:12px"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>Глубина назначения</b><input id="obDepthNum" type="number" min="1" max="100000" step="1" value="1"></div><input id="obDepthRange" type="range" min="1" max="1000" value="1"><div style="display:flex;flex-wrap:wrap;gap:3px;margin:6px 0"><button data-objump="10">10</button><button data-objump="25">25</button><button data-objump="50">50</button><button data-objump="100">100</button><button data-objump="500">500</button><button data-objump="1000">1000</button><span style="align-self:center;color:#c9b8ab;font-size:12px">к текущей глубине</span></div><div style="display:flex;gap:8px;justify-content:flex-end;margin:8px 0"><button id="obClose">Закрыть</button><button id="obGo" class="primary">Переместиться</button></div><b>Пройденные глубины · нажми для возврата</b><div id="obeliskHistory"></div></div>
-<div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p style="color:#c9b8ab">Выбери персонажа или создай нового. До 10 отдельных сохранений.</p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
+<div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p id="charSaveStatus" role="status"></p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
 
+<script src="./game.js"></script>
 </body>
 </html>
 

@@ -57,3 +57,21 @@
   #skillPanel header, #petPanel header { flex-wrap:wrap;gap:4px; }
   #skillPanel h2, #petPanel h2 { font-size:19px; }
 }
+html:not(.startup-ready) #hudGear,html:not(.startup-ready) #mobileAttack {display:none!important}
+#characterGate {z-index:250;box-sizing:border-box;grid-template-columns:minmax(0,1fr);padding:8px}
+#characterGate .cgbox {width:100%;max-width:380px;box-sizing:border-box;padding:12px;max-height:calc(100vh - 20px)}
+#characterGate p {font-size:12px;margin:6px 0;color:#d9c6af}
+#characterGate button {font-size:13px;min-height:36px;margin:2px;padding:6px 8px}
+#characterGate button[hidden] {display:none!important}
+#characterGate .danger {color:#ffaf98;border-color:#985043}
+#characterSlots {grid-template-columns:minmax(0,1fr) auto;gap:3px;margin:8px 0}
+#characterSlots button {overflow-wrap:anywhere;min-width:0}
+#characterSlots:empty {display:none}
+#create[data-step="1"] #cBack {visibility:visible}
+body #stage .bottom {padding-bottom:12px}
+@media (max-width:600px) {
+  body #stage .bottom {padding-bottom:24px}
+  body #stage #nbar {margin-bottom:8px}
+  body #menuBox {padding:8px;max-height:82vh}
+  body #menuBox .crow .btn {padding:3px 6px;font-size:12px}
+}
