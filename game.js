@@ -8721,7 +8721,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // ===== routes =====
 // Миникарта, переходы и святилище. Проверяйте возврат на открытые глубины.
   /* ================= МИНИКАРТА ================= */
-  var mini = $('mini'), mctx = mini.getContext('2d'), MS = mini.width;
+  var mini = $('mini');
+  // Карта примыкает к блоку местности и не перекрывает правую колонку навыков.
+  mini.hidden = false;
+  if (mini.width < 100) mini.width = mini.height = 144;
+  mini.style.width = 'clamp(54px, 7vw, 82px)';
+  mini.style.margin = '6px 0 0 2px';
+  var miniTitle = $('questBox').parentNode;
+  miniTitle.appendChild(mini);
+  var mctx = mini.getContext('2d'), MS = mini.width;
   function mp(x, z) { return [(x + HALF) / (HALF * 2) * MS, (z + HALF) / (HALF * 2) * MS]; }
   function dot(x, z, r, col) { var q = mp(x, z); mctx.beginPath(); mctx.arc(q[0], q[1], r, 0, 6.283); mctx.fillStyle = col; mctx.fill(); }
   function drawMini() {
@@ -10939,6 +10947,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     open.id = 'coopOpen';
     open.textContent = 'Играть вместе';
     closeMenu.parentNode.insertBefore(open, closeMenu);
+    var roomMenu = closeMenu.cloneNode(false);
+    roomMenu.id = 'coopRooms';
+    roomMenu.textContent = 'Список комнат и вход по коду';
+    closeMenu.parentNode.insertBefore(roomMenu, closeMenu);
     var panel = document.createElement('section');
     panel.hidden = true;
     panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#142522;color:white;padding:12px;overflow:auto;box-sizing:border-box';
@@ -10966,7 +10978,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     actions.children[0].onclick = function () { chooseNearest('attack', mobs); };
     actions.children[1].onclick = function () { chooseNearest('collect', loot); };
-    var configRequest;
+    var configRequest, quickEntry;
     fields[0].value = window.OSTROV_COOP_URL || (location.protocol === 'http:' ? 'ws://' + location.host + '/coop' : '');
     function send(data) {
       if (socket && socket.readyState === 1 && socket.bufferedAmount < 16384) socket.send(JSON.stringify(data));
@@ -10995,8 +11007,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     function disposeGroup(group) {
       group.traverse(function (object) {
-        if (object.geometry) object.geometry.dispose();
-        if (object.material) object.material.dispose();
+        if (object.geometry && !object.userData.coopSharedGeometry) object.geometry.dispose();
+        if (object.material && !object.userData.coopSharedMaterial) object.material.dispose();
       });
       if (group.parent) group.parent.remove(group);
     }
@@ -11011,20 +11023,31 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       disposeGroup(world.scenery);
       world.scenery = new THREE.Group();
       world.depth = depth;
-      var palettes = [[0x597946, 0x355b36, 0xb5a179], [0x8b704b, 0xa36938, 0xc5ac78],
-        [0x788d91, 0x385d65, 0xb7c4c0], [0x536556, 0x304b47, 0x8b9390]];
-      var colors = palettes[(depth - 1) % palettes.length];
-      world.scene.background = new THREE.Color(colors[0]).multiplyScalar(0.62);
+      world.biome = biomeFor(depth);
+      var palette = world.biome.pal;
+      world.scene.background = new THREE.Color(palette.b).multiplyScalar(0.65);
       world.scene.add(world.scenery);
-      mesh(world.scenery, new THREE.BoxGeometry(38, 0.45, 28), colors[0], 0, -0.225, 0);
-      mesh(world.scenery, new THREE.BoxGeometry(4, 0.025, 24), colors[2], 0, 0, 0);
+      mesh(world.scenery, new THREE.BoxGeometry(38, 0.45, 28), palette.a, 0, -0.225, 0);
+      mesh(world.scenery, new THREE.BoxGeometry(3, 0.025, 24), palette.road, 0, 0, 0);
       var seed = depth >>> 0;
       function random() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
-      for (var i = 0; i < 22; i++) {
+      var props = world.biome.props.filter(function (p) { return typeof PK[p[0]] === 'function'; });
+      for (var i = 0; i < 22 && props.length; i++) {
         var side = i % 2 ? -1 : 1, x = side * (13.7 + random() * 3.5), z = (random() - 0.5) * 24;
-        var height = 1.5 + random() * 2.2;
-        mesh(world.scenery, new THREE.CylinderGeometry(0.12, 0.23, height, 5), 0x674638, x, height * 0.5, z);
-        mesh(world.scenery, new THREE.ConeGeometry(height * 0.43, height, 6), colors[1], x, height * 1.05, z);
+        var kind = props[Math.floor(random() * props.length)][0];
+        var prop = PK[kind](paletteFor(kind, world.biome));
+        if (!prop || !prop.parts) continue;
+        var group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = random() * Math.PI * 2;
+        world.scenery.add(group);
+        prop.parts.forEach(function (part) {
+          var colors = part.col || world.biome.rockCols || [palette.rock];
+          var model = mesh(group, gGeo(part.g, part.a), colors[(part.ci || 0) % colors.length],
+            part.x || 0, part.y || 0, part.z || 0);
+          model.scale.set(part.sx || 1, part.sy || 1, part.sz || 1);
+          model.rotation.set(part.rx || 0, part.ry || 0, part.rz || 0);
+        });
       }
       for (var j = 0; j < 11; j++) {
         mesh(world.scenery, new THREE.DodecahedronGeometry(0.18 + random() * 0.24), 0x859087,
@@ -11073,9 +11096,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     function makeMob() {
       var group = new THREE.Group(), bar = new THREE.Group();
-      mesh(group, new THREE.SphereGeometry(0.45, 7, 5), 0x746b37, 0, 0.49, 0);
-      mesh(group, new THREE.DodecahedronGeometry(0.34), 0x95a157, 0, 1, 0);
-      bar.position.y = 1.53;
+      var goblin = makeGoblinMesh(false, world.biome);
+      var shared = Object.keys(GG).map(function (key) { return GG[key]; });
+      goblin.traverse(function (part) {
+        part.userData.coopSharedGeometry = shared.indexOf(part.geometry) >= 0;
+        part.userData.coopSharedMaterial = true;
+      });
+      group.add(goblin);
+      group.userData.goblin = goblin;
+      bar.position.y = 1.78;
       bar.quaternion.copy(world.camera.quaternion);
       group.add(bar);
       mesh(bar, new THREE.BoxGeometry(1, 0.13, 0.025), 0x372225, 0, 0, 0);
@@ -11120,6 +11149,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var ratio = mob.hp / mob.maxHp;
         object.userData.hp.scale.x = ratio;
         object.userData.hp.position.x = (ratio - 1) / 2;
+        var dx = (mob.x - 0.5) * fieldWidth - object.position.x;
+        var dz = (mob.y - 0.5) * fieldLength - object.position.z;
+        var walking = Math.abs(dx) + Math.abs(dz) > 0.035;
+        var goblin = object.userData.goblin;
+        if (walking) goblin.rotation.y = Math.atan2(dx, dz);
+        goblin.userData.legs.forEach(function (leg, index) {
+          leg.rotation.x = walking ? Math.sin(now * 0.012 + Math.PI * index) * 0.42 : 0;
+        });
       });
       syncObjects(loot, world.rewards, function () {
         var bag = new THREE.Group();
@@ -11149,7 +11186,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       coopSceneActive = false;
     }
-    open.onclick = function () {
+    function openCoop(quick) {
+      quickEntry = quick;
       showMenu(false);
       panel.hidden = false;
       if (fields[0].value) { buttons[1].click(); return; }
@@ -11167,7 +11205,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         }).catch(function () {
           if (!socket) status.textContent = 'Публичный сервер комнат ещё не настроен.';
         }).then(function () { configRequest = null; });
-    };
+    }
+    open.onclick = function () { openCoop(true); };
+    roomMenu.onclick = function () { openCoop(false); };
     buttons[0].onclick = function () { disconnect(); panel.hidden = true; };
     window.addEventListener('keydown', function (event) {
       if (panel.hidden) return;
@@ -11186,7 +11226,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       } catch (e) { status.textContent = 'Укажи адрес сервера комнаты.'; return; }
       var current = socket;
       status.textContent = 'Подключение…';
-      current.onopen = function () { if (socket === current) { lobby.hidden = false; status.textContent = 'Создай комнату или войди к другу.'; } };
+      current.onopen = function () {
+        if (socket !== current) return;
+        lobby.hidden = false;
+        status.textContent = quickEntry ? 'Ищем открытую комнату…' : 'Создай комнату или войди к другу.';
+        if (quickEntry) {
+          quickEntry = false;
+          roomAction('quick');
+        } else send({ type: 'list' });
+      };
       current.onclose = function () { if (socket === current) { disconnect(); status.textContent = 'Связь с комнатой закрыта.'; } };
       current.onmessage = function (event) {
         if (socket !== current) return;
@@ -11247,7 +11295,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           data.rooms.forEach(function (room) {
             var button = document.createElement('button');
             button.className = 'btn';
-            button.textContent = 'Войти · ' + room.count + '/4';
+            button.textContent = 'Комната ' + room.code + ' · ' + room.count + '/4';
             button.onclick = function () { roomAction('join', room.code); };
             list.appendChild(button);
           });

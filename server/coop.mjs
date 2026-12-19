@@ -96,11 +96,18 @@ sockets.on('connection', ws => {
         .slice(0, 30).map(r => ({ code: r.code, count: r.players.size })) });
       return;
     }
-    if (msg.type === 'create' || msg.type === 'join') {
+    if (msg.type === 'create' || msg.type === 'join' || msg.type === 'quick') {
       if (ws.room) return;
-      const code = msg.type === 'create' ? randomBytes(8).toString('hex') : msg.code;
-      const room = msg.type === 'create'
-        ? { code, public: msg.public === true, players: new Map(), mobs: [], wave: 0, nextWaveAt: now + 3000 } : rooms.get(code);
+      let room = msg.type === 'join' ? rooms.get(msg.code) : undefined;
+      if (msg.type === 'quick') {
+        room = [...rooms.values()].filter(r => r.public && r.players.size < 4)
+          .sort((a, b) => b.players.size - a.players.size)[0];
+      }
+      if (!room && msg.type !== 'join') {
+        let code;
+        do { code = randomBytes(3).toString('hex'); } while (rooms.has(code));
+        room = { code, public: msg.type === 'quick' || msg.public === true, players: new Map(), mobs: [], wave: 0, nextWaveAt: now + 3000 };
+      }
       if (!room || room.players.size >= 4) {
         send(ws, { type: 'error', message: 'Комната исчезла или уже заполнена.' });
         return;
@@ -111,9 +118,9 @@ sockets.on('connection', ws => {
         x: 0.45 + 0.10 * (index % 2), y: 0.46 + 0.08 * Math.floor(index / 2),
         hp: 100, gold: 0, loot: [], attackAt: 0, moveAt: now });
       if (!room.wave) Object.assign(room, { level: weakestHero(room).level, depth: weakestHero(room).depth });
-      rooms.set(code, room);
+      rooms.set(room.code, room);
       ws.room = room;
-      send(ws, { type: 'joined', id: ws.id, code });
+      send(ws, { type: 'joined', id: ws.id, code: room.code });
       return;
     }
     const room = ws.room;
