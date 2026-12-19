@@ -27,14 +27,52 @@ const server = createServer(async (req, res) => {
 });
 const sockets = new WebSocketServer({ server, path: '/coop', maxPayload: 2048 });
 const rooms = new Map();
+const distance = (a, b) => Math.hypot((a.x - b.x) * 30, (a.y - b.y) * 21);
+const bound = n => Math.max(0.03, Math.min(0.97, n));
+const weakestHero = room => [...room.players.values()].reduce((a, b) => a.level <= b.level ? a : b);
 const send = (ws, data) => {
   if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(data));
 };
-const snapshot = room => {
+function nextWave(room, now) {
+  room.wave++;
+  const weakest = weakestHero(room);
+  room.level = weakest.level;
+  room.depth = weakest.depth;
+  const count = Math.min(12, room.players.size + room.wave + 1);
+  const hp = 42 + room.wave * 9 + Math.floor(Math.log2(room.level + 1) * 4);
+  room.mobs = Array.from({ length: count }, (_, i) => {
+    const angle = 2 * Math.PI * i / count;
+    return { id: room.wave + ':' + i, x: 0.5 + 0.36 * Math.cos(angle),
+      y: 0.5 + 0.36 * Math.sin(angle), hp, maxHp: hp, attackAt: now + 1300 };
+  });
+  room.nextWaveAt = 0;
+}
+function simulate(room, now) {
+  if (!room.mobs.length && now >= room.nextWaveAt) nextWave(room, now);
   const players = [...room.players.values()];
-  const weakest = players.reduce((a, b) => a.level <= b.level ? a : b);
-  return { type: 'state', code: room.code, players, level: weakest.level, depth: weakest.depth };
-};
+  for (const p of players) {
+    if (!p.hp && now >= p.reviveAt) { p.hp = 100; p.x = 0.5; p.y = 0.5; }
+    p.loot = p.loot.filter(drop => drop.expires > now);
+  }
+  for (const mob of room.mobs) {
+    let target, nearest = Infinity;
+    for (const p of players) {
+      if (!p.hp) continue;
+      const gap = distance(mob, p);
+      if (gap < nearest) { target = p; nearest = gap; }
+    }
+    if (!target) continue;
+    if (nearest > 1.15) {
+      const fraction = Math.min(1, 0.16 / nearest);
+      mob.x += (target.x - mob.x) * fraction;
+      mob.y += (target.y - mob.y) * fraction;
+    } else if (now >= mob.attackAt) {
+      target.hp = Math.max(0, target.hp - Math.min(18, 5 + room.wave));
+      if (!target.hp) target.reviveAt = now + 3000;
+      mob.attackAt = now + 900;
+    }
+  }
+}
 function leave(ws) {
   if (!ws.room) return;
   const room = ws.room;
@@ -62,29 +100,55 @@ sockets.on('connection', ws => {
       if (ws.room) return;
       const code = msg.type === 'create' ? randomBytes(8).toString('hex') : msg.code;
       const room = msg.type === 'create'
-        ? { code, public: msg.public === true, players: new Map() } : rooms.get(code);
+        ? { code, public: msg.public === true, players: new Map(), mobs: [], wave: 0, nextWaveAt: now + 3000 } : rooms.get(code);
       if (!room || room.players.size >= 4) {
         send(ws, { type: 'error', message: 'Комната исчезла или уже заполнена.' });
         return;
       }
       const stat = n => Number.isSafeInteger(n) && n > 0 ? Math.min(n, 10000000) : 1;
-      room.players.set(ws, { id: ws.id, level: stat(msg.level), depth: stat(msg.depth), x: 0.5, y: 0.5 });
+      const index = [0, 1, 2, 3].find(i => ![...room.players.values()].some(p => p.index === i));
+      room.players.set(ws, { id: ws.id, index, level: stat(msg.level), depth: stat(msg.depth),
+        x: 0.45 + 0.10 * (index % 2), y: 0.46 + 0.08 * Math.floor(index / 2),
+        hp: 100, gold: 0, loot: [], attackAt: 0, moveAt: now });
+      if (!room.wave) Object.assign(room, { level: weakestHero(room).level, depth: weakestHero(room).depth });
       rooms.set(code, room);
       ws.room = room;
       send(ws, { type: 'joined', id: ws.id, code });
       return;
     }
-    const player = ws.room && ws.room.players.get(ws);
-    if (msg.type !== 'move' || !player || !Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return;
-    const bound = n => Math.max(0.03, Math.min(0.97, n));
-    player.x = bound(msg.x);
-    player.y = bound(msg.y);
+    const room = ws.room;
+    const player = room && room.players.get(ws);
+    if (!player || !player.hp) return;
+    if (msg.type === 'move' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+      const goal = { x: bound(msg.x), y: bound(msg.y) };
+      const step = Math.min(1, Math.min(150, now - player.moveAt) * 0.0075 / Math.max(distance(player, goal), 0.001));
+      player.x += (goal.x - player.x) * step;
+      player.y += (goal.y - player.y) * step;
+      player.moveAt = now;
+    } else if (msg.type === 'attack' && now >= player.attackAt) {
+      const mob = room.mobs.find(m => m.id === msg.id);
+      if (!mob || distance(player, mob) > 2.45) return;
+      player.attackAt = now + 420;
+      mob.hp = Math.max(0, mob.hp - 20);
+      if (mob.hp) return;
+      room.mobs = room.mobs.filter(m => m !== mob);
+      for (const participant of room.players.values()) {
+        participant.loot.push({ id: mob.id, x: mob.x, y: mob.y, gold: 7 + room.wave * 3, expires: now + 60000 });
+      }
+      if (!room.mobs.length) room.nextWaveAt = now + 3500;
+    } else if (msg.type === 'collect') {
+      const index = player.loot.findIndex(drop => drop.id === msg.id && drop.expires > now && distance(player, drop) < 1.8);
+      if (index >= 0) player.gold += player.loot.splice(index, 1)[0].gold;
+    }
   });
 });
 const frames = setInterval(() => {
   for (const room of rooms.values()) {
-    const state = snapshot(room);
-    for (const ws of room.players.keys()) send(ws, state);
+    simulate(room, Date.now());
+    const players = [...room.players.values()].map(({ id, x, y, hp }) => ({ id, x, y, hp }));
+    const state = { type: 'state', code: room.code, players, level: room.level, depth: room.depth,
+      wave: room.wave, mobs: room.mobs };
+    for (const [ws, player] of room.players) send(ws, { ...state, loot: player.loot, gold: player.gold });
   }
 }, 100);
 server.on('close', () => clearInterval(frames));

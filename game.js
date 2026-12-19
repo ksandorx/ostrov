@@ -8937,7 +8937,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var sFps = $('s-fps'), sTri = $('s-tri');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function frame() {
-    requestAnimationFrame(frame); perfBegin();
+    requestAnimationFrame(frame);
+    if (coopSceneActive) { clock.getDelta(); return; }
+    perfBegin();
     var rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime, i;
     if (rawDt > 0.35) S.grace = 2.5; else if (S.grace > 0) S.grace -= dt;
     if (!LV) return;
@@ -10928,6 +10930,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 })();
 
 // ===== coop =====
+  var coopSceneActive = false;
   // Отдельная сетевая площадка: координаты комнаты не входят в сохранение героя.
   (function () {
     var closeMenu = $('mClose');
@@ -10943,7 +10946,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var buttons = panel.querySelectorAll('button'), fields = panel.querySelectorAll('input');
     var status = panel.querySelector('p'), lobby = panel.querySelector('div');
     var list = lobby.querySelector('div'), canvas = panel.querySelector('canvas');
-    var ctx = canvas.getContext('2d'), socket, ownId, activeCode, roster = [], goal, timer;
+    var socket, ownId, activeCode, roster = [], mobs = [], loot = [], goal, target, timer, world;
+    var fieldWidth = 30, fieldLength = 21;
     var configRequest;
     fields[0].value = window.OSTROV_COOP_URL || (location.protocol === 'http:' ? 'ws://' + location.host + '/coop' : '');
     function send(data) {
@@ -10954,24 +10958,176 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         level: S ? S.level : 1,
         depth: LV ? LV.depth : 1 });
     }
-    function draw() {
-      if (!activeCode || !ctx) return;
-      ctx.fillStyle = '#294637';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      roster.forEach(function (p) {
-        ctx.fillStyle = p.id === ownId ? '#f5cb70' : '#9ee4fa';
-        ctx.beginPath();
-        ctx.arc(p.x * canvas.width, p.y * canvas.height, 9, 0, Math.PI * 2);
-        ctx.fill();
+    // У комнаты собственная сцена и ресурсы, отдельно от одиночного мира.
+    function createWorld() {
+      var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false });
+      renderer.setPixelRatio(1);
+      var scene3 = new THREE.Scene();
+      var camera3 = new THREE.OrthographicCamera(-16, 16, 10, -10, 0.1, 100);
+      camera3.position.set(0, 27, 24);
+      camera3.lookAt(0, 0, 0);
+      scene3.add(new THREE.HemisphereLight(0xffefd6, 0x536d78, 1.65));
+      var sun = new THREE.DirectionalLight(0xffe6b9, 1.15);
+      sun.position.set(-7, 12, 4);
+      scene3.add(sun);
+      return { renderer: renderer, scene: scene3, camera: camera3, actors: new Map(),
+        enemies: new Map(), rewards: new Map(),
+        plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ray: new THREE.Raycaster(),
+        scenery: new THREE.Group(), frame: 0, renderedAt: 0, depth: 0, width: 0, height: 0 };
+    }
+    function disposeGroup(group) {
+      group.traverse(function (object) {
+        if (object.geometry) object.geometry.dispose();
+        if (object.material) object.material.dispose();
       });
+      if (group.parent) group.parent.remove(group);
+    }
+    function mesh(parent, geometry, color, x, y, z) {
+      var model = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: color, flatShading: true }));
+      model.position.set(x, y, z);
+      parent.add(model);
+      return model;
+    }
+    function setLandscape(depth) {
+      if (world.depth === depth) return;
+      disposeGroup(world.scenery);
+      world.scenery = new THREE.Group();
+      world.depth = depth;
+      var palettes = [[0x597946, 0x355b36, 0xb5a179], [0x8b704b, 0xa36938, 0xc5ac78],
+        [0x788d91, 0x385d65, 0xb7c4c0], [0x536556, 0x304b47, 0x8b9390]];
+      var colors = palettes[(depth - 1) % palettes.length];
+      world.scene.background = new THREE.Color(colors[0]).multiplyScalar(0.62);
+      world.scene.add(world.scenery);
+      mesh(world.scenery, new THREE.BoxGeometry(38, 0.45, 28), colors[0], 0, -0.225, 0);
+      mesh(world.scenery, new THREE.BoxGeometry(4, 0.025, 24), colors[2], 0, 0, 0);
+      var seed = depth >>> 0;
+      function random() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+      for (var i = 0; i < 22; i++) {
+        var side = i % 2 ? -1 : 1, x = side * (13.7 + random() * 3.5), z = (random() - 0.5) * 24;
+        var height = 1.5 + random() * 2.2;
+        mesh(world.scenery, new THREE.CylinderGeometry(0.12, 0.23, height, 5), 0x674638, x, height * 0.5, z);
+        mesh(world.scenery, new THREE.ConeGeometry(height * 0.43, height, 6), colors[1], x, height * 1.05, z);
+      }
+      for (var j = 0; j < 11; j++) {
+        mesh(world.scenery, new THREE.DodecahedronGeometry(0.18 + random() * 0.24), 0x859087,
+          (random() - 0.5) * 25, 0.13, (random() - 0.5) * 20);
+      }
+    }
+    function makeActor(player) {
+      var group = new THREE.Group(), local = player.id === ownId;
+      var marker = mesh(group, new THREE.RingGeometry(0.39, 0.48, 18), local ? 0xf9cd73 : 0x83d7ef, 0, 0.022, 0);
+      marker.rotation.x = -Math.PI / 2;
+      var color = local ? 0x9b6239 : 0x3e718c;
+      mesh(group, new THREE.CylinderGeometry(0.29, 0.23, 0.58, 7), color, 0, 0.87, 0);
+      mesh(group, new THREE.DodecahedronGeometry(0.22, 0), 0x756154, 0, 1.32, 0);
+      mesh(group, new THREE.BoxGeometry(0.47, 0.65, 0.09), 0x44332d, 0, 0.82, -0.25);
+      mesh(group, new THREE.BoxGeometry(0.09, 0.47, 0.08), 0xb8a991, 0.32, 0.63, 0.15);
+      var legs = [-0.13, 0.13].map(function (x) {
+        var pivot = new THREE.Group();
+        pivot.position.set(x, 0.61, 0);
+        group.add(pivot);
+        mesh(pivot, new THREE.BoxGeometry(0.15, 0.49, 0.17), 0x413b32, 0, -0.25, 0);
+        return pivot;
+      });
+      group.position.set((player.x - 0.5) * fieldWidth, 0, (player.y - 0.5) * fieldLength);
+      world.scene.add(group);
+      return { group: group, legs: legs };
+    }
+    function syncObjects(records, models, create, update) {
+      models.forEach(function (model, id) {
+        if (!records.some(function (item) { return item.id === id; })) {
+          disposeGroup(model);
+          models.delete(id);
+        }
+      });
+      records.forEach(function (item) {
+        var object = models.get(item.id);
+        if (!object) {
+          object = create();
+          object.position.set((item.x - 0.5) * fieldWidth, 0, (item.y - 0.5) * fieldLength);
+          world.scene.add(object);
+          models.set(item.id, object);
+        }
+        object.position.x += ((item.x - 0.5) * fieldWidth - object.position.x) * 0.3;
+        object.position.z += ((item.y - 0.5) * fieldLength - object.position.z) * 0.3;
+        if (update) update(object, item);
+      });
+    }
+    function makeMob() {
+      var group = new THREE.Group(), bar = new THREE.Group();
+      mesh(group, new THREE.SphereGeometry(0.45, 7, 5), 0x746b37, 0, 0.49, 0);
+      mesh(group, new THREE.DodecahedronGeometry(0.34), 0x95a157, 0, 1, 0);
+      bar.position.y = 1.53;
+      bar.quaternion.copy(world.camera.quaternion);
+      group.add(bar);
+      mesh(bar, new THREE.BoxGeometry(1, 0.13, 0.025), 0x372225, 0, 0, 0);
+      group.userData.hp = mesh(bar, new THREE.BoxGeometry(1, 0.09, 0.025), 0xe94e44, 0, 0, 0.022);
+      return group;
+    }
+    function draw(now) {
+      if (!world) return;
+      world.frame = requestAnimationFrame(draw);
+      if (now - world.renderedAt < 31) return;
+      world.renderedAt = now;
+      var w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+      if (world.width !== w || world.height !== h) {
+        world.width = w; world.height = h;
+        world.renderer.setSize(Math.min(w, 900), Math.min(h, 510), false);
+        var half = Math.max(10.5, 16 * h / w);
+        world.camera.left = -half * w / h; world.camera.right = half * w / h;
+        world.camera.top = half; world.camera.bottom = -half;
+        world.camera.updateProjectionMatrix();
+      }
+      world.actors.forEach(function (actor, id) {
+        if (!roster.some(function (p) { return p.id === id; })) {
+          disposeGroup(actor.group);
+          world.actors.delete(id);
+        }
+      });
+      roster.forEach(function (player) {
+        var actor = world.actors.get(player.id);
+        if (!actor) { actor = makeActor(player); world.actors.set(player.id, actor); }
+        var dx = (player.x - 0.5) * fieldWidth - actor.group.position.x;
+        var dz = (player.y - 0.5) * fieldLength - actor.group.position.z;
+        var moving = Math.abs(dx) + Math.abs(dz) > 0.035;
+        actor.group.position.x += dx * 0.29;
+        actor.group.position.z += dz * 0.29;
+        if (moving) actor.group.rotation.y = Math.atan2(dx, dz);
+        actor.group.visible = player.hp !== 0;
+        actor.legs.forEach(function (leg, index) {
+          leg.rotation.x = moving ? Math.sin(now * 0.015 + Math.PI * index) * 0.47 : 0;
+        });
+      });
+      syncObjects(mobs, world.enemies, makeMob, function (object, mob) {
+        var ratio = mob.hp / mob.maxHp;
+        object.userData.hp.scale.x = ratio;
+        object.userData.hp.position.x = (ratio - 1) / 2;
+      });
+      syncObjects(loot, world.rewards, function () {
+        var bag = new THREE.Group();
+        mesh(bag, new THREE.DodecahedronGeometry(0.32), 0xd49945, 0, 0.30, 0);
+        mesh(bag, new THREE.CylinderGeometry(0.14, 0.10, 0.12, 6), 0xffd26d, 0, 0.57, 0);
+        return bag;
+      });
+      world.renderer.render(world.scene, world.camera);
     }
     function disconnect() {
       if (socket) socket.close();
       socket = null;
       activeCode = ownId = goal = null;
+      target = null;
       roster = [];
+      mobs = [];
+      loot = [];
       canvas.hidden = lobby.hidden = true;
       clearInterval(timer);
+      if (world) {
+        cancelAnimationFrame(world.frame);
+        disposeGroup(world.scene);
+        world.renderer.dispose();
+        world = null;
+      }
+      coopSceneActive = false;
     }
     open.onclick = function () {
       showMenu(false);
@@ -10993,6 +11149,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         }).then(function () { configRequest = null; });
     };
     buttons[0].onclick = function () { disconnect(); panel.hidden = true; };
+    window.addEventListener('keydown', function (event) {
+      if (panel.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        buttons[0].click();
+      }
+      event.stopImmediatePropagation();
+    }, true);
     buttons[1].onclick = function () {
       disconnect();
       try {
@@ -11013,10 +11177,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           ownId = data.id;
           lobby.hidden = true;
           canvas.hidden = false;
+          canvas.style.aspectRatio = '16 / 9';
+          canvas.style.height = 'auto';
+          try { world = createWorld(); }
+          catch (e) {
+            disconnect();
+            status.textContent = 'Не удалось запустить 3D-локацию. Попробуй заново открыть игру.';
+            return;
+          }
+          coopSceneActive = true;
+          world.frame = requestAnimationFrame(draw);
           timer = setInterval(function () {
             var p = roster.find(function (item) { return item.id === ownId; });
-            if (!p || !goal) return;
-            var dx = goal.x - p.x, dy = goal.y - p.y, distance = Math.hypot(dx, dy);
+            if (!p || p.hp === 0) { goal = target = null; return; }
+            var destination = goal;
+            if (target) {
+              destination = (target.type === 'attack' ? mobs : loot).find(function (item) { return item.id === target.id; });
+              if (!destination) { target = null; return; }
+              var gap = Math.hypot((destination.x - p.x) * fieldWidth, (destination.y - p.y) * fieldLength);
+              if (gap < (target.type === 'attack' ? 2.25 : 1.6)) { send(target); return; }
+            }
+            if (!destination) return;
+            var dx = destination.x - p.x, dy = destination.y - p.y, distance = Math.hypot(dx, dy);
             if (distance < 0.003) { goal = null; return; }
             var step = Math.min(1, 0.025 / distance);
             send({ type: 'move', x: p.x + dx * step, y: p.y + dy * step });
@@ -11024,8 +11206,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         }
         if (data.type === 'state' && data.code === activeCode) {
           roster = data.players;
-          status.textContent = roster.length + '/4 · Код ' + activeCode + ' · Глубина группы ' + data.depth;
-          draw();
+          mobs = data.mobs || [];
+          loot = data.loot || [];
+          var me = roster.find(function (p) { return p.id === ownId; });
+          var label = roster.length + '/4 · Код ' + activeCode + ' · Глубина ' + data.depth;
+          if (data.wave !== undefined) label += ' · Волна ' + (data.wave || 'скоро') + ' · Здоровье ' + (me ? me.hp : 0)
+            + '/100 · Золото комнаты ' + data.gold + (me && me.hp === 0 ? ' · Возрождение…' : ' · Тапни на моба или мешочек.');
+          if (status.textContent !== label) status.textContent = label;
+          if (world) setLandscape(data.depth);
         }
         if (data.type === 'error') status.textContent = data.message;
         if (data.type === 'list') {
@@ -11045,9 +11233,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     buttons[4].onclick = function () { roomAction('join', fields[1].value.trim().toLowerCase()); };
     buttons[5].onclick = function () { send({ type: 'list' }); };
     canvas.addEventListener('pointerdown', function (e) {
+      if (!world) return;
       var rect = canvas.getBoundingClientRect();
+      var point = new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2);
+      var destination = new THREE.Vector3();
+      world.ray.setFromCamera(point, world.camera);
+      var pickables = [];
+      [[world.enemies, 'attack'], [world.rewards, 'collect']].forEach(function (entry) {
+        entry[0].forEach(function (model, id) {
+          model.userData.action = { type: entry[1], id: id };
+          pickables.push(model);
+        });
+      });
+      var hits = world.ray.intersectObjects(pickables, true);
+      if (hits.length) {
+        var hit = hits[0].object;
+        while (hit && !hit.userData.action) hit = hit.parent;
+        if (hit) { target = hit.userData.action; goal = null; return; }
+      }
+      if (!world.ray.ray.intersectPlane(world.plane, destination)) return;
+      target = null;
       function bound(n) { return Math.max(0.03, Math.min(0.97, n)); }
-      goal = { x: bound((e.clientX - rect.left) / rect.width), y: bound((e.clientY - rect.top) / rect.height) };
+      goal = { x: bound(destination.x / fieldWidth + 0.5), y: bound(destination.z / fieldLength + 0.5) };
     });
   })();
 
