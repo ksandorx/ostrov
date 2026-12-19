@@ -35,7 +35,7 @@
       <div class="tr">
         <canvas id="mini" width="4" height="4" hidden aria-hidden="true"></canvas>
         <div class="player"><button id="m-tog" type="button" aria-pressed="true" aria-label="Пауза музыки">&#10074;&#10074;</button><button id="m-next" type="button" aria-label="Следующий трек">&#9197;</button><button id="m-copy" type="button" aria-label="Скопировать данные игры" title="Скопировать данные игры">&#10064;</button><span class="trackline" id="trackName">♪ —</span></div>
-        <div class="stats" aria-hidden="true">FPS <span id="s-fps">–</span> · <span id="s-tri">–</span> тр.</div>
+        <div class="stats" aria-hidden="true">FPS <span id="s-fps">–</span></div>
         <button id="ocCount" type="button" class="waiting" aria-label="Игроки онлайн" aria-haspopup="dialog" aria-controls="ocBox" hidden>–</button>
       </div>
     </div>
@@ -64,9 +64,7 @@
         <div class="orb hp" aria-label="Здоровье"><div class="liquid" id="hpFill"></div><span id="hpTxt">100</span></div>
         <div class="mid">
           <div class="xp" aria-label="Опыт"><i id="xpFill"></i><span id="lvl">Уровень 1</span></div>
-          <div class="skills" id="skBottom">
-            <div class="skill passive" aria-label="Удар"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M15 3h6v6M4 20l3-3M5.5 15.5l3 3"/></svg><span class="key">ЛКМ</span></div>
-          </div>
+          <div class="skills" id="skBottom"></div>
         </div>
         <div class="orb mp" aria-label="Мана"><div class="liquid" id="mpFill"></div><span id="mpTxt">50</span></div>
       </div>
@@ -248,7 +246,7 @@
 
 <script src="./vendor/three.js"></script>
 <script src="./vendor/GLTFLoader.js"></script>
-<script src="./game.js?v=1.2.62-layout"></script>
+<script src="./game.js"></script>
 <link rel="stylesheet" id="clarity-1246" href="./css/clarity.css">
 
 <link rel="stylesheet" href="./css/characters.css">

@@ -7435,7 +7435,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (rideBtn) {
       var show = !S.dead && !S.paused && !!p && $('petPanel').hidden && $('charPanel').hidden && $('skillPanel').hidden;
       if (rideBtn.hidden === show) rideBtn.hidden = !show;
-      var lab = S.ride ? '🐾 Слезть (R)' : '🐾 Оседлать (R)'; if (rideBtn._l !== lab) { rideBtn._l = lab; rideBtn.textContent = lab; }
+      var lab = S.ride ? 'Слезть' : 'Оседлать';
+      if (rideBtn._l !== lab) {
+        rideBtn._l = lab;
+        rideBtn.textContent = S.ride ? '🐾↓' : '🐾↑';
+        rideBtn.title = lab + ' (R)';
+        rideBtn.setAttribute('aria-label', lab);
+      }
     }
   }
 
@@ -8270,7 +8276,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   })();
   var layEnter = null, uiSetScale, layPreset = null;
   (function () {
-    var LK = 'sunset-layout-v1', L = {}, editing = false, sel = '', drag = null;
+    function layoutKey() {
+      return 'sunset-layout-v2-' + (document.fullscreenElement || document.webkitFullscreenElement ? 'fullscreen' : innerWidth < 720 ? 'compact' : 'window');
+    }
+    var LK = layoutKey(), L = {}, editing = false, sel = '', drag = null;
     var hasSaved = false; try { var rawL = localStorage.getItem(LK); hasSaved = !!rawL; L = JSON.parse(rawL || '{}') || {}; } catch (e) {}
     var PC_PRESET = { toasts: { x: 720, y: 765, s: 1.15 }, targetbar: { x: 0, y: 0, s: 1 }, petRide: { x: -198, y: -40, s: 1 }, petTame: { x: 116, y: -88, s: 1 }, 'b-char': { x: 800, y: -407, s: 0.93 }, 'b-skills': { x: 509, y: -375, s: 1 }, 'b-pets': { x: 422, y: -344, s: 1 }, 'b-auto': { x: 470, y: -141, s: 1 }, 'b-apl': { x: 710, y: -91, s: 1 }, 'b-apset': { x: 705, y: -90, s: 1 }, 'b-menu': { x: -111, y: 64, s: 1 }, 'b-full': { x: -169, y: 100, s: 1.05 }, 'b-lvl': { x: 377, y: 79, s: 1 }, 'b-ahit': { x: 547, y: 110, s: 1 }, 'b-home': { x: 1140, y: 110, s: 1 }, 'b-loot': { x: 434, y: -116, s: 1 }, quest: { x: -71, y: -14, s: 1 }, light: { x: 270, y: -808, s: 1.18 }, skTop: { x: 66, y: 9, s: 1.15 }, skLeft: { x: 110, y: -245, s: 1.14 }, skRight: { x: -241, y: -247, s: 1.03 }, mini: { x: 29, y: -34, s: 0.82 }, btns: { x: -397, y: 8, s: 1.15 }, hp: { x: 93, y: 5, s: 0.72 }, mp: { x: -94, y: 4, s: 0.7 }, skills: { x: 2, y: -28, s: 0.8 } };
     /* v232: на новом ПК ставим крупный компактный пресет и сохраняем как базовый */
@@ -8423,7 +8432,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     bar.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99999;background:rgba(24,16,12,.97);border:1px solid #ffd36a;border-radius:10px;padding:8px 10px;color:#f1e4c8;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px)';
     bar.innerHTML = '<span id="layName" style="margin-right:4px;cursor:move" title="Это окно тоже можно перетащить">Тяни элементы. Выбранный: —</span><button class="btn sm" type="button" data-l="m">−</button><button class="btn sm" type="button" data-l="p">+</button><button class="btn sm" type="button" data-l="r1">Сбросить выбранный</button><button class="btn sm" type="button" data-l="rall">Сбросить всё</button><button class="btn sm" type="button" data-l="undo" title="Ctrl+Z">↶ Отменить</button><button class="btn sm" type="button" data-l="redo" title="Ctrl+Y">↷ Вернуть</button><button class="btn sm" type="button" data-l="tool" id="layTool" title="Рамкой выделять несколько элементов и двигать группой (Shift+клик — добавить, Ctrl+A — все)">⬚ Выделять</button><span title="Прозрачность выбранного">◐</span><input id="layOp" type="range" min="5" max="100" value="100" style="width:90px"><span id="layOv" style="min-width:36px">100%</span><input id="laySc" type="range" min="10" max="600" value="100" title="Размер выбранного, %" style="width:120px"><span id="laySv" style="min-width:42px">100%</span><span style="opacity:.6">|</span><select id="laySlot" class="btn sm"><option value="1">Слот 1</option><option value="2">Слот 2</option><option value="3">Слот 3</option></select><button class="btn sm" type="button" data-l="dup" title="Создать ещё одну такую же кнопку">＋ Копия кнопки</button><button class="btn sm" type="button" data-l="ddel" title="Удалить выбранную копию">Удалить копию</button><span style="opacity:.6">|</span><button class="btn sm" type="button" data-l="sv">Сохранить</button><button class="btn sm" type="button" data-l="ld">Загрузить</button><button class="btn sm" type="button" data-l="tx">Текстом</button><button class="btn sm go" type="button" data-l="done">Готово</button><button class="btn sm" type="button" data-l="cancel" title="Выйти и вернуть всё как было до входа">✕ Отмена</button><div id="layTx" hidden style="flex-basis:100%"><textarea id="layTa" rows="3" style="width:100%;box-sizing:border-box;background:#120c08;color:#f1e4c8;border:1px solid #8a6a3a;border-radius:6px;font:11px monospace" placeholder="Раскладка в виде текста"></textarea><div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" type="button" data-l="tcp">Скопировать</button><button class="btn sm" type="button" data-l="tap">Применить из текста</button></div></div>';
     bar.className = 'laybar'; document.body.appendChild(bar);
-    [['done', '✓', 'Готово'], ['sv', '💾', 'Сохранить в слот'], ['cancel', '✕', 'Отмена']].forEach(function (item) {
+    [['done', '💾', 'Сохранить расположение'], ['sv', '💾', 'Сохранить в слот'], ['cancel', '✕', 'Отмена']].forEach(function (item) {
       var button = bar.querySelector('[data-l="' + item[0] + '"]');
       button.textContent = item[1];
       button.title = item[2];
@@ -8433,9 +8442,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     compact.innerHTML = '<span>Размер</span><button class="btn sm" data-l="m" aria-label="Уменьшить размер">−</button><button class="btn sm" data-l="p" aria-label="Увеличить размер">+</button>' +
       '<span>Текст</span><button class="btn sm" data-l="font-minus" aria-label="Уменьшить текст">−</button><button class="btn sm" data-l="font-plus" aria-label="Увеличить текст">+</button>' +
       '<span>Прозрачн.</span><button class="btn sm" data-l="alpha-minus" aria-label="Сделать прозрачнее">−</button><button class="btn sm" data-l="alpha-plus" aria-label="Сделать заметнее">+</button>' +
-      '<span>Наклон</span><button class="btn sm" data-l="rotate-minus" aria-label="Наклонить влево" title="Наклон влево">↶</button><button class="btn sm" data-l="rotate-plus" aria-label="Наклонить вправо" title="Наклон вправо">↷</button>' +
-      '<span>Ширина</span><button class="btn sm" data-l="width-minus" aria-label="Уменьшить ширину">−</button><button class="btn sm" data-l="width-plus" aria-label="Увеличить ширину">+</button>' +
-      '<span>Высота</span><button class="btn sm" data-l="height-minus" aria-label="Уменьшить высоту">−</button><button class="btn sm" data-l="height-plus" aria-label="Увеличить высоту">+</button>';
+      '<span>История</span><button class="btn sm" data-l="undo" aria-label="Отменить">↶</button><button class="btn sm" data-l="redo" aria-label="Вернуть">↷</button>';
+    var fpsColor = document.createElement('input');
+    fpsColor.type = 'color'; fpsColor.value = '#86db8d';
+    fpsColor.title = 'Цвет FPS'; fpsColor.setAttribute('aria-label', fpsColor.title);
+    try { fpsColor.value = localStorage.getItem('sunset-fps-color') || fpsColor.value; } catch (e) {}
+    function applyFpsColor() { document.documentElement.style.setProperty('--fps-color', fpsColor.value); }
+    applyFpsColor();
+    fpsColor.oninput = applyFpsColor;
+    var beforeFpsColor = fpsColor.value;
+    compact.appendChild(fpsColor);
     bar.insertBefore(compact, bar.children[1]);
     var more = document.createElement('button'); more.type = 'button'; more.className = 'btn sm layCompactMore'; more.textContent = 'Ещё';
     more.setAttribute('aria-expanded', 'false');
@@ -8449,6 +8465,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     document.head.appendChild(st);
     st.textContent += `
       .laybar .layCompact,.laybar .layCompactMore { display:none; }
+        body .laybar:not(.layExpanded) { width:min(240px,calc(100vw - 12px)); }
+        body .laybar .layCompact { grid-template-columns:1fr 30px 30px; }
+        body .laybar .layCompact button { min-height:26px; }
+        .laybar .layCompact input { width:32px;height:24px;padding:0; }
+        .laybar [data-l="cancel"] { color:#ff7575; }
+      body.layEdit #petTame[hidden],body.layEdit #targetbar[hidden] { display:none !important; }
+      body.layEdit #petRide:empty::before { content:"🐾↑"; }
+        .laybar.layExpanded > [data-l="m"],.laybar.layExpanded > [data-l="p"],
+        .laybar.layExpanded > [data-l="undo"],.laybar.layExpanded > [data-l="redo"] { display:none; }
         .laybar { box-sizing:border-box;width:min(340px,calc(100vw - 12px));max-height:45vh;overflow:auto;padding:4px!important;gap:3px!important; }
         .laybar #layName { flex-basis:100%;font-size:11px;touch-action:none;text-align:center; }
         .laybar .layCompact { display:grid;grid-template-columns:repeat(3,minmax(0,1fr) 32px 32px);width:100%;gap:2px;align-items:center;font-size:10px;overflow-wrap:break-word; }
@@ -8487,16 +8512,32 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var nodes = Array.from(root.querySelectorAll(inspectable));
       var known = new Set(T.map(function (t) { return t[2](); }));
       nodes.forEach(function (node) {
-        if (known.has(node) || !node.offsetWidth || node.closest('.laybar,.wkbar,.wkrs,.wkbz,#welcome,#create,#floaters')) return;
+        if (known.has(node) || !node.offsetWidth || node.closest('.hud .title,.hud .tr .stats,.laybar,.wkbar,.wkrs,.wkbz,#welcome,#create,#floaters')) return;
         registerElement(node);
       });
     }
-    Object.keys(L).forEach(function (id) {
+    function registerSavedElements() { Object.keys(L).forEach(function (id) {
       if (id.slice(0, 3) !== 'ui:') return;
+      if (T.some(function (item) { return item[0] === id; })) return;
       var path = id.slice(3);
-      try { document.querySelector(path); } catch (e) { return; }
+      try {
+        var savedNode = document.querySelector(path);
+        if (savedNode && savedNode.closest('.hud .title,.hud .tr .stats')) return;
+      } catch (e) { return; }
       T.push([id, 'Элемент', function () { return document.querySelector(path); }]);
-    });
+    }); }
+    registerSavedElements();
+    function switchLayout() {
+      var next = layoutKey();
+      if (next === LK) return;
+      if (editing) { if (baseSt) restore(baseSt); fpsColor.value = beforeFpsColor; applyFpsColor(); leave(); }
+      LK = next; L = {};
+      try { L = JSON.parse(localStorage.getItem(LK) || '{}') || {}; } catch (e) {}
+      registerSavedElements(); applyAll();
+    }
+    window.addEventListener('resize', switchLayout);
+    document.addEventListener('fullscreenchange', switchLayout);
+    document.addEventListener('webkitfullscreenchange', switchLayout);
     function mark(on) { T.forEach(function (t) { var e = t[2](); if (!e || t[3]) return; if (on) { e.setAttribute('data-lay', t[0]); } else { e.removeAttribute('data-lay'); e.classList.remove('laysel'); } }); }
     var SEL = [], tool = 'move';
     function setSel(id) { setSelMany(id ? [id] : []); }
@@ -8529,7 +8570,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     document.addEventListener('keydown', function (ev) { if (!editing || !(ev.ctrlKey || ev.metaKey)) return; if (ev.code === 'KeyA') { ev.preventDefault(); setSelMany(allEls().map(function (p) { return p[0]; })); return; } if (ev.code === 'KeyZ' && !ev.shiftKey) { ev.preventDefault(); undo(); } else if (ev.code === 'KeyY' || (ev.code === 'KeyZ' && ev.shiftKey)) { ev.preventDefault(); redo(); } }, true);
     var cbEnd = null;
     function enter() {
-      editing = true; UNDO = []; REDO = []; baseSt = stateNow();
+      editing = true; UNDO = []; REDO = []; baseSt = stateNow(); beforeFpsColor = fpsColor.value;
       discover(document.body); document.body.classList.add('layEdit'); mark(true);
       bar.hidden = false; setSel('');
     }
@@ -8589,11 +8630,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         return;
       }
       if (/^(r1|rall|m|p|ld|tap|dup|ddel)$/.test(a)) snap();
-      if (a === 'done') leave();
+      if (a === 'done') { try { localStorage.setItem('sunset-fps-color', fpsColor.value); } catch (e) {} leave(); }
       else if (a === 'tool') { tool = tool === 'select' ? 'move' : 'select'; b.classList.toggle('go', tool === 'select'); document.body.classList.toggle('laySelTool', tool === 'select'); }
       else if (a === 'undo') undo();
       else if (a === 'redo') redo();
-      else if (a === 'cancel') { if (baseSt) restore(baseSt); leave(); }
+      else if (a === 'cancel') { if (baseSt) restore(baseSt); fpsColor.value = beforeFpsColor; applyFpsColor(); leave(); }
       else if (a === 'dup') {
         var cur = null, i2; for (i2 = 0; i2 < T.length; i2++) if (T[i2][0] === sel) cur = T[i2];
         var srcId = cur ? (cur[4] || (/^b-/.test(cur[0]) ? cur[0] : '')) : '';
@@ -9537,7 +9578,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Главный цикл. Избегайте сетевых запросов и тяжёлых операций на каждом кадре.
   /* ================= ГЛАВНЫЙ ЦИКЛ ================= */
   var clock = new THREE.Clock(), fpsAcc = 0, fpsN = 0, statT = 0, miniT = 0, wFrame = 0, slow = 0, saveT = 0;
-  var sFps = $('s-fps'), sTri = $('s-tri');
+  var sFps = $('s-fps');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var coopSceneActive = false;
   function frame() {
@@ -9617,7 +9658,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
     fpsAcc += dt; fpsN++; statT += dt;
     if (statT > 0.5) {
-      sFps.textContent = Math.round(fpsN / fpsAcc); sTri.textContent = renderer.info.render.triangles.toLocaleString('ru-RU');
+      sFps.textContent = Math.round(fpsN / fpsAcc);
       var curFps = fpsN / fpsAcc;
       if (t > 4 && curFps < 26 && pr > 1) { slow++; if (slow >= 3) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); resize(); slow = 0; } } else slow = 0;
       fpsAcc = 0; fpsN = 0; statT = 0;
@@ -9625,8 +9666,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
 
   var qBox = $('questBox'), qTog = $('qtog'), qFold = false;
-  qFold = isMobile; try { var qs = localStorage.getItem('sunset-qfold2'); if (qs !== null) qFold = qs === '1'; } catch (er) {}
-  function applyFold() { qBox.classList.toggle('folded', qFold); qTog.setAttribute('aria-expanded', String(!qFold)); qTog.firstChild.nodeValue = qFold ? '\u25B8 ' : '\u25BE '; try { localStorage.setItem('sunset-qfold2', qFold ? '1' : '0'); } catch (er) {} }
+  qFold = true; try { var qs = localStorage.getItem('sunset-qfold3'); if (qs !== null) qFold = qs === '1'; } catch (er) {}
+  function applyFold() { qBox.classList.toggle('folded', qFold); qTog.setAttribute('aria-expanded', String(!qFold)); qTog.firstChild.nodeValue = qFold ? '\u25B8 ' : '\u25BE '; try { localStorage.setItem('sunset-qfold3', qFold ? '1' : '0'); } catch (er) {} }
   qTog.addEventListener('click', function () { qFold = !qFold; applyFold(); });
   applyFold();
   var confirmEl = $('confirm'), prePause = false;
