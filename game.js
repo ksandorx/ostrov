@@ -10491,6 +10491,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     'body.tmenu #tut{z-index:70!important}body.tmenu #tptr,body.tmenu #tarr{z-index:71!important}body.metaopen #tut{z-index:95!important}body.metaopen #tptr,body.metaopen #tarr{z-index:96!important}';
   document.head.appendChild(st);
   var cv = document.createElement('canvas'); cv.id = 'tmap'; cv.width = cv.height = 200; cv.hidden = true; document.body.appendChild(cv);
+  // Карта Мучения отдельна от карты путешествия, но делит с ней место слева.
+  st.textContent += '#tmap:not([hidden]){display:block;position:static;width:clamp(52px,7vw,78px);height:auto;margin:5px 0 0 2px;box-shadow:none;border-width:1px}#tmapL:not([hidden]){display:block;position:static;margin:2px 0 0 2px;font-size:10px}#tmap:not([hidden])~#wldMini{display:none}';
+  var mapCorner = $('questBox').parentNode;
+  mapCorner.appendChild(cv);
   var cx = cv.getContext('2d');
   function drawMap() {
     var on = !!T(); if (cv.hidden === on) cv.hidden = !on; if (!on) return;
@@ -10509,10 +10513,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     cx.drawImage(fog, 0, 0, FN, FN);
     cx.beginPath(); cx.arc(q[0], q[1], 3.2, 0, 6.283); cx.fillStyle = '#fff'; cx.fill();
     cx.restore();
-    var r = cv.getBoundingClientRect(); lab.style.left = (r.left + r.width / 2 - 44) + 'px'; lab.style.top = (r.bottom + 2) + 'px'; lab.hidden = false;
+    lab.hidden = false;
     lab.textContent = '💀 Мучение ' + roman(M.tor);
   }
-  var lab = document.createElement('div'); lab.id = 'tmapL'; lab.hidden = true; document.body.appendChild(lab);
+  var lab = document.createElement('div'); lab.id = 'tmapL'; lab.hidden = true; mapCorner.appendChild(lab);
   setInterval(function () { try { drawMap(); if (!T()) lab.hidden = true; } catch (e) {} }, 120);
 
   /* выбор Мучения в окне «Тренировка и перерождение» */
