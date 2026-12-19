@@ -41,7 +41,7 @@ body #stage .hud .title h1 { font-size: clamp(12px, 1.3vw, 17px); text-align: le
 body .hud .tr .player, body #petTame, body #layQuick { display: none !important; }
 body .hud .tr .stats { font-size: 11px; color: var(--fps-color, #86db8d); opacity: .7; background: none; }
 body #skBottom:empty { display: none; }
-body #stage #nbar { padding: 5px 8px; margin-bottom: 8px; pointer-events: auto; }
+body #stage #nbar { padding: 5px 8px; margin-bottom: 22px; pointer-events: auto; }
 body #stage #nbar .nb { min-height: 38px; padding-inline: 9px; font-size: 12px; }
 @media (pointer: coarse) {
   body #stage #nbar .nb { min-height: 44px; }
@@ -612,8 +612,7 @@ body.all-skill-panels .skstrip .skill[hidden] { display: none; }
   body.all-skill-panels #skRight {
     --ss: clamp(20px, 4.5vh, 36px);
     grid-template-columns: var(--ss);
-    top: 50%;
-    translate: 0 -50%;
+    top: 30%;
   }
 }
 /* v232: стандартная раскладка умений для ПК */
@@ -845,9 +844,7 @@ html:not(.startup-ready) body{background-size:contain}
   body:not(.layEdit) #b-map,
   body:not(.layEdit) #b-quests,
   body:not(.layEdit) #b-rank,
-  body:not(.layEdit).all-skill-panels #skTop,
-  body:not(.layEdit).all-skill-panels #skLeft,
-  body:not(.layEdit).all-skill-panels #skRight { translate: none !important; scale: none !important; }
+  body:not(.layEdit).all-skill-panels #skTop { translate: none !important; scale: none !important; }
   body:not(.layEdit) .hud .title {
     max-width: 47vw;
     overflow-wrap: anywhere;
@@ -872,11 +869,11 @@ html:not(.startup-ready) body{background-size:contain}
     --ss: clamp(18px, 7vw, 29px);
     gap: 2px;
   }
-  body:not(.layEdit).all-skill-panels #skLeft,
-  body:not(.layEdit).all-skill-panels #skRight {
+  body.all-skill-panels #skLeft,
+  body.all-skill-panels #skRight {
     --ss: clamp(18px, 5vh, 29px);
-    top: 50%;
-    transform: translateY(-50%);
+    top: 30%;
+    transform: none;
   }
   body:not(.layEdit) #stage .dock {
     --orb: clamp(38px, 8vw, 62px);
@@ -898,16 +895,6 @@ html:not(.startup-ready) body{background-size:contain}
 
 /* ПК: оставляем отдельные полосы для навыков, статистики и уведомлений. */
 @media (min-width: 701px) and (pointer: fine) {
-  body.all-skill-panels:not(.layEdit) #toasts {
-    top: auto !important;
-    bottom: 154px;
-    left: auto;
-    right: clamp(72px, 9vw, 178px);
-    width: min(260px, 30vw);
-    align-items: flex-end;
-    transform: none;
-    translate: none !important;
-  }
 }
 @media (min-width: 701px) and (max-width: 1050px) and (pointer: fine) {
   body.all-skill-panels:not(.layEdit) #skTop {
