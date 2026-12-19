@@ -7874,6 +7874,54 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     /* v231: если сохранена старая раскладка телефона без ручных правок, переходим на новую (компактная база без доп. масштабов) */
     if (hasSaved && JSON.stringify(L) === JSON.stringify(PH_OLD_PRESET)) { L = {}; try { localStorage.setItem(LK, '{}'); } catch (eM) {} }
     var tg = $('b-char') && $('b-char').parentNode, tools = tg && tg.parentNode, seg = tools && tools.firstElementChild;
+    var shortcuts = [
+      ['layout','🎛','Расположение','mLay',true], ['menu','☰','Меню','nb-menu'],
+      ['hero','⚔','Герой','nb-hero'], ['skills','✦','Навыки','b-skills'],
+      ['pets','♧','Питомцы','b-pets'], ['quest','☷','Задания','b-quests'],
+      ['map','◈','Карта мира','b-map'], ['rank','🏆','Рейтинг','b-rank'],
+      ['coop','↔','Играть вместе','coopOpen',true], ['auto','A','Авто всё','b-auto'],
+      ['depth','⇵','Глубины','mDepth',true], ['full','⛶','Во весь экран','b-full']
+    ];
+    var gear = document.createElement('button'), quick = document.createElement('nav');
+    gear.id = 'hudGear'; gear.type = 'button'; gear.className = 'btn'; gear.textContent = '⚙';
+    gear.title = 'Открыть или скрыть игровые кнопки';
+    gear.setAttribute('aria-label', 'Игровое меню'); gear.setAttribute('aria-expanded', 'false');
+    gear.setAttribute('aria-controls', 'hudQuick'); quick.id = 'hudQuick'; quick.hidden = true;
+    quick.setAttribute('aria-label', 'Игровые действия');
+    function showQuick(show) {
+      quick.hidden = !show;
+      gear.setAttribute('aria-expanded', String(show));
+    }
+    shortcuts.forEach(function (item) {
+      var button = document.createElement('button'), icon = document.createElement('span'), name = document.createElement('span');
+      button.id = 'hudQuick-' + item[0]; button.type = 'button'; button.className = 'btn sm';
+      icon.textContent = item[1]; icon.setAttribute('aria-hidden', 'true');
+      name.textContent = item[2]; button.title = item[2];
+      button.appendChild(icon); button.appendChild(name); quick.appendChild(button);
+      button.onclick = function () {
+        var target = $(item[3]); if (!target) return;
+        showQuick(false);
+        if (item[4]) showMenu(true);
+        target.click();
+        if (item[0] === 'layout') showQuick(true);
+      };
+    });
+    document.addEventListener('sunset-play-started', function () { apply('wldMini'); });
+    document.body.appendChild(gear); document.body.appendChild(quick);
+    gear.onclick = function () { showQuick(quick.hidden); };
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !quick.hidden) showQuick(false); });
+    document.addEventListener('pointerdown', function (event) {
+      if (!document.body.classList.contains('layEdit') && !quick.hidden && !quick.contains(event.target) && !gear.contains(event.target)) showQuick(false);
+    });
+    var quickStyle = document.createElement('style');
+    quickStyle.textContent = '#hudGear,#hudQuick{position:fixed;right:max(8px,env(safe-area-inset-right));z-index:65}' +
+      '#hudGear{bottom:calc(10px + env(safe-area-inset-bottom));width:42px;height:42px;padding:0;font-size:23px;line-height:1}' +
+      '#hudQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:min(320px,calc(100vw - 16px));bottom:calc(58px + env(safe-area-inset-bottom));background:#19150ff5;padding:6px;border:1px solid #916b40;border-radius:10px;box-sizing:border-box}' +
+      '#hudQuick[hidden],body.creating #hudGear,body.creating #hudQuick,#b-quests,#b-rank,#b-map,#nb-menu,#dupA{display:none!important}' +
+      '#hudQuick button{display:grid;place-items:center;gap:2px;min-width:0;min-height:37px;padding:3px;line-height:1.04;font-size:10px;text-align:center;overflow-wrap:anywhere;white-space:normal}' +
+      '#hudQuick button span:first-child{font-size:1.4em}' +
+      '#menuBox{max-height:88vh;overflow:auto}#menuBox .crow{gap:4px}#menuBox .crow .btn{padding:4px 8px}';
+    document.head.appendChild(quickStyle);
     var T = [
       ['hp', 'Здоровье', function () { return document.querySelector('.orb.hp'); }],
       ['mp', 'Мана', function () { return document.querySelector('.orb.mp'); }],
@@ -7885,6 +7933,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       ['skRight', 'Правая панель умений', function () { return $('skRight'); }],
       ['nbar', 'Нижняя панель (все кнопки)', function () { return $('nbar'); }],
       ['mini', 'Блок справа сверху', function () { return document.querySelector('.hud .tr'); }, true],
+      ['wldMini', 'Мини-карта местности', function () { return $('wldMini'); }],
+      ['hudGear', 'Кнопка игрового меню', function () { return gear; }],
+      ['hudQuick', 'Панель игровых действий', function () { return quick; }],
       ['player', 'Музыка: пауза и трек', function () { return document.querySelector('.hud .tr .player'); }],
       ['stats', 'FPS', function () { return document.querySelector('.hud .tr .stats'); }],
       ['layQuick', 'Кнопка 🎛', function () { return $('layQuick'); }],
@@ -7899,6 +7950,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
     skBtns.forEach(function (button, index) {
       T.push(['skill-button-' + index, SK_GN[Math.floor(index / 10)] + ' · ячейка ' + (index % 10 + 1), function () { return button; }]);
+    });
+    shortcuts.forEach(function (item) {
+      var id = 'hudQuick-' + item[0];
+      T.push([id, item[2], function () { return $(id); }]);
+    });
+    ['nb-social', 'mobileAttack', 'm-tog', 'm-next', 'm-copy', 'ocCount', 'qtog'].forEach(function (id) {
+      T.push([id, id, function () { return $(id); }]);
     });
     function el(id) { for (var i = 0; i < T.length; i++) if (T[i][0] === id) return T[i][2](); return null; }
     // Optional font scale in the existing layout record. Restore original inline styles on reset.
@@ -8104,15 +8162,38 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var st = document.createElement('style');
     st.textContent = '.wkbl{outline:2px dashed #ffd36a;outline-offset:2px;cursor:move;touch-action:none}.wkbl *{pointer-events:none}.wkbl.wksel{outline:2px solid #ff9a3a;background-color:rgba(255,154,58,.1)}.wkrs{position:fixed;z-index:300;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#ffd36a 50%,#ffd36a 60%,transparent 60%,transparent 72%,#ffd36a 72%,#ffd36a 82%,transparent 82%);border-radius:0 0 8px 0;opacity:.9}.wkbar{position:fixed;z-index:300;display:flex;gap:2px;padding:2px;background:rgba(24,16,12,.94);border:1px solid #8a6a3a;border-radius:8px;box-shadow:0 2px 8px #000a}.wkbar button{all:unset;cursor:pointer;min-width:24px;height:24px;line-height:24px;text-align:center;color:#f1e4c8;font:14px sans-serif;border-radius:5px}.wkbar button:hover{background:#4a3520}.wkbar .wkx{color:#ffb0a0}.wkbar .wkd{cursor:move;touch-action:none}#apPop{overflow-x:hidden !important}#apPop select{min-width:0}';
     document.head.appendChild(st);
+    [['#campaignMap .campaignCard','campaignCard','Карта мира','campaignMapClose'],
+     ['#questGuide .questGuideCard','questGuideCard','Задания','questGuideClose']].forEach(function (q) {
+      var element = document.querySelector(q[0]);
+      if (!element) return;
+      element.id = q[1];
+      LIST.push([q[1], q[2], function () { var close = $(q[3]); if (close) close.click(); }]);
+    });
+    LIST.push(['obeliskPanel', 'Святилище переходов', function () { $('obClose').click(); }]);
     var items = [];
     function restoreSize(it) {
       var e = it.el, og = it.orig || {};
       ['width', 'max-width', 'max-height'].forEach(function (pn) { var v = og[pn]; if (v) e.style.setProperty(pn, v); else e.style.removeProperty(pn); });
     }
     function winKey(it) { return it.id === 'charPanel' && matchMedia('(max-width:600px)').matches ? 'charPanel:phone' : it.id; }
-    function phoneRank(it) { return it.id === 'rankCbox' && matchMedia('(max-width:600px), (pointer:coarse) and (max-width:900px)').matches; }
+    function applyWindowFont(it, scale) {
+      if (it.fonts) it.fonts.forEach(function (entry) {
+        if (entry[1]) entry[0].style.setProperty('font-size', entry[1], entry[2]);
+        else entry[0].style.removeProperty('font-size');
+      });
+      it.fonts = [];
+      if (scale === 1) return;
+      var nodes = [it.el].concat(Array.from(it.el.querySelectorAll('h1,h2,h3,h4,button,label,input,select,textarea,p,b,span,strong,small,summary')));
+      var sizes = nodes.map(function (node) { return parseFloat(getComputedStyle(node).fontSize); });
+      nodes.forEach(function (node, i) {
+        if (!Number.isFinite(sizes[i])) return;
+        it.fonts.push([node, node.style.getPropertyValue('font-size'), node.style.getPropertyPriority('font-size')]);
+        node.style.setProperty('font-size', (sizes[i] * scale).toFixed(2) + 'px', 'important');
+      });
+    }
     function put(it) {
-      var o = phoneRank(it) ? null : W[winKey(it)]; var e = it.el;
+      var o = W[winKey(it)]; var e = it.el;
+      if (it.id !== 'charPanel' && (it.fonts || (o && o.f))) applyWindowFont(it, (o && o.f) || 1);
       e.style.opacity = o && o.o != null ? String(o.o / 100) : '';
       if (!o) { e.style.translate = ''; e.style.scale = ''; if (it.id === 'charPanel') e.style.removeProperty('--invfont'); restoreSize(it); return; }
       restoreSize(it);
@@ -8152,6 +8233,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         bh.addEventListener('pointerup', function () { if (brz) { brz = null; wsave(); } });
       }
       var opacityControls = document.createElement('span');
+      if (d[0] !== 'charPanel') {
+        opacityControls.innerHTML = '<button type="button" data-w="fm" title="Уменьшить текст" aria-label="Уменьшить текст">А−</button><button type="button" data-w="fp" title="Увеличить текст" aria-label="Увеличить текст">А+</button>';
+        while (opacityControls.firstChild) bar.insertBefore(opacityControls.firstChild, bar.querySelector('[data-w="r"]'));
+      }
       opacityControls.innerHTML = '<button type="button" data-w="om" title="Прозрачнее" aria-label="Прозрачнее">◐−</button><button type="button" data-w="op" title="Менее прозрачно" aria-label="Менее прозрачно">◐+</button>';
       while (opacityControls.firstChild) bar.insertBefore(opacityControls.firstChild, bar.querySelector('[data-w="r"]'));
       var bz = null;
@@ -8224,7 +8309,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function place(it) {
       if (it.el.hidden || !it.el.offsetWidth) { it.bar.hidden = true; it.rs.hidden = true; return; }
       var toolsOn = it.id === 'charPanel' || it.el.classList.contains('wktools');
-      if (!toolsOn || phoneRank(it)) { it.bar.hidden = true; it.rs.hidden = true; return; }
+      if (!toolsOn) { it.bar.hidden = true; it.rs.hidden = true; return; }
       it.bar.hidden = false; it.rs.hidden = false;
       var r = it.el.getBoundingClientRect(), bw = it.bar.offsetWidth || 120; it.rs.style.left = Math.max(0, Math.min(innerWidth - 22, r.right - 22)) + 'px'; it.rs.style.top = Math.max(0, Math.min(innerHeight - 22, r.bottom - 22)) + 'px';
       var top = it.id === 'charPanel' ? r.top + 5 : r.top - 30; if (top < 2) top = r.top + 4;
@@ -8301,7 +8386,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (now - hurtT2 > 1600 && Math.random() < 0.4) { hurtT2 = now; voice('hurt'); }
     if (S.hp < S.maxHp * 0.25 && now - lowT > 25000) { lowT = now; say('low'); }
   }
-
 
 // ===== movement =====
 // Ввод, камера и обновление героя и врагов.
@@ -8722,13 +8806,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Миникарта, переходы и святилище. Проверяйте возврат на открытые глубины.
   /* ================= МИНИКАРТА ================= */
   var mini = $('mini');
-  // Карта примыкает к блоку местности и не перекрывает правую колонку навыков.
-  mini.hidden = false;
-  if (mini.width < 100) mini.width = mini.height = 144;
-  mini.style.width = 'clamp(54px, 7vw, 82px)';
-  mini.style.margin = '6px 0 0 2px';
-  var miniTitle = $('questBox').parentNode;
-  miniTitle.appendChild(mini);
+  // Видимую карту рисует режим путешествия. Этот холст сохраняем для старых вызовов drawMini.
+  mini.style.display = 'none';
   var mctx = mini.getContext('2d'), MS = mini.width;
   function mp(x, z) { return [(x + HALF) / (HALF * 2) * MS, (z + HALF) / (HALF * 2) * MS]; }
   function dot(x, z, r, col) { var q = mp(x, z); mctx.beginPath(); mctx.arc(q[0], q[1], r, 0, 6.283); mctx.fillStyle = col; mctx.fill(); }
@@ -8936,7 +9015,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initUIBindings,{once:true});else initUIBindings();
   obRemember(1);
-
 
 // ===== loop =====
 // Главный цикл. Избегайте сетевых запросов и тяжёлых операций на каждом кадре.
@@ -9677,6 +9755,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function showJoin(nick){var disabled=false;try{disabled=localStorage.getItem('sunset-join-notify')==='0';}catch(e){}if(disabled||!nick)return;document.getElementById('jtTitle').textContent=nick+' вошёл в игру';document.getElementById('jtDisable').checked=false;joinToast.hidden=false;if(joinTimer)clearTimeout(joinTimer);joinTimer=setTimeout(hideJoin,8000);}
   joinToast.querySelector('.jtClose').onclick=hideJoin;document.getElementById('jtDisable').onchange=function(){if(!this.checked)return;try{localStorage.setItem('sunset-join-notify','0');var pref=document.getElementById('uiJoinNotify');if(pref)pref.checked=false;}catch(e){}hideJoin();};
   var box=document.createElement('div');box.id='ocBox';box.hidden=true;box.innerHTML='<section class="ocCard" role="dialog" aria-modal="true" aria-label="Чат игроков"><header><strong>Чат игроков</strong><button class="btn sm" id="ocClose" aria-label="Закрыть">✕</button></header><nav id="ocTabs"><button class="btn sm on" id="ocOnline">Игроки онлайн</button><button class="btn sm" id="ocChat">Чат</button><button class="btn sm" id="ocRestore" hidden>Вернуть скрытые</button></nav><div id="ocStatus" role="status">Подключение к общему чату…</div><div id="ocList"></div><form id="ocForm" hidden><input id="ocText" maxlength="280" autocomplete="off" placeholder="Сообщение, до 280 символов" aria-label="Сообщение"><button class="btn go" id="ocSend" type="submit">Отправить</button></form><div id="ocNotice">Вы подключены автоматически. Ник, площадка, версия, уровень и глубина видны участникам. Сообщения хранятся до 24 часов; скрытие действует только на этом устройстве.</div></section>';document.body.appendChild(box);
+  box.firstElementChild.id = 'coopChatCard';
+  if (window.winAdd) window.winAdd('coopChatCard', 'Чат игроков', function () { el('ocClose').click(); });
   function el(id){return document.getElementById(id);}
   var chatMax = 280, chatDraft = el('ocText');
   var editor = document.createElement('textarea');
@@ -9899,7 +9979,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   };
   setInterval(pollPresence, 2000);
 })();
-
 
 // ===== ranking =====
 // Соглашения, отправка результатов и рейтинг.
@@ -10802,12 +10881,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     return ch;
   }
   var st = document.createElement('style');
-  st.textContent = '#wldMini{position:fixed;right:12px;top:150px;z-index:40;width:180px;height:180px;border-radius:50%;border:2px solid #6a5434;box-shadow:0 0 18px #000c;background:#000;pointer-events:none}#wldMini[hidden]{display:none}' +
-    '@media (max-width:620px),(max-height:520px){#wldMini{width:112px;height:112px;top:120px;right:8px}#trvHud{font-size:10.5px;top:80px;padding:3px 7px;max-width:calc(100vw - 20px)}#trvHud button{font-size:10px;padding:2px 6px}#toasts{zoom:.8}}' +
+  st.textContent = '#wldMini{display:block;width:clamp(52px,7vw,78px);height:auto;margin:5px 0 0 2px;border-radius:50%;border:1px solid #6a5434;background:#000;pointer-events:none}#wldMini[hidden]{display:none}' +
+    '@media (max-width:620px),(max-height:520px){#trvHud{font-size:10.5px;top:80px;padding:3px 7px;max-width:calc(100vw - 20px)}#trvHud button{font-size:10px;padding:2px 6px}#toasts{zoom:.8}}' +
     '#wldMap{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center}#wldMap[hidden]{display:none}#wldMap canvas{max-width:96vw;max-height:80vh;border:1px solid #4a3a28;border-radius:10px;background:#000}#wldMap .wl{color:#e8d6a8;font:600 13px var(--font-body);margin:8px;text-align:center}#wldMap button{margin-top:6px}';
   document.head.appendChild(st);
-  var mini = document.createElement('canvas'); mini.id = 'wldMini'; mini.width = mini.height = 180; mini.hidden = true; document.body.appendChild(mini);
-  var mx = mini.getContext('2d');
+  var worldMini = document.createElement('canvas'); worldMini.id = 'wldMini'; worldMini.width = worldMini.height = 180; worldMini.hidden = true; $('questBox').parentNode.appendChild(worldMini);
+  var mx = worldMini.getContext('2d');
   var big = document.createElement('div'); big.id = 'wldMap'; big.hidden = true;
   big.innerHTML = '<div class="wl">🗺 Карта мира · открывается по мере хода · <span id="wldLeg"></span></div><canvas width="900" height="900"></canvas><button type="button" class="btn go" id="wldClose">Закрыть (M)</button>';
   document.body.appendChild(big);
@@ -10835,7 +10914,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   hud.addEventListener('click', function (e) { if (e.target.closest('[data-wm]')) openMap(true); });
   var lastHud = '';
   function hudTick() {
-    var on = !!(LV && LV.world); hud.style.display = on ? '' : 'none'; mini.hidden = !on; var qm = $('qmini'); if (qm) qm.style.display = on ? 'none' : '';
+    var on = !!(LV && LV.world); hud.style.display = on ? '' : 'none'; worldMini.hidden = !on; var qm = $('qmini'); if (qm) qm.style.display = on ? 'none' : '';
     if (!on) return;
     var wx = player.x + TV.ox, wz = player.z + TV.oz, lv = lvAt(wx, wz), dg = danger(lv);
     var h = '🧭 ' + Math.round(Math.hypot(wx, wz)) + ' м от начала · <span style="color:' + dg[1] + '">враги ур. ' + lv + '</span> · 🏆 ' + Math.round(TV.best) + ' м <button type="button" id="wldMapBtn" data-wm="1">🗺 Карта (M)</button>';
@@ -10870,7 +10949,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 })();
 !function(){"use strict";var e=function(){return e=Object.assign||function(e){for(var t,n=1,o=arguments.length;n<o;n++)for(var r in t=arguments[n])Object.prototype.hasOwnProperty.call(t,r)&&(e[r]=t[r]);return e},e.apply(this,arguments)};function t(e,t,n,o){return new(n||(n=Promise))((function(r,p){function i(e){try{s(o.next(e))}catch(e){p(e)}}function a(e){try{s(o.throw(e))}catch(e){p(e)}}function s(e){var t;e.done?r(e.value):(t=e.value,t instanceof n?t:new n((function(e){e(t)}))).then(i,a)}s((o=o.apply(e,t||[])).next())}))}function n(e,t){var n,o,r,p,i={label:0,sent:function(){if(1&r[0])throw r[1];return r[1]},trys:[],ops:[]};return p={next:a(0),throw:a(1),return:a(2)},"function"==typeof Symbol&&(p[Symbol.iterator]=function(){return this}),p;function a(a){return function(s){return function(a){if(n)throw new TypeError("Generator is already executing.");for(;p&&(p=0,a[0]&&(i=0)),i;)try{if(n=1,o&&(r=2&a[0]?o.return:a[0]?o.throw||((r=o.return)&&r.call(o),0):o.next)&&!(r=r.call(o,a[1])).done)return r;switch(o=0,r&&(a=[2&a[0],r.value]),a[0]){case 0:case 1:r=a;break;case 4:return i.label++,{value:a[1],done:!1};case 5:i.label++,o=a[1],a=[0];continue;case 7:a=i.ops.pop(),i.trys.pop();continue;default:if(!(r=i.trys,(r=r.length>0&&r[r.length-1])||6!==a[0]&&2!==a[0])){i=0;continue}if(3===a[0]&&(!r||a[1]>r[0]&&a[1]<r[3])){i.label=a[1];break}if(6===a[0]&&i.label<r[1]){i.label=r[1],r=a;break}if(r&&i.label<r[2]){i.label=r[2],i.ops.push(a);break}r[2]&&i.ops.pop(),i.trys.pop();continue}a=t.call(e,i)}catch(e){a=[6,e],o=0}finally{n=r=0}if(5&a[0])throw a[1];return{value:a[0]?a[1]:void 0,done:!0}}([a,s])}}}function o(e,t,n){if(n||2===arguments.length)for(var o,r=0,p=t.length;r<p;r++)!o&&r in t||(o||(o=Array.prototype.slice.call(t,0,r)),o[r]=t[r]);return e.concat(o||Array.prototype.slice.call(t))}function r(t,n,o){var r=function(e){var t={current:0,next:function(){return++this.current}},n={};return{add:function(o,r){var p=null!=r?r:"".concat(t.next(),"_").concat(e);return n[p]=o,p},resolve:function(e,t,o){var r=n[e];r&&(o(t)?r.resolve(t):r.reject(t),n[e]=null)}}}(o);return n((function(e){if(e.detail&&e.detail.data&&"object"==typeof e.detail.data&&"request_id"in e.detail.data){var t=e.detail.data,n=t.request_id,o=function(e,t){var n={};for(var o in e)Object.prototype.hasOwnProperty.call(e,o)&&t.indexOf(o)<0&&(n[o]=e[o]);if(null!=e&&"function"==typeof Object.getOwnPropertySymbols){var r=0;for(o=Object.getOwnPropertySymbols(e);r<o.length;r++)t.indexOf(o[r])<0&&Object.prototype.propertyIsEnumerable.call(e,o[r])&&(n[o[r]]=e[o[r]])}return n}(t,["request_id"]);n&&r.resolve(n,o,(function(e){return!("error_type"in e)}))}})),function(n,o){return void 0===o&&(o={}),new Promise((function(p,i){var a=r.add({resolve:p,reject:i},o.request_id);t(n,e(e({},o),{request_id:a}))}))}}var p,i="undefined"!=typeof window,a=Boolean(i&&window.AndroidBridge),s=Boolean(i&&window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.VKWebAppClose),u=Boolean(i&&window.ReactNativeWebView&&"function"==typeof window.ReactNativeWebView.postMessage),c=i&&!a&&!s,l=c&&/(^\?|&)vk_platform=mobile_web(&|$)/.test(location.search),d=c?"message":"VKWebAppEvent",b=o(["VKWebAppInit","VKWebAppGetCommunityAuthToken","VKWebAppAddToCommunity","VKWebAppAddToHomeScreenInfo","VKWebAppClose","VKWebAppCopyText","VKWebAppCreateHash","VKWebAppGetUserInfo","VKWebAppSetLocation","VKWebAppSendToClient","VKWebAppGetClientVersion","VKWebAppGetPhoneNumber","VKWebAppGetEmail","VKWebAppGetGroupInfo","VKWebAppGetGeodata","VKWebAppGetCommunityToken","VKWebAppGetConfig","VKWebAppGetLaunchParams","VKWebAppSetTitle","VKWebAppGetAuthToken","VKWebAppCallAPIMethod","VKWebAppJoinGroup","VKWebAppLeaveGroup","VKWebAppAllowMessagesFromGroup","VKWebAppDenyNotifications","VKWebAppAllowNotifications","VKWebAppOpenPayForm","VKWebAppOpenApp","VKWebAppShare","VKWebAppShowWallPostBox","VKWebAppScroll","VKWebAppShowOrderBox","VKWebAppShowLeaderBoardBox","VKWebAppShowInviteBox","VKWebAppShowRequestBox","VKWebAppAddToFavorites","VKWebAppShowStoryBox","VKWebAppStorageGet","VKWebAppStorageGetKeys","VKWebAppStorageSet","VKWebAppFlashGetInfo","VKWebAppSubscribeStoryApp","VKWebAppOpenWallPost","VKWebAppCheckAllowedScopes","VKWebAppCheckBannerAd","VKWebAppHideBannerAd","VKWebAppShowBannerAd","VKWebAppCheckNativeAds","VKWebAppShowNativeAds","VKWebAppRetargetingPixel","VKWebAppConversionHit","VKWebAppShowSubscriptionBox","VKWebAppCheckSurvey","VKWebAppShowSurvey","VKWebAppScrollTop","VKWebAppScrollTopStart","VKWebAppScrollTopStop","VKWebAppShowSlidesSheet","VKWebAppTranslate","VKWebAppRecommend","VKWebAppAddToProfile","VKWebAppGetFriends"],c&&!l?["VKWebAppResizeWindow","VKWebAppAddToMenu","VKWebAppShowInstallPushBox","VKWebAppShowCommunityWidgetPreviewBox","VKWebAppCallStart","VKWebAppCallJoin","VKWebAppCallGetStatus"]:["VKWebAppShowImages"],!0),f=i?window.AndroidBridge:void 0,A=s?window.webkit.messageHandlers:void 0,w=c?parent:void 0;var W,V,K,S,h,v,y,m,E,g;!function(e){e.REWARD="reward",e.INTERSTITIAL="interstitial"}(W||(W={})),function(e){e.RESIZE="resize",e.OVERLAY="overlay"}(V||(V={})),function(e){e.TOP="top",e.BOTTOM="bottom"}(K||(K={})),function(e){e.LEFT="left",e.RIGHT="right",e.CENTER="center"}(S||(S={})),function(e){e.COMPACT="compact",e.REGULAR="regular"}(h||(h={})),function(e){e.HORIZONTAL="horizontal",e.VERTICAL="vertical"}(v||(v={})),function(e){e.CAMERA="camera",e.LOCATION="location",e.PHOTO="photo"}(y||(y={})),function(e){e.RU="ru",e.UK="uk",e.UA="ua",e.EN="en",e.BE="be",e.KZ="kz",e.PT="pt",e.ES="es"}(m||(m={})),function(e){e.ADMIN="admin",e.EDITOR="editor",e.MEMBER="member",e.MODER="moder",e.NONE="none"}(E||(E={})),function(e){e.DESKTOP_WEB="desktop_web",e.DESKTOP_WEB_MESSENGER="desktop_web_messenger",e.DESKTOP_APP_MESSENGER="desktop_app_messenger",e.MOBILE_WEB="mobile_web",e.MOBILE_ANDROID="mobile_android",e.MOBILE_ANDROID_MESSENGER="mobile_android_messenger",e.MOBILE_IPHONE="mobile_iphone",e.MOBILE_IPHONE_MESSENGER="mobile_iphone_messenger",e.MOBILE_IPAD="mobile_ipad"}(g||(g={}));var O=function(e){var i=void 0,l=[],W=Math.random().toString(36).substring(2,5);function V(e){l.push(e)}function K(e){return a?!(!f||"function"!=typeof f[e]):s?!(!A||!A[e]||"function"!=typeof A[e].postMessage):!!c&&b.includes(e)}function S(){return s||a}function h(){return c&&window.parent!==window}function v(){return S()||h()}function y(e){if(s||a)return o([],l,!0).map((function(t){return t.call(null,e)}));var t=null==e?void 0:e.data;if(c&&t){if(u&&"string"==typeof t)try{t=JSON.parse(t)}catch(e){}var n=t.type,r=t.data,p=t.frameId;n&&("VKWebAppSettings"!==n?o([],l,!0).map((function(e){return e({detail:{type:n,data:r}})})):i=p)}}u&&/(android)/i.test(navigator.userAgent)?document.addEventListener(d,y):"undefined"!=typeof window&&"addEventListener"in window&&window.addEventListener(d,y);var m=r((function(t,n){f&&f[t]?f[t](JSON.stringify(n)):A&&A[t]&&"function"==typeof A[t].postMessage?A[t].postMessage(n):u?window.ReactNativeWebView.postMessage(JSON.stringify({handler:t,params:n})):w&&"function"==typeof w.postMessage&&w.postMessage({handler:t,params:n,type:"vk-connect",webFrameId:i,connectVersion:e},"*")}),V,W);return V((function(e){if(e.detail&&"SetSupportedHandlers"===e.detail.type)p=new Set(e.detail.data.supportedHandlers)})),{send:m,sendPromise:m,subscribe:V,unsubscribe:function(e){var t=l.indexOf(e);t>-1&&l.splice(t,1)},supports:function(e){return console.warn("bridge.supports method is deprecated. Use bridge.supportsAsync instead."),K(e)},supportsAsync:function(e){return t(this,void 0,void 0,(function(){var t;return n(this,(function(n){switch(n.label){case 0:if(a||s)return[2,K(e)];if(p)return[2,p.has(e)];n.label=1;case 1:return n.trys.push([1,3,,4]),[4,m("SetSupportedHandlers")];case 2:return t=n.sent(),p=new Set(t.supportedHandlers),[3,4];case 3:return n.sent(),p=new Set(["VKWebAppInit"]),[3,4];case 4:return[2,p.has(e)]}}))}))},isWebView:S,isIframe:h,isEmbedded:v,isStandalone:function(){return!v()}}}("2.15.11");window.vkBridge=window.vkConnect=O}();
 //# sourceMappingURL=browser.min.js.map
-
 
 // ===== ads =====
 // Реклама ВКонтакте. Проверяйте запуск и вне ВК.
