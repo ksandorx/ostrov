@@ -893,8 +893,38 @@ html:not(.startup-ready) body{background-size:contain}
   body:not(.layEdit) #petTame { bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* ПК: оставляем отдельные полосы для навыков, статистики и уведомлений. */
-@media (min-width: 701px) and (pointer: fine) {
+@media (max-width: 600px) and (orientation: portrait) {
+  #welcome { min-height: 0; --start-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+  #welcome .welcome-title-art {
+    inset: 45px 0 auto;
+    height: calc(100% - 143px - var(--start-bottom));
+  }
+  #welcome #wMode {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: calc(var(--start-bottom) + 40px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 16px);
+    flex-direction: row;
+    justify-content: center;
+    gap: 5px;
+  }
+  #welcome #wMode button { min-height: 30px; padding: 4px 8px; border-radius: 7px; font-size: 11px; }
+  #welcome .start-main-actions { bottom: var(--start-bottom); width: auto; max-width: calc(100% - 16px); }
+  #welcome .start-cta {
+    width: auto;
+    min-height: 34px;
+    padding: 5px 16px;
+    border-radius: 8px;
+    font-size: 15px;
+    white-space: normal;
+  }
+  #welcome .start-cta::after { border-radius: 5px; }
+  #welcome .welcome-menu-toggle { min-height: 29px; padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+  #welcome .welcome-extras { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 34px); }
+  #welcome #wRestore { bottom: calc(var(--start-bottom) + 76px); padding: 4px 8px; font-size: 11px; }
 }
 @media (min-width: 701px) and (max-width: 1050px) and (pointer: fine) {
   body.all-skill-panels:not(.layEdit) #skTop {
