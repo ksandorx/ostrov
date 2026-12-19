@@ -8936,6 +8936,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var clock = new THREE.Clock(), fpsAcc = 0, fpsN = 0, statT = 0, miniT = 0, wFrame = 0, slow = 0, saveT = 0;
   var sFps = $('s-fps'), sTri = $('s-tri');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var coopSceneActive = false;
   function frame() {
     requestAnimationFrame(frame);
     if (coopSceneActive) { clock.getDelta(); return; }
@@ -10930,7 +10931,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 })();
 
 // ===== coop =====
-  var coopSceneActive = false;
   // Отдельная сетевая площадка: координаты комнаты не входят в сохранение героя.
   (function () {
     var closeMenu = $('mClose');
