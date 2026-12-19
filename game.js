@@ -10966,8 +10966,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var camera3 = new THREE.OrthographicCamera(-16, 16, 10, -10, 0.1, 100);
       camera3.position.set(0, 27, 24);
       camera3.lookAt(0, 0, 0);
-      scene3.add(new THREE.HemisphereLight(0xffefd6, 0x536d78, 1.65));
-      var sun = new THREE.DirectionalLight(0xffe6b9, 1.15);
+      scene3.add(new THREE.HemisphereLight(0xffefd6, 0x536d78, 0.9));
+      var sun = new THREE.DirectionalLight(0xffe6b9, 0.65);
       sun.position.set(-7, 12, 4);
       scene3.add(sun);
       return { renderer: renderer, scene: scene3, camera: camera3, actors: new Map(),
@@ -11119,6 +11119,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       roster = [];
       mobs = [];
       loot = [];
+      status.style.height = '';
+      status.style.overflow = '';
       canvas.hidden = lobby.hidden = true;
       clearInterval(timer);
       if (world) {
@@ -11177,6 +11179,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           ownId = data.id;
           lobby.hidden = true;
           canvas.hidden = false;
+          // Смена счётчика здоровья и статуса возрождения не должна сдвигать поле под пальцем.
+          status.style.height = '3.2em';
+          status.style.overflow = 'auto';
           canvas.style.aspectRatio = '16 / 9';
           canvas.style.height = 'auto';
           try { world = createWorld(); }
