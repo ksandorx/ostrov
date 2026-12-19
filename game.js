@@ -1920,6 +1920,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var CHAR_ACTIVE_KEY = 'sunset-character-active-v1', CHAR_LIST_KEY = 'sunset-character-list-v1';
   var activeCharacter = 1;
   try { activeCharacter = Math.max(1, Math.min(10, parseInt(localStorage.getItem(CHAR_ACTIVE_KEY)||'1',10)||1)); } catch(e) {}
+  var requestedCharacter = /[?&]ostrov_character=(10|[1-9])(?:&|$)/.exec(location.search);
+  if (requestedCharacter) activeCharacter = Number(requestedCharacter[1]);
   var SAVE_KEY = BASE_SAVE_KEY + '-char-' + activeCharacter, saveDirty = false, saveReady = false;
   try { if (activeCharacter === 1 && !localStorage.getItem(SAVE_KEY)) { var legacy = localStorage.getItem(BASE_SAVE_KEY); if (legacy) localStorage.setItem(SAVE_KEY, legacy); } } catch(e) {}
   function characterList(){ try { var a=JSON.parse(progressRead(CHAR_LIST_KEY)||'[]'); return Array.isArray(a)?a.slice(0,10):[]; } catch(e){ return []; } }
@@ -1931,6 +1933,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var progressDB, progressMemory = Object.create(null);
   var cloudBridge = null, cloudReady = false, cloudBusy = false, cloudNext = 0, cloudJob = Promise.resolve();
   var pendingCloudSave = null;
+  var cloudSlots = Object.create(null), cloudStatus = '', cloudRestoreBlocked = false;
   var CLOUD_CHUNK = 1800, CLOUD_MAX = 160;
   function cloudCall(method, params) {
     return new Promise(function (resolve, reject) {
@@ -1986,18 +1989,42 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
   }
   function restoreCloudProgress(done) {
-    if (!/(?:[?&#])vk_app_id=/.test(location.search + location.hash)) { done(); return; }
-    var finished = false, timer = setTimeout(finish, 6500);
-    function finish() { if (finished) return; finished = true; clearTimeout(timer); done(); }
+    if (!/(?:[?&#])vk_(?:app_id|user_id|platform)=/.test(location.search + location.hash) &&
+        !(window.parent && window.parent !== window)) {
+      cloudStatus = 'Для облачных сохранений открой игру через ВК и войди в аккаунт.';
+      done(); return;
+    }
+    var finished = false, timer = setTimeout(function () { finish(false); }, 10000);
+    function finish(ok) {
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      if (!ok) {
+        cloudRestoreBlocked = !newestProgress(SAVE_KEY);
+        cloudStatus = 'Хранилище ВК пока не ответило. Можно повторить загрузку.';
+      }
+      done();
+    }
     // VK Bridge загружается в конце пакета; откладываем обращение до конца инициализации.
     Promise.resolve().then(function () {
       cloudBridge = window.vkBridge;
       if (!cloudBridge) throw new Error('VK Bridge unavailable');
       return cloudCall('VKWebAppInit');
     }).then(function () {
-      var slotKey = SAVE_KEY, key = cloudKey(slotKey);
-      return cloudGet([key]).then(function (values) {
-        var meta = cloudManifest(values[key]);
+      var keys = [];
+      for (var i = 1; i <= 10; i++) keys.push(cloudKey(BASE_SAVE_KEY + '-char-' + i));
+      return cloudGet(keys).then(function (values) {
+        if (finished) return;
+        keys.forEach(function (name, index) {
+          try { var info = cloudManifest(values[name]); if (info && info.count) cloudSlots[index + 1] = info; } catch (e) {}
+        });
+        if (!requestedCharacter && !newestProgress(SAVE_KEY) && !cloudSlots[activeCharacter]) {
+          var firstCloudSlot = Object.keys(cloudSlots)[0];
+          if (firstCloudSlot) {
+            activeCharacter = Number(firstCloudSlot);
+            SAVE_KEY = BASE_SAVE_KEY + '-char-' + activeCharacter;
+          }
+        }
+        var slotKey = SAVE_KEY, key = cloudKey(slotKey), meta = cloudSlots[activeCharacter];
         return readCloudSave(key, meta).then(function (raw) {
           if (finished || slotKey !== SAVE_KEY) return;
           var local = newestProgress(slotKey);
@@ -2008,9 +2035,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
             progressBackup(slotKey, raw);
           }
           cloudReady = true;
+          cloudStatus = raw ? 'Сохранение ВК проверено.' : 'Облако ВК подключено.';
+          var current = newestProgress(slotKey);
+          if (current && current !== raw) backupCloudProgress(slotKey, current);
         });
       });
-    }).then(finish, finish);
+    }).then(function () { finish(true); }, function () { finish(false); });
   }
   function backupCloudProgress(slotKey, raw) {
     if (!cloudReady) return;
@@ -2023,7 +2053,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     pendingCloudSave = null;
     var slotKey = pending.key, raw = pending.raw;
     cloudBusy = true;
-    cloudNext = Date.now() + 120000;
+    cloudNext = Date.now() + 15000;
     var key = cloudKey(slotKey), tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     cloudJob = cloudGet([key]).then(function (values) {
       var previous = cloudManifest(values[key]), data = JSON.parse(raw);
@@ -2038,10 +2068,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       for (var i = 0; i < count; i++) (function (index) {
         chain = chain.then(function () { return cloudPut(key + '-' + bank + '-' + index, tag + ':' + encoded.slice(index * CLOUD_CHUNK, (index + 1) * CLOUD_CHUNK)); });
       })(i);
-      var meta = { bank: bank, tag: tag, count: count, length: raw.length, score: score, savedAt: savedAt };
+      var meta = { bank: bank, tag: tag, count: count, length: raw.length, score: score, savedAt: savedAt, name: String(data.S.hname || '').slice(0, 40) };
       return chain.then(function () { return cloudGet([key]); }).then(function (current) {
         if (current[key] !== values[key]) throw new Error('VK save changed during upload');
-        return cloudPut(key, JSON.stringify(meta));
+        return cloudPut(key, JSON.stringify(meta)).then(function () {
+          cloudSlots[Number(slotKey.split('-').pop())] = meta;
+          if (typeof saveWarning !== 'undefined' && saveWarning) { saveWarning.remove(); saveWarning = null; }
+        });
       });
     }).then(function () { cloudBusy = false; }, function () {
       cloudBusy = false;
@@ -2128,7 +2161,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           var read = store.get(key);
           function finishRead() {
             if (--pending) return;
-            if (!started && !localProgress(CHAR_ACTIVE_KEY) && progressMemory[CHAR_ACTIVE_KEY]) {
+            if (!started && !requestedCharacter && !localProgress(CHAR_ACTIVE_KEY) && progressMemory[CHAR_ACTIVE_KEY]) {
               activeCharacter = Math.max(1, Math.min(10, parseInt(progressMemory[CHAR_ACTIVE_KEY], 10) || 1));
               SAVE_KEY = BASE_SAVE_KEY + '-char-' + activeCharacter;
             }
@@ -9578,9 +9611,42 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function pickCharacter(id) {
     if (saveReady) saveGame();
     window.__noSave = true;
-    progressSetting(CHAR_ACTIVE_KEY, String(id), function () { location.reload(); });
+    progressSetting(CHAR_ACTIVE_KEY, String(id));
+    var url = new URL(location.href);
+    url.searchParams.set('ostrov_character', String(id));
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
   }
-  function renderCharacterGate(){var root=document.getElementById('characterSlots');if(!root)return;root.innerHTML='';var list=characterList();for(var i=1;i<=10;i++){var rec=list.find(function(x){return x.id===i;});var b=document.createElement('button');b.className=i===activeCharacter?'selected':'';b.innerHTML='<span>Персонаж '+i+(rec&&rec.name?' · '+String(rec.name).replace(/[<>&]/g,''):'')+'</span><small>'+(validProgress(progressRead(BASE_SAVE_KEY+'-char-'+i))?'Есть сохранение':'Пустой слот')+'</small>';b.addEventListener('click',(function(id){return function(){if(id===activeCharacter){renderCharacterGate();return;}pickCharacter(id);};})(i));root.appendChild(b);}}
+  function renderCharacterGate() {
+    var root = $('characterSlots'); if (!root) return;
+    root.textContent = '';
+    var list = characterList();
+    for (var i = 1; i <= 10; i++) {
+      var local = newestProgress(BASE_SAVE_KEY + '-char-' + i);
+      var cloud = cloudSlots[i];
+      var record = list.find(function (item) { return item.id === i; });
+      var name = (local && JSON.parse(local).S.hname) || (cloud && cloud.name) || (record && record.name);
+      var button = document.createElement('button'), title = document.createElement('span'), status = document.createElement('small');
+      button.type = 'button';
+      button.className = i === activeCharacter ? 'selected' : '';
+      title.textContent = 'Персонаж ' + i + (name ? ' · ' + name : '');
+      status.textContent = local || cloud ? 'Есть сохранение' : cloudRestoreBlocked ? 'Не проверен' : 'Пустой слот';
+      button.appendChild(title); button.appendChild(status);
+      button.dataset.character = i;
+      button.onclick = function () { var id = Number(this.dataset.character); if (id !== activeCharacter) pickCharacter(id); };
+      root.appendChild(button);
+    }
+    var summary = $('charSaveStatus');
+    if (!summary) {
+      summary = document.createElement('p');
+      summary.id = 'charSaveStatus';
+      summary.setAttribute('role', 'status');
+      root.parentNode.insertBefore(summary, root);
+    }
+    summary.textContent = cloudStatus;
+    $('charCreate').disabled = cloudRestoreBlocked;
+    $('charContinue').textContent = cloudRestoreBlocked ? 'Повторить загрузку' : saveReady ? 'Продолжить игру' : 'Начать сюжет';
+  }
   function initUIBindings(){
     obeliskPanel=document.getElementById('obeliskPanel');
     var n=document.getElementById('obDepthNum'),r=document.getElementById('obDepthRange');
@@ -9596,7 +9662,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var create=document.getElementById('charCreate');
     if(create)create.addEventListener('click',function(){var list=characterList(),id=0;for(var i=1;i<=10;i++)if(!list.some(function(x){return x.id===i;})&&!validProgress(progressRead(BASE_SAVE_KEY+'-char-'+i))){id=i;break;}if(!id){toast('Все 10 слотов персонажей заняты.','#ffb36b');return;}var name=prompt('Имя нового персонажа:','Путник '+id);if(name===null)return;name=String(name).replace(/[<>&"]/g,'').trim().slice(0,16)||('Путник '+id);list.push({id:id,name:name});saveCharacterList(list);pickCharacter(id);});
     var cont=document.getElementById('charContinue');
-    if(cont){cont.textContent=localStorage.getItem(SAVE_KEY)?'Продолжить игру':'Начать сюжет';cont.addEventListener('click',function(){var gate=document.getElementById('characterGate');if(gate)gate.hidden=true;});}
+    if (cont) cont.addEventListener('click', function () {
+      if (cloudRestoreBlocked) { location.reload(); return; }
+      $('characterGate').hidden = true;
+    });
     var charMenuBtn=document.createElement('button');charMenuBtn.type='button';charMenuBtn.className='btn sm';charMenuBtn.textContent='Персонажи';charMenuBtn.style.marginLeft='6px';charMenuBtn.addEventListener('click',function(){renderCharacterGate();var gate=document.getElementById('characterGate');if(gate)gate.hidden=false;});var menuActions=document.querySelector('#menu .cbox');if(menuActions)menuActions.appendChild(charMenuBtn);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initUIBindings,{once:true});else initUIBindings();
@@ -9895,7 +9964,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     setTimeout(function () { throw stE; }, 0);
     return;
   }
-  try { var hasAnyCharacter = hadSaveAtLaunch || characterList().length > 0 || validProgress(localProgress(BASE_SAVE_KEY)); if (hasAnyCharacter) { renderCharacterGate(); document.getElementById('characterGate').hidden = false; } } catch(e) {}
+  function showLaunchCharacters() {
+    renderCharacterGate();
+    $('characterGate').hidden = false;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLaunchCharacters, { once: true });
+  else showLaunchCharacters();
   if (isMobile) setTimeout(function () { toast('Слева джойстик, справа камера. Тап по мешку подбирает вещь', '#ffe08a'); }, 2500);
 
   (function () {
