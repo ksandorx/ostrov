@@ -29,6 +29,22 @@ const sockets = new WebSocketServer({ server, path: '/coop', maxPayload: 2048 })
 const rooms = new Map();
 const distance = (a, b) => Math.hypot((a.x - b.x) * 30, (a.y - b.y) * 21);
 const bound = n => Math.max(0.03, Math.min(0.97, n));
+// Те же четыре дома, которые buildVillageHouses ставит вокруг лагеря (4.2, -1.8).
+const villageHouses = [-0.7, 9.1].flatMap(x => [-6.7, 3.1].map(z => ({ x: x / 30 + 0.5, y: z / 21 + 0.5 })));
+function moveVillage(actor, goal, step) {
+  const gap = distance(actor, goal);
+  if (!gap || step <= 0) return;
+  const dx = (goal.x - actor.x) * 30 / gap, dz = (goal.y - actor.y) * 21 / gap;
+  const length = Math.min(gap, step);
+  for (const turn of [0, 0.7, -0.7, 1.25, -1.25]) {
+    const c = Math.cos(turn), s = Math.sin(turn);
+    const next = { x: bound(actor.x + (dx*c-dz*s)*length/30), y: bound(actor.y + (dx*s+dz*c)*length/21) };
+    if (villageHouses.some(house => distance(next, house) < 1.9 && distance(next, house) <= distance(actor, house))) continue;
+    actor.x = next.x;
+    actor.y = next.y;
+    return;
+  }
+}
 const weakestHero = room => [...room.players.values()].reduce((a, b) => a.level <= b.level ? a : b);
 const send = (ws, data) => {
   if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(data));
@@ -63,9 +79,7 @@ function simulate(room, now) {
     }
     if (!target) continue;
     if (nearest > 1.15) {
-      const fraction = Math.min(1, 0.16 / nearest);
-      mob.x += (target.x - mob.x) * fraction;
-      mob.y += (target.y - mob.y) * fraction;
+      moveVillage(mob, target, 0.16);
     } else if (now >= mob.attackAt) {
       target.hp = Math.max(0, target.hp - Math.min(18, 5 + room.wave));
       if (!target.hp) target.reviveAt = now + 3000;
@@ -128,9 +142,7 @@ sockets.on('connection', ws => {
     if (!player || !player.hp) return;
     if (msg.type === 'move' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
       const goal = { x: bound(msg.x), y: bound(msg.y) };
-      const step = Math.min(1, Math.min(150, now - player.moveAt) * 0.0075 / Math.max(distance(player, goal), 0.001));
-      player.x += (goal.x - player.x) * step;
-      player.y += (goal.y - player.y) * step;
+      moveVillage(player, goal, Math.min(150, now - player.moveAt) * 0.0075);
       player.moveAt = now;
     } else if (msg.type === 'attack' && now >= player.attackAt) {
       const mob = room.mobs.find(m => m.id === msg.id);

@@ -561,15 +561,17 @@
     return geometry;
   }
   function grassTuft() {
-    var points = [];
+    var points = [], colors = [];
     for (var blade = 0; blade < 3; blade++) {
       var angle = blade * 2.4, x = Math.cos(angle), z = Math.sin(angle);
-      var width = 0.06, height = 0.38 + blade * 0.04;
+      var width = 0.045 + blade * 0.006, height = 0.26 + blade * 0.055;
       points.push(-z * width, 0, x * width, z * width, 0, -x * width,
-        x * 0.14, height, z * 0.14);
+        x * 0.19, height, z * 0.19);
+      colors.push(0.55,0.58,0.49, 0.63,0.64,0.53, 1,1,0.92);
     }
     var geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
     return geometry;
   }
@@ -702,7 +704,7 @@
     else if (cv.kind === 'shard') { geo = new THREE.OctahedronGeometry(0.13, 0); geo.translate(0, 0.12, 0); cols = cv.cols; sy = [1.4, 2.8]; }
     else if (cv.kind === 'ember') { geo = new THREE.OctahedronGeometry(0.1, 0); geo.translate(0, 0.05, 0); cols = cv.cols; sy = [0.9, 1.6]; }
     else { geo = new THREE.CylinderGeometry(0.04, 0.05, 0.5, 4); cols = cv.cols; glow = false; }
-    mat = glow ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial({ color: 0xffffff, side: cv.kind === 'grass' ? THREE.DoubleSide : THREE.FrontSide });
+    mat = glow ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: cv.kind === 'grass', side: cv.kind === 'grass' ? THREE.DoubleSide : THREE.FrontSide });
     var im = mkInst(geo, mat, n); im.userData.gk = 'cover'; var cc = cols.map(colObj), cnt = 0, tries = 0;
     var hmin = P.walkMin + 0.25;
     while (cnt < n && tries < n * 8) {
@@ -714,15 +716,52 @@
       var sc = lerp(s[0], s[1], rand());
       dm.position.set(x, y - 0.02, z); dm.rotation.set((rand() - 0.5) * 0.4, rand() * 6.28, (rand() - 0.5) * 0.4);
       if (cv.kind === 'bone') dm.rotation.set(1.2 + rand() * 0.4, rand() * 6.28, rand() * 3);
-      dm.scale.set(sc, sc * lerp(sy[0], sy[1], rand()), sc); dm.updateMatrix(); im.setMatrixAt(cnt, dm.matrix);
+      var heightScale = sc * lerp(sy[0], sy[1], rand());
+      if (cv.kind === 'grass') heightScale *= 0.63 + 0.55 * sstep(0.25, 0.75, fbm(x * 0.19 + P.nx, z * 0.19 + P.nz));
+      dm.scale.set(sc, heightScale, sc); dm.updateMatrix(); im.setMatrixAt(cnt, dm.matrix);
       im.setColorAt(cnt, cc[Math.floor(rand() * cc.length)]); cnt++;
     }
-    im.count = cnt; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.receiveShadow = true; W(im);
+    im.count = cv.kind === 'grass' && (isMobile || document.body.classList.contains('lite')) ? Math.ceil(cnt * 0.65) : cnt;
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.receiveShadow = cv.kind !== 'grass' || !isMobile; W(im);
   }
 
   /* ================= ПОВЕРХНОСТЬ ================= */
   var liquidMesh = null, liquidMat = null, liquidBase = null;
+  var groundDetail = null;
+  function terrainDetail(repeat) {
+    // Одна бесшовная текстура на всю сессию. Цвет биома остаётся в вершинах,
+    // а фактура не добавляет объектов, проходов рендера или сетевых загрузок.
+    if (!groundDetail) {
+      var cv = document.createElement('canvas'), size = 128;
+      cv.width = cv.height = size;
+      var ctx = cv.getContext('2d'), pixels = ctx.createImageData(size, size);
+      function noise(x, y, cells, salt) {
+        var sx = x * cells / size, sy = y * cells / size;
+        var ix = Math.floor(sx), iy = Math.floor(sy);
+        var u = sx - ix, v = sy - iy;
+        u = u*u*(3-2*u); v = v*v*(3-2*v);
+        function sample(dx, dy) { return hash((ix + dx) % cells + salt, (iy + dy) % cells); }
+        return lerp(lerp(sample(0,0), sample(1,0), u), lerp(sample(0,1), sample(1,1), u), v);
+      }
+      for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+        var coarse = noise(x,y,5,21), fine = noise(x,y,21,98), grain = hash(x + 47,y);
+        var tone = 184 + 45 * coarse + 25 * fine + 12 * grain;
+        var i = (y * size + x) * 4;
+        pixels.data[i] = tone + 3; pixels.data[i + 1] = tone + 1; pixels.data[i + 2] = tone - 3;
+        pixels.data[i + 3] = 255;
+      }
+      ctx.putImageData(pixels, 0, 0);
+      groundDetail = new THREE.CanvasTexture(cv);
+      groundDetail.wrapS = groundDetail.wrapT = THREE.RepeatWrapping;
+      if (THREE.SRGBColorSpace) groundDetail.colorSpace = THREE.SRGBColorSpace;
+      else if (THREE.sRGBEncoding !== undefined) groundDetail.encoding = THREE.sRGBEncoding;
+      groundDetail.anisotropy = 1;
+    }
+    // Генератор держит на экране один worldRoot, поэтому текстуру можно переиспользовать.
+    groundDetail.repeat.set(repeat, repeat);
+    return groundDetail;
+  }
   function villageTexture(kind) {
     var canvas=document.createElement('canvas');canvas.width=canvas.height=256;
     var ctx=canvas.getContext('2d'),rr=mulberry(kind==='soil'?38902:kind==='wall'?91327:75291);
@@ -762,7 +801,7 @@
       var cx = tp.getX(ti), cy = tp.getY(ti), cz = tp.getZ(ti);
       var jit = (hash(cx * 3.1, cz * 2.7) - 0.5) * 0.04 +
         (fbm(cx * 0.13 + P.nx, cz * 0.13 + P.nz) - 0.5) * 0.13;
-      var mixAB = fbm(cx * 0.35 + P.nx, cz * 0.35 + P.nz);
+      var mixAB = sstep(0.22, 0.78, fbm(cx * 0.25 + P.nx, cz * 0.25 + P.nz));
       if (hasLiq && cy < lv - 1.2) cTmp.copy(cBed);
       else if (hasLiq && cy < lv + 0.15) cTmp.copy(cBed).lerp(cWet, sstep(lv - 1.2, lv + 0.15, cy));
       else if (hasLiq && cy < lv + 0.75) cTmp.copy(cWet).lerp(cShore, sstep(lv + 0.15, lv + 0.5, cy));
@@ -776,11 +815,10 @@
       tcol[ti * 3] = cTmp.r; tcol[ti * 3 + 1] = cTmp.g; tcol[ti * 3 + 2] = cTmp.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
-    var soilTex=villageTexture(b.kind==='island'&&P.depth<=3?'soil':'terrain');
-    if(soilTex)soilTex.repeat.set(Math.max(8,Math.round(HALF/2)),Math.max(8,Math.round(HALF/2)));
+    var soilTex = terrainDetail(Math.max(8, Math.round(HALF / 2.8)));
     var mat = new THREE.MeshStandardMaterial({ vertexColors: true, map:soilTex, flatShading: false, roughness: 0.95, metalness: 0 });
     var terrain = new THREE.Mesh(g, mat);
-    terrain.receiveShadow = true; terrain.castShadow = !isMobile;
+    terrain.receiveShadow = true; terrain.castShadow = !isMobile && !document.body.classList.contains('lite');
     track(g); track(mat); W(terrain);
   }
   function buildLiquid() {
@@ -954,7 +992,7 @@
     emberPos[i * 3] = (rand() - 0.5) * 0.4; emberPos[i * 3 + 1] = 0.5; emberPos[i * 3 + 2] = (rand() - 0.5) * 0.4;
     emberVel[i] = [(rand() - 0.5) * 0.5, 0.8 + rand() * 1.3, (rand() - 0.5) * 0.5]; emberLife[i] = 0;
   }
-  function buildPrologueVillage() {
+  function buildVillageHouses(includeAll) {
     var wallMat=track(new THREE.MeshStandardMaterial({map:villageTexture('wall'),color:0xe9dec6,roughness:1}));
     var roofMat=track(new THREE.MeshStandardMaterial({map:villageTexture('roof'),color:0xe6d4ba,roughness:1}));
     var beamMat=track(new THREE.MeshStandardMaterial({color:0x493326,roughness:1}));
@@ -971,7 +1009,7 @@
     function trimWindow(root,x,z){piece(root,windowGeo,windowMat,x,1.27,z);piece(root,thinGeo,beamMat,x,1.27,z+.055);piece(root,track(new THREE.BoxGeometry(.64,.06,.10)),beamMat,x,1.27,z+.055);}
     [[-4.9,-4.9],[4.9,-4.9],[-4.9,4.9],[4.9,4.9]].forEach(function (pt, i) {
       var x=FIRE.x+pt[0],z=FIRE.z+pt[1];
-      if(P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8.6)return;
+      if(!includeAll&&P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8.6)return;
       var h=H(x,z),house=new THREE.Group();house.position.set(x,h,z);house.rotation.y=Math.atan2(-pt[0],-pt[1]);
       piece(house,wallGeo,wallMat,0,1.12,0);
       piece(house,track(new THREE.BoxGeometry(3.37,.28,2.92)),stoneMat,0,.10,0);
@@ -1002,6 +1040,9 @@
       piece(house,track(new THREE.CylinderGeometry(.29,.29,.06,10)),metalMat,1.92,.61,1.15);
       W(house);addObs(x,z,1.8);
     });
+  }
+  function buildPrologueVillage() {
+    buildVillageHouses(false);
     var npcM = {
       elder: new THREE.MeshStandardMaterial({color:0x80503b,roughness:0.94,flatShading:true}),
       robe: new THREE.MeshStandardMaterial({color:0xc2a27d,roughness:0.98,flatShading:true}),
@@ -1546,6 +1587,59 @@
     if (b.liquid && P.liqLevel > -50) { P.HG0 = HG.slice(); var fl = P.liqLevel + 0.1; for (i = 0; i < HG.length; i++) if (HG[i] < fl) HG[i] = fl; P.wadeMin = P.liqLevel - (b.kind === 'island' ? 1 : 3.2); nav = null; }
   }
 
+  // Декорации и рельеф настоящей стартовой локации для сетевой деревни.
+  // Постройка синхронна: на время используем тот же генератор, но отдельные
+  // ресурсы. Не запускаем квесты, НПС, одиночный бой или сохранение.
+  function buildCoopVillage() {
+    var before = { p: P, half: HALF, h: H, grid: HG, n: GN, rand: rand,
+      obstacles: obstacles, cells: pgrid, root: worldRoot, resources: worldDisposables,
+      fire: FIRE, detail: groundDetail };
+    var root = new THREE.Group(), resources = [];
+    try {
+      worldRoot = root; worldDisposables = resources;
+      groundDetail = before.detail ? track(before.detail.clone()) : null;
+      HALF = 31; rand = mulberry(7919 + 20261025); rand();
+      obstacles = []; pgrid = {};
+      P = { b: BIOMES[0], depth: 1, nx: rand()*100, nz: rand()*100,
+        hills: [], pools: [], plats: [], roads: [], sites: [], hub: { x: 4.2, z: -1.8 },
+        walkMin: 0.5, liqLevel: 0, seg: isMobile ? 55 : 75 };
+      for (var i = 0; i < 15; i++) {
+        var angle = rand() * 6.283, distance = 8 + rand() * 54;
+        P.hills.push({ x: Math.cos(angle)*distance, z: Math.sin(angle)*distance,
+          a: (0.9 + rand()*1.7)*0.55, s: 40 + rand()*80 });
+      }
+      H = hRaw; HG = null;
+      chooseSites(5);
+      buildHeightGrid();
+      buildTerrain();
+      var terrain = root.children[0];
+      if (!before.detail && groundDetail) track(groundDetail);
+      FIRE = P.hub;
+      buildVillageHouses(true);
+      [-1, 1].forEach(function (side) {
+        var area = { x: side * 23, z: 0, radius: 7 };
+        scatter('pine', 8, null, area);
+        scatter('autumn', 5, null, area);
+        scatter('rock', 4, P.b.rockCols, area);
+      });
+      buildCover();
+      var heights = HG, count = GN, step = GS, half = HALF;
+      return { root: root, terrain: terrain, resources: resources, height: function (x, z) {
+        var fx = clamp((x + half) / step, 0, count - 0.001), fz = clamp((z + half) / step, 0, count - 0.001);
+        var ix = fx | 0, iz = fz | 0, a = iz * (count + 1) + ix, b = a + count + 1;
+        return lerp(lerp(heights[a], heights[a+1], fx-ix), lerp(heights[b], heights[b+1], fx-ix), fz-iz);
+      } };
+    } catch (error) {
+      resources.forEach(function (resource) { resource.dispose(); });
+      throw error;
+    } finally {
+      P = before.p; HALF = before.half; H = before.h; HG = before.grid; GN = before.n;
+      rand = before.rand; obstacles = before.obstacles; pgrid = before.cells;
+      worldRoot = before.root; worldDisposables = before.resources;
+      FIRE = before.fire; groundDetail = before.detail;
+    }
+  }
+
   /* ================= ФОН МИНИКАРТЫ ================= */
   var baseMap = document.createElement('canvas'); baseMap.width = baseMap.height = 240;
   function buildMiniBase() {
@@ -1828,41 +1922,269 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   try { activeCharacter = Math.max(1, Math.min(10, parseInt(localStorage.getItem(CHAR_ACTIVE_KEY)||'1',10)||1)); } catch(e) {}
   var SAVE_KEY = BASE_SAVE_KEY + '-char-' + activeCharacter, saveDirty = false, saveReady = false;
   try { if (activeCharacter === 1 && !localStorage.getItem(SAVE_KEY)) { var legacy = localStorage.getItem(BASE_SAVE_KEY); if (legacy) localStorage.setItem(SAVE_KEY, legacy); } } catch(e) {}
-  function characterList(){ try { var a=JSON.parse(localStorage.getItem(CHAR_LIST_KEY)||'[]'); return Array.isArray(a)?a.slice(0,10):[]; } catch(e){ return []; } }
-  function saveCharacterList(a){ try{localStorage.setItem(CHAR_LIST_KEY,JSON.stringify(a.slice(0,10)));}catch(e){} }
+  function characterList(){ try { var a=JSON.parse(progressRead(CHAR_LIST_KEY)||'[]'); return Array.isArray(a)?a.slice(0,10):[]; } catch(e){ return []; } }
+  function saveCharacterList(a){ progressSetting(CHAR_LIST_KEY, JSON.stringify(a.slice(0,10))); }
   
   try { if (activeCharacter === 1 && !localStorage.getItem(SAVE_KEY)) { var liveSave = localStorage.getItem(GAME_MODE === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1'); if (liveSave) localStorage.setItem(SAVE_KEY, liveSave); } } catch (previewCopyError) {}
   function saveScore(d) { if (!d || d.v !== 1 || !d.S || !d.S.eq) return -1; return Math.max(1, +d.S.level || 1) * 1000000000 + Math.max(0, +d.S.kills || 0) * 100000 + Math.max(1, +d.depth || 1) * 100; }
+  // Запасное хранилище для WebView. Слоты и формат сохранения остаются прежними.
+  var progressDB, progressMemory = Object.create(null);
+  var cloudBridge = null, cloudReady = false, cloudBusy = false, cloudNext = 0, cloudJob = Promise.resolve();
+  var pendingCloudSave = null;
+  var CLOUD_CHUNK = 1800, CLOUD_MAX = 160;
+  function cloudCall(method, params) {
+    return new Promise(function (resolve, reject) {
+      var timeout = setTimeout(function () { reject(new Error('VK storage timeout')); }, 4000);
+      Promise.resolve().then(function () { return cloudBridge.send(method, params); }).then(function (value) {
+        clearTimeout(timeout); resolve(value);
+      }, function (error) { clearTimeout(timeout); reject(error); });
+    });
+  }
+  function cloudGet(keys) {
+    return cloudCall('VKWebAppStorageGet', { keys: keys }).then(function (result) {
+      if (!result || !Array.isArray(result.keys)) throw new Error('Invalid VK storage response');
+      var out = Object.create(null);
+      result.keys.forEach(function (item) { out[item.key] = item.value; });
+      return out;
+    });
+  }
+  function cloudPut(key, value) {
+    return cloudCall('VKWebAppStorageSet', { key: key, value: value }).then(function (result) {
+      if (!result || result.result !== true) throw new Error('VK storage rejected write');
+    });
+  }
+  function cloudKey(slotKey) { return 'ostrov-' + (/travel/.test(slotKey) ? 'travel-' : 'story-') + slotKey.split('-').pop(); }
+  function cloudManifest(value) {
+    if (!value) return null;
+    var meta = JSON.parse(value);
+    if (!meta || (meta.bank !== 'a' && meta.bank !== 'b') || !/^[a-z0-9]+$/.test(meta.tag)
+        || !Number.isInteger(meta.count) || meta.count < 0 || meta.count > CLOUD_MAX) throw new Error('Invalid save metadata');
+    return meta;
+  }
+  function readCloudSave(key, meta) {
+    if (!meta || !meta.count) return Promise.resolve(null);
+    var names = [], chunks = [];
+    for (var i = 0; i < meta.count; i++) names.push(key + '-' + meta.bank + '-' + i);
+    var work = Promise.resolve();
+    for (var offset = 0; offset < names.length; offset += 24) {
+      (function (group) {
+        work = work.then(function () { return cloudGet(group); }).then(function (values) {
+          group.forEach(function (name) {
+            var chunk = values[name], prefix = meta.tag + ':';
+            if (typeof chunk !== 'string' || chunk.indexOf(prefix) !== 0) throw new Error('Incomplete VK save');
+            chunks.push(chunk.slice(prefix.length));
+          });
+        });
+      })(names.slice(offset, offset + 24));
+    }
+    return work.then(function () {
+      var raw = decodeURIComponent(Array.prototype.map.call(atob(chunks.join('')), function (ch) {
+        return '%' + ('0' + ch.charCodeAt(0).toString(16)).slice(-2);
+      }).join(''));
+      if (raw.length !== meta.length || !validProgress(raw)) throw new Error('Invalid VK save');
+      return raw;
+    });
+  }
+  function restoreCloudProgress(done) {
+    if (!/(?:[?&#])vk_app_id=/.test(location.search + location.hash)) { done(); return; }
+    var finished = false, timer = setTimeout(finish, 6500);
+    function finish() { if (finished) return; finished = true; clearTimeout(timer); done(); }
+    // VK Bridge загружается в конце пакета; откладываем обращение до конца инициализации.
+    Promise.resolve().then(function () {
+      cloudBridge = window.vkBridge;
+      if (!cloudBridge) throw new Error('VK Bridge unavailable');
+      return cloudCall('VKWebAppInit');
+    }).then(function () {
+      var slotKey = SAVE_KEY, key = cloudKey(slotKey);
+      return cloudGet([key]).then(function (values) {
+        var meta = cloudManifest(values[key]);
+        return readCloudSave(key, meta).then(function (raw) {
+          if (finished || slotKey !== SAVE_KEY) return;
+          var local = newestProgress(slotKey);
+          if (raw && localProgress(slotKey) !== 'reset' && (!local || saveScore(JSON.parse(raw)) > saveScore(JSON.parse(local))
+              || (saveScore(JSON.parse(raw)) === saveScore(JSON.parse(local)) && JSON.parse(raw).savedAt > JSON.parse(local).savedAt))) {
+            progressMemory[slotKey] = raw;
+            try { localStorage.setItem(slotKey, raw); } catch (e) {}
+            progressBackup(slotKey, raw);
+          }
+          cloudReady = true;
+        });
+      });
+    }).then(finish, finish);
+  }
+  function backupCloudProgress(slotKey, raw) {
+    if (!cloudReady) return;
+    pendingCloudSave = { key: slotKey, raw: raw };
+    flushCloudProgress();
+  }
+  function flushCloudProgress() {
+    if (!pendingCloudSave || cloudBusy || Date.now() < cloudNext || window.__noSave) return;
+    var pending = pendingCloudSave;
+    pendingCloudSave = null;
+    var slotKey = pending.key, raw = pending.raw;
+    cloudBusy = true;
+    cloudNext = Date.now() + 120000;
+    var key = cloudKey(slotKey), tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    cloudJob = cloudGet([key]).then(function (values) {
+      var previous = cloudManifest(values[key]), data = JSON.parse(raw);
+      var score = saveScore(data), savedAt = +data.savedAt || 0;
+      if (previous && (previous.score > score ||
+          (previous.score === score && previous.savedAt >= savedAt))) return;
+      var bank = previous && previous.bank === 'a' ? 'b' : 'a';
+      var bytes = encodeURIComponent(raw).replace(/%([0-9A-F]{2})/g, function (_, hex) { return String.fromCharCode(parseInt(hex,16)); });
+      var encoded = btoa(bytes), count = Math.ceil(encoded.length / CLOUD_CHUNK);
+      if (count > CLOUD_MAX) throw new Error('Save exceeds cloud limit');
+      var chain = Promise.resolve();
+      for (var i = 0; i < count; i++) (function (index) {
+        chain = chain.then(function () { return cloudPut(key + '-' + bank + '-' + index, tag + ':' + encoded.slice(index * CLOUD_CHUNK, (index + 1) * CLOUD_CHUNK)); });
+      })(i);
+      var meta = { bank: bank, tag: tag, count: count, length: raw.length, score: score, savedAt: savedAt };
+      return chain.then(function () { return cloudGet([key]); }).then(function (current) {
+        if (current[key] !== values[key]) throw new Error('VK save changed during upload');
+        return cloudPut(key, JSON.stringify(meta));
+      });
+    }).then(function () { cloudBusy = false; }, function () {
+      cloudBusy = false;
+      if (!pendingCloudSave && localProgress(slotKey) !== 'reset') pendingCloudSave = pending;
+    });
+  }
+  setInterval(flushCloudProgress, 12000);
+  function localProgress(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function validProgress(raw) {
+    try { return saveScore(JSON.parse(raw || 'null')) > 0; } catch (e) { return false; }
+  }
+  function progressRead(key) { return localProgress(key) || progressMemory[key] || null; }
+  function newestProgress(key) {
+    var local = localProgress(key), backup = progressMemory[key];
+    if (local === 'reset') return null;
+    if (!validProgress(local)) return validProgress(backup) ? backup : null;
+    if (validProgress(backup) && (+JSON.parse(backup).savedAt || 0) > (+JSON.parse(local).savedAt || 0)) return backup;
+    return local;
+  }
+  function progressSetting(key, value, done) {
+    progressMemory[key] = value;
+    try { localStorage.setItem(key, value); } catch (e) {}
+    progressBackup(key, value, done);
+  }
+  function progressBackup(key, raw, done) {
+    if (!progressDB) { if (done) done(false); return; }
+    try {
+      var tx = progressDB.transaction('slots', 'readwrite');
+      tx.objectStore('slots').put(raw, key);
+      if (done) {
+        tx.oncomplete = function () { done(true); };
+        tx.onabort = function () { done(false); };
+      }
+    } catch (e) { if (done) done(false); }
+  }
+  function progressDelete(key, done) {
+    pendingCloudSave = null;
+    delete progressMemory[key];
+    try { localStorage.setItem(key, 'reset'); } catch (e) {}
+    // Маркер удаления не позволяет старой резервной копии вернуться после сброса.
+    progressBackup(key, '', function (ok) {
+      if (!cloudReady) { if (done) done(ok); return; }
+      cloudJob.then(function () { return cloudPut(cloudKey(key), ''); }).then(done, done);
+    });
+  }
+  function clearProgressBackup(done) {
+    progressMemory = Object.create(null);
+    pendingCloudSave = null;
+    function clearCloud() {
+      if (!cloudReady) { done(); return; }
+      var keys = [];
+      for (var i = 1; i <= 10; i++) keys.push('ostrov-story-' + i, 'ostrov-travel-' + i);
+      cloudJob.then(function () { return cloudGet(keys); }).then(function (values) {
+        return Promise.all(keys.filter(function (key) { return values[key]; }).map(function (key) {
+          return cloudPut(key, '');
+        }));
+      }).then(function () { done(); }, function () { done('Копию ВК удалить не удалось.'); });
+    }
+    if (!progressDB) { clearCloud(); return; }
+    try {
+      var tx = progressDB.transaction('slots', 'readwrite');
+      tx.oncomplete = tx.onabort = clearCloud;
+      tx.objectStore('slots').clear();
+    } catch (e) { clearCloud(); }
+  }
+  function restoreProgressAtLaunch(done) {
+    var started = false, timer;
+    function finish() { if (started) return; started = true; clearTimeout(timer); done(); }
+    try {
+      if (!window.indexedDB) { finish(); return; }
+      timer = setTimeout(finish, 1800);
+      var request = window.indexedDB.open('ostrov-progress-v1', 1);
+      request.onupgradeneeded = function () { request.result.createObjectStore('slots'); };
+      request.onerror = finish;
+      request.onsuccess = function () {
+        progressDB = request.result;
+        var store = progressDB.transaction('slots', 'readonly').objectStore('slots');
+        var keys = [CHAR_ACTIVE_KEY, CHAR_LIST_KEY];
+        for (var i = 1; i <= 10; i++) keys.push(BASE_SAVE_KEY + '-char-' + i);
+        var pending = keys.length;
+        keys.forEach(function (key) {
+          var read = store.get(key);
+          function finishRead() {
+            if (--pending) return;
+            if (!started && !localProgress(CHAR_ACTIVE_KEY) && progressMemory[CHAR_ACTIVE_KEY]) {
+              activeCharacter = Math.max(1, Math.min(10, parseInt(progressMemory[CHAR_ACTIVE_KEY], 10) || 1));
+              SAVE_KEY = BASE_SAVE_KEY + '-char-' + activeCharacter;
+            }
+            finish();
+          }
+          read.onsuccess = function () {
+            if (!started && typeof read.result === 'string') progressMemory[key] = read.result;
+            finishRead();
+          };
+          read.onerror = finishRead;
+        });
+      };
+    } catch (e) { finish(); }
+  }
   function keepRecovery(raw) { try { var d = JSON.parse(raw), old = JSON.parse(localStorage.getItem(SAVE_KEY + '-recovery') || 'null'); if (saveScore(d) > saveScore(old)) localStorage.setItem(SAVE_KEY + '-recovery', raw); } catch (e) {} }
   function saveGame() {
     saveDirty = false; if (window.__noSave || !saveReady) return;
     try {
       var d = { expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
-      var previousRaw = localStorage.getItem(SAVE_KEY), previous = null;
+      var previousRaw = newestProgress(SAVE_KEY), previous = null;
       try { previous = JSON.parse(previousRaw || 'null'); } catch (e) {}
       if (saveScore(previous) > 0) {
         keepRecovery(previousRaw);
         var magnetUpgrade = !!d.magnetUnlocked && !(previous.S && previous.S.magnetUnlocked);
         if (!magnetUpgrade && ((+previous.S.level || 1) > (+d.level || 1) + 1 || (+previous.S.kills || 0) > (+d.kills || 0) + 15)) return;
       }
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, savedAt: Date.now(), depth: LV ? LV.depth : 1, S: d }));
-      if (saveWarning) { saveWarning.remove(); saveWarning = null; }
+      var raw = JSON.stringify({ v: 1, savedAt: Date.now(), depth: LV ? LV.depth : 1, S: d });
+      var key = SAVE_KEY, wroteLocal = false;
+      progressMemory[key] = raw;
+      try { localStorage.setItem(key, raw); wroteLocal = true; } catch (e) {}
+      progressBackup(CHAR_ACTIVE_KEY, progressRead(CHAR_ACTIVE_KEY) || String(activeCharacter));
+      progressBackup(key, raw, function (ok) {
+        if (ok || wroteLocal) { if (saveWarning) { saveWarning.remove(); saveWarning = null; } }
+        else showSaveWarning();
+      });
+      backupCloudProgress(key, raw);
     } catch (e) {
-      saveDirty = true;
-      if (!saveWarning) {
+      showSaveWarning();
+    }
+  }
+  function showSaveWarning() {
+    saveDirty = true;
+    if (!saveWarning) {
         saveWarning = document.createElement('div');
         saveWarning.className = 'storage-warning';
         saveWarning.setAttribute('role', 'status');
         saveWarning.textContent = 'Прогресс пока не записан. Проверь доступ браузера к данным сайта и свободное место.';
         document.body.appendChild(saveWarning);
-      }
     }
   }
   var saveWarning = null;
   function fixItem(q) { if (q.tier > 6) q.tier = 6; if (q.slot === 'weapon' && q.wt === undefined) q.wt = 0; if (q.slot === 'off' && q.ot === undefined) q.ot = 0; if (q.tier === 3 && q.set === undefined) q.set = 0; if (!q.aff) q.aff = []; q.plus = q.plus || 0; return q; }
   function loadGame() {
     try {
-      var raw = localStorage.getItem(SAVE_KEY); if (!raw) return 1;
+      var raw = newestProgress(SAVE_KEY);
+      if (!raw) return 1;
       var d = JSON.parse(raw); if (!d || d.v !== 1 || !d.S || !d.S.eq) return 1;
       var s = d.S; S.grayFinds = Array.isArray(s.grayFinds) ? s.grayFinds.slice(0, 3).map(Boolean) : []; S.grayCaseDone = !!s.grayCaseDone; S.prologueStage = Math.max(0, Math.min(5, s.prologueStage | 0)); S.firstCrystal = !!s.firstCrystal || S.prologueStage>=5; S.firstOutpost = !!s.firstOutpost; S.secondCrystal = !!s.secondCrystal; S.thirdCrystal=!!s.thirdCrystal; S.fourthCrystal=!!s.fourthCrystal; S.fifthCrystal=!!s.fifthCrystal; S.sixthCrystal=!!s.sixthCrystal; S.barrierActivated=!!s.barrierActivated; S.chapter2Stage=S.barrierActivated ? Math.max(0,Math.min(5,s.chapter2Stage|0)) : 0; S.magnetUnlocked = !!s.magnetUnlocked; S.magnetOn = !!s.magnetOn;
       if ((+(d.depth || 0) >= 10 || (M && M.runMax >= 10)) && !S.magnetUnlocked) { S.magnetUnlocked = true; S.magnetOn = true; saveDirty = true; }
@@ -2519,8 +2841,30 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (id.indexOf('s:') === 0) return btn('fromstash', id.slice(2), 'В рюкзак', 'go');
     if (isEquipBook(it)) return btn('lockbag', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + btn('tostash', id.slice(2), 'В сундук') + btn('equip', id.slice(2), 'Надеть фолиант', 'go') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.', '', it.lock);
     if (id.indexOf('b:') === 0) return btn('lockbag', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + btn('tostash', id.slice(2), 'В сундук') + (it.aff && it.aff.length ? btn('cube', id.slice(2), '⬡ Куб') : '') + btn('equip', id.slice(2), 'Надеть', 'go') + (canDual(it) && !(S.eq.weapon && wtOf(S.eq.weapon).two) ? btn('equipoff', id.slice(2), 'В левую руку') : '') + (it.slot === 'off' && OT[it.ot || 0] && OT[it.ot || 0].kind === 'dual' ? btn('equipto', id.slice(2) + '|weapon', 'В правую руку') + btn('equipoff', id.slice(2), 'В левую руку') : '') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.', '', it.lock);
-    var cost = sharpCost(it);
     return btn('lockitem', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + (it.lock ? '' : btn('unequip', id.slice(2), 'Снять'));
+  }
+  var gearSharpen = document.createElement('div');
+  gearSharpen.id = 'gearSharpen';
+  gearSharpen.style.cssText = 'display:grid;gap:4px;padding:6px;margin:0 0 6px;border:1px solid #89653e70;border-radius:8px;background:#21150f';
+  gearSharpen.innerHTML = '<small id="gearSharpenInfo" aria-live="polite"></small><button id="gearSharpenBtn" type="button" class="btn sm" data-act="sharpen"></button>';
+  $('eqList').parentNode.insertBefore(gearSharpen, $('eqList'));
+  function equippedSharpenState() {
+    var slot = S.sel.indexOf('e:') === 0 ? S.sel.slice(2) : '', item = slot && S.eq[slot];
+    if (!item) return { slot: '', label: 'Заточить', info: 'Выбери надетую вещь', disabled: true };
+    var cost = sharpCost(item), level = item.plus || 0;
+    var reason = item.lock ? 'Вещь закреплена' : level >= MAX_SHARPEN ? 'Максимальная заточка'
+      : S.gold < cost ? 'Не хватает золота' : '+' + level + ' → +' + (level + 1) + ' · шанс ' + Math.round(CHANCE[level] * 100) + '%' + (level >= 6 ? ' · при неудаче −1' : '');
+    return { slot: slot, label: level >= MAX_SHARPEN ? 'Заточить' : 'Заточить · ' + cost + ' з.',
+      info: itemName(item) + ' · ' + reason, disabled: !!item.lock || level >= MAX_SHARPEN || S.gold < cost };
+  }
+  function updateEquippedSharpen(state) {
+    var info = $('gearSharpenInfo'), button = $('gearSharpenBtn');
+    if (info.textContent !== state.info) info.textContent = state.info;
+    var label = '⚒ ' + state.label;
+    if (button.textContent !== label) button.textContent = label;
+    button.dataset.v = state.slot;
+    button.disabled = state.disabled;
+    button.classList.toggle('go', !state.disabled);
   }
   var newGameArmed = false, bagFilter = 'all', bagSub = '', gearRenderKey = null;
   function bagSubKey(b) { return b.slot === 'weapon' ? 'w' + (b.wt || 0) : b.slot === 'off' ? 'o' + (b.ot || 0) : b.slot; }
@@ -2604,17 +2948,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var slotN = Math.min(Math.max(0, 40 - S.slotMax), S.bag.filter(function (q) { return q && q.slotBook && !q.lock; }).length);
     drawGearControls();
     var betterN = manualGear().worn;
-    var selectedSlot = S.sel.indexOf('e:')===0 ? S.sel.slice(2) : '', selectedGear = selectedSlot ? S.eq[selectedSlot] : null;
-    var sharpLabel = 'Заточить выбранную вещь';
-    var sharpDisabled = true;
-    if(selectedGear){ var selectedCost=sharpCost(selectedGear); sharpLabel='Заточить · '+selectedCost+' з.'; sharpDisabled=!!selectedGear.lock || selectedGear.plus>=10 || S.gold<selectedCost; }
+    var sharpening = equippedSharpenState();
+    updateEquippedSharpen(sharpening);
     $('invQuick').innerHTML = '<div class="quickTitle">Быстрые действия</div>' +
       btn('slotbooks', 0, S.slotMax >= 40 ? '✦ Ячейки навыков 40/40' : '✦ Открыть ячейки · ' + slotN, slotN ? 'go primary' : '', !slotN) +
       btn('learnall', 0, '📖 Изучить книги · ' + learnN, learnN ? 'go primary' : '', !learnN) +
       btn('junk', 0, '◆ Продать хлам · ' + junkN, '', !junkN) +
       btn('sellbooks', 0, '📕 Продать лишние книги · ' + bookN, bookN ? 'primary' : '', !bookN) +
       btn('equipbest', 0, '🛡 Надеть лучшее' + (betterN ? ' · ' + betterN : ''), betterN ? 'primary' : '', !betterN) +
-      btn('sharpen', selectedSlot || '', '⚒ ' + sharpLabel, selectedGear ? 'primary' : '', sharpDisabled);
+      btn('sharpen', sharpening.slot, '⚒ ' + sharpening.label, sharpening.slot ? 'primary' : '', sharpening.disabled);
     var alls = 0; S.bag.forEach(function (q) { if (!q.lock && (q.slot !== 'bagup' || S.bagMax >= BAG_CAP) && !q.book && q.plus === 0) alls++; });
     var yels = 0; S.bag.forEach(function (q) { if (!q.lock && q.plus === 0 && q.slot !== 'bagup' && !q.book && q.tier <= 2) yels++; });
     if (sellMode) {
@@ -2747,7 +3089,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (act === 'evo-ok') { applyEvo(); return; }
     else if (act === 'newgame') {
       if (!newGameArmed) { newGameArmed = true; setTimeout(function () { newGameArmed = false; if (!$('charPanel').hidden) renderChar(); }, 4000); }
-      else { try { var beforeNew = localStorage.getItem(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); localStorage.removeItem(SAVE_KEY); } catch (e) {} window.__noSave = true; location.reload(); return; }
+      else { window.__noSave = true; var beforeNew = progressRead(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); progressDelete(SAVE_KEY, function () { location.reload(); }); return; }
     }
     refreshAll();
   }
@@ -5752,7 +6094,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var gain = rbGain();
       if (rbArtChoice) { if (!Array.isArray(M.artKeeps)) M.artKeeps = []; if (M.artKeeps.indexOf(rbArtChoice) < 0) M.artKeeps.push(rbArtChoice); }
       M.stars += gain; M.count++; M.runMax = 0; M.tor = 0; M.torRun = 0; saveMeta(); metaKeepAuto();
-      window.__noSave = true; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} hardReload('⭐ Перерождение выполнено: +' + gain + ' звёзд (всего ' + M.stars + ').');
+      window.__noSave = true; progressDelete(SAVE_KEY, function () { hardReload('⭐ Перерождение выполнено: +' + gain + ' звёзд (всего ' + M.stars + ').'); });
     });
     window.__openMeta = function () { rbArm = false; render(); box.hidden = false; };
     var bt = document.createElement('div'); bt.className = 'crow'; bt.style.marginTop = '8px';
@@ -7856,7 +8198,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       clearTimeout(wipeT);
       try { var keys = [], i; for (i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('sunset') === 0 && k.indexOf('preview') >= 0) keys.push(k); } keys.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
       try { window.onbeforeunload = null; Storage.prototype.setItem = function () {}; } catch (e) {}
-      hardReload('Сохранение стёрто.');
+      window.__noSave = true;
+      clearProgressBackup(function (error) { hardReload(error || 'Сохранение стёрто.'); });
     });
   })();
   var layEnter = null, uiSetScale, layPreset = null;
@@ -8481,6 +8824,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (S.hp < S.maxHp * 0.25 && now - lowT > 25000) { lowT = now; say('low'); }
   }
 
+
 // ===== movement =====
 // Ввод, камера и обновление героя и врагов.
   /* ================= ВВОД И КАМЕРА ================= */
@@ -9088,7 +9432,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function obPowerHint(){var el=document.getElementById('obPowerHint'),n=document.getElementById('obDepthNum');if(!el||!LV)return;var d=Math.max(1,Math.round(+n.value||LV.depth)),known=obHistory().indexOf(d)>=0||d===LV.depth||d===expeditionState().back;el.textContent=known?'Эта глубина уже открыта.':'Требование силы: '+sanctuaryNeed(d)+' · твоя сила: '+sanctuaryPower()+' · максимум прыжка вперёд: +'+OB_MAX_JUMP;el.style.color=known?'#a9e3ff':sanctuaryPower()>=sanctuaryNeed(d)?'#a3ef95':'#ffb08f';}
   function obOpen(){if(!LV)return;var n=document.getElementById('obDepthNum'),r=document.getElementById('obDepthRange');n.value=LV.depth+1;r.value=1;obRenderHistory();obeliskPanel.hidden=false;obPowerHint();}
   function obUpdateTag(){if(!obeliskMesh||!obeliskTag)return;var vtmp2=new THREE.Vector3(obeliskMesh.x,obeliskMesh.y+4.8,obeliskMesh.z).project(camera);if(vtmp2.z>1){obeliskTag.style.display='none';return;}obeliskTag.style.display='block';obeliskTag.style.transform='translate(-50%,-50%) translate('+(vtmp2.x*.5+.5)*VW+'px,'+(-vtmp2.y*.5+.5)*VH+'px)';obeliskTag.style.zIndex='5';}
-  function renderCharacterGate(){var root=document.getElementById('characterSlots');if(!root)return;root.innerHTML='';var list=characterList();for(var i=1;i<=10;i++){var rec=list.find(function(x){return x.id===i;});var b=document.createElement('button');b.className=i===activeCharacter?'selected':'';b.innerHTML='<span>Персонаж '+i+(rec&&rec.name?' · '+String(rec.name).replace(/[<>&]/g,''):'')+'</span><small>'+(localStorage.getItem(BASE_SAVE_KEY+'-char-'+i)?'Есть сохранение':'Пустой слот')+'</small>';b.addEventListener('click',(function(id){return function(){if(id===activeCharacter){renderCharacterGate();return;}try{localStorage.setItem(CHAR_ACTIVE_KEY,String(id));}catch(e){}location.reload();};})(i));root.appendChild(b);}}
+  function pickCharacter(id) {
+    if (saveReady) saveGame();
+    window.__noSave = true;
+    progressSetting(CHAR_ACTIVE_KEY, String(id), function () { location.reload(); });
+  }
+  function renderCharacterGate(){var root=document.getElementById('characterSlots');if(!root)return;root.innerHTML='';var list=characterList();for(var i=1;i<=10;i++){var rec=list.find(function(x){return x.id===i;});var b=document.createElement('button');b.className=i===activeCharacter?'selected':'';b.innerHTML='<span>Персонаж '+i+(rec&&rec.name?' · '+String(rec.name).replace(/[<>&]/g,''):'')+'</span><small>'+(validProgress(progressRead(BASE_SAVE_KEY+'-char-'+i))?'Есть сохранение':'Пустой слот')+'</small>';b.addEventListener('click',(function(id){return function(){if(id===activeCharacter){renderCharacterGate();return;}pickCharacter(id);};})(i));root.appendChild(b);}}
   function initUIBindings(){
     obeliskPanel=document.getElementById('obeliskPanel');
     var n=document.getElementById('obDepthNum'),r=document.getElementById('obDepthRange');
@@ -9102,13 +9451,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if(close)close.addEventListener('click',function(){if(obeliskPanel)obeliskPanel.hidden=true;});
     }
     var create=document.getElementById('charCreate');
-    if(create)create.addEventListener('click',function(){var list=characterList(),id=0;for(var i=1;i<=10;i++)if(!list.some(function(x){return x.id===i;})&&!localStorage.getItem(BASE_SAVE_KEY+'-char-'+i)){id=i;break;}if(!id){toast('Все 10 слотов персонажей заняты.','#ffb36b');return;}var name=prompt('Имя нового персонажа:','Путник '+id);if(name===null)return;name=String(name).replace(/[<>&"]/g,'').trim().slice(0,16)||('Путник '+id);list.push({id:id,name:name});saveCharacterList(list);try{localStorage.setItem(CHAR_ACTIVE_KEY,String(id));}catch(e){}location.reload();});
+    if(create)create.addEventListener('click',function(){var list=characterList(),id=0;for(var i=1;i<=10;i++)if(!list.some(function(x){return x.id===i;})&&!validProgress(progressRead(BASE_SAVE_KEY+'-char-'+i))){id=i;break;}if(!id){toast('Все 10 слотов персонажей заняты.','#ffb36b');return;}var name=prompt('Имя нового персонажа:','Путник '+id);if(name===null)return;name=String(name).replace(/[<>&"]/g,'').trim().slice(0,16)||('Путник '+id);list.push({id:id,name:name});saveCharacterList(list);pickCharacter(id);});
     var cont=document.getElementById('charContinue');
     if(cont){cont.textContent=localStorage.getItem(SAVE_KEY)?'Продолжить игру':'Начать сюжет';cont.addEventListener('click',function(){var gate=document.getElementById('characterGate');if(gate)gate.hidden=true;});}
     var charMenuBtn=document.createElement('button');charMenuBtn.type='button';charMenuBtn.className='btn sm';charMenuBtn.textContent='Персонажи';charMenuBtn.style.marginLeft='6px';charMenuBtn.addEventListener('click',function(){renderCharacterGate();var gate=document.getElementById('characterGate');if(gate)gate.hidden=false;});var menuActions=document.querySelector('#menu .cbox');if(menuActions)menuActions.appendChild(charMenuBtn);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initUIBindings,{once:true});else initUIBindings();
   obRemember(1);
+
 
 // ===== loop =====
 // Главный цикл. Избегайте сетевых запросов и тяжёлых операций на каждом кадре.
@@ -9212,7 +9562,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else { confirmEl.hidden = true; S.paused = prePause; }
   }
   $('cNo').addEventListener('click', function () { askNew(false); });
-  $('cYes').addEventListener('click', function () { metaWipe(); window.__noSave = true; try { var beforeNew = localStorage.getItem(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); localStorage.removeItem(SAVE_KEY); } catch (er) {} hardReload('Новая игра готова.'); });
+  $('cYes').addEventListener('click', function () { metaWipe(); window.__noSave = true; var beforeNew = progressRead(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); progressDelete(SAVE_KEY, function () { hardReload('Новая игра готова.'); }); });
   confirmEl.addEventListener('click', function (ev) { if (ev.target === confirmEl) askNew(false); });
 
   /* ---- меню и громкость ---- */
@@ -9385,6 +9735,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       panel.scrollTop = 0;
     });
   });
+  restoreProgressAtLaunch(function () { restoreCloudProgress(function () {
   var startDepth = 1;
   var hadSaveAtLaunch = false;
   try { var launchSave = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); hadSaveAtLaunch = !!(launchSave && launchSave.v === 1 && launchSave.S && launchSave.S.eq); } catch (e) {}
@@ -9401,7 +9752,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     setTimeout(function () { throw stE; }, 0);
     return;
   }
-  try { var hasAnyCharacter = !!localStorage.getItem(BASE_SAVE_KEY + '-char-' + activeCharacter) || characterList().length > 0 || !!localStorage.getItem(BASE_SAVE_KEY); if (hasAnyCharacter) { renderCharacterGate(); document.getElementById('characterGate').hidden = false; } } catch(e) {}
+  try { var hasAnyCharacter = hadSaveAtLaunch || characterList().length > 0 || validProgress(localProgress(BASE_SAVE_KEY)); if (hasAnyCharacter) { renderCharacterGate(); document.getElementById('characterGate').hidden = false; } } catch(e) {}
   if (isMobile) setTimeout(function () { toast('Слева джойстик, справа камера. Тап по мешку подбирает вещь', '#ffe08a'); }, 2500);
 
   (function () {
@@ -9547,7 +9898,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       storyIntro.querySelectorAll('.storyProgress i').forEach(function (el, i) { el.classList.toggle('on', i <= storyPage); });
       storyIntro.querySelector('#storyNext').textContent = storyPage === storyPages.length - 1 ? 'Выбрать отряд' : 'Далее →';
     }
-    $('cGo').addEventListener('click', function () { try { S.hname = String($('cName').value || '').replace(/[<>&"]/g, '').trim().slice(0, 16); } catch (eN) {} cr.hidden = true; document.body.classList.remove('creating'); try { resize(); } catch (eR) {} if (radius0) radius = radius0; grantStarterLoadout(); saveReady = true; saveDirty = true; close(); storyShow(); });
+    $('cGo').addEventListener('click', function () { try { S.hname = String($('cName').value || '').replace(/[<>&"]/g, '').trim().slice(0, 16); } catch (eN) {} cr.hidden = true; document.body.classList.remove('creating'); try { resize(); } catch (eR) {} if (radius0) radius = radius0; grantStarterLoadout(); saveReady = true; saveDirty = true; saveGame(); close(); storyShow(); });
     var welcomeExtras = $('welcomeExtras'), welcomeMenuToggle = $('welcomeMenuToggle');
     welcomeMenuToggle.addEventListener('click', function () { welcomeExtras.hidden = !welcomeExtras.hidden; welcomeMenuToggle.setAttribute('aria-expanded', welcomeExtras.hidden ? 'false' : 'true'); });
      $('wStart').addEventListener('click', function () { welcomePause(); if (fromMenu || hadSave) { close(); return; } crOpen(); }); $('wRStart').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else close(); });
@@ -9583,7 +9934,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       ['wStart', 'wRStart'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { if (cb && !cb.checked) return; var f = $('b-full'); if (f && !document.fullscreenElement && !document.webkitFullscreenElement) f.click(); }, true); });
     })();
     $('wFull').addEventListener('click', function () { var f = $('b-full'); if (f) f.click(); });
-    var armed = false; $('wNew').addEventListener('click', function () { if (!armed) { armed = true; $('wNew').textContent = 'Точно? Прогресс будет удалён. Нажмите ещё раз'; setTimeout(function () { armed = false; $('wNew').textContent = 'Начать заново'; }, 4000); return; } try { var beforeNew = localStorage.getItem(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); localStorage.removeItem(SAVE_KEY); } catch (e) {} noSave = true; location.reload(); });
+    var armed = false; $('wNew').addEventListener('click', function () { if (!armed) { armed = true; $('wNew').textContent = 'Точно? Прогресс будет удалён. Нажмите ещё раз'; setTimeout(function () { armed = false; $('wNew').textContent = 'Начать заново'; }, 4000); return; } noSave = true; var beforeNew = progressRead(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); progressDelete(SAVE_KEY, function () { location.reload(); }); });
     $('mRules').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; open(true); });
     var sb = $('supBox'); function supOpen() { var wasP = S.paused; S.paused = true; sb.hidden = false; sb._p = wasP; if (SUPPORT_URL) { $('supLink').href = SUPPORT_URL; $('supLink').hidden = false; }
       if (SUPPORT_REQ) { $('supReq').textContent = SUPPORT_REQ; $('supReqBox').hidden = false; }
@@ -9596,6 +9947,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     $('wSupBtn').addEventListener('click', supOpen); $('mSupBtn').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; supOpen(); });
     open(false); try { if (localStorage.getItem('sunset-start-story') === '1') { localStorage.removeItem('sunset-start-story'); crOpen(); } } catch (e) {} document.documentElement.classList.add('startup-ready');
   })();
+  }); });
 
 // ===== version =====
 // Версия игры и история обновлений.
@@ -10073,6 +10425,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   };
   setInterval(pollPresence, 2000);
 })();
+
 
 // ===== ranking =====
 // Соглашения, отправка результатов и рейтинг.
@@ -11048,6 +11401,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 !function(){"use strict";var e=function(){return e=Object.assign||function(e){for(var t,n=1,o=arguments.length;n<o;n++)for(var r in t=arguments[n])Object.prototype.hasOwnProperty.call(t,r)&&(e[r]=t[r]);return e},e.apply(this,arguments)};function t(e,t,n,o){return new(n||(n=Promise))((function(r,p){function i(e){try{s(o.next(e))}catch(e){p(e)}}function a(e){try{s(o.throw(e))}catch(e){p(e)}}function s(e){var t;e.done?r(e.value):(t=e.value,t instanceof n?t:new n((function(e){e(t)}))).then(i,a)}s((o=o.apply(e,t||[])).next())}))}function n(e,t){var n,o,r,p,i={label:0,sent:function(){if(1&r[0])throw r[1];return r[1]},trys:[],ops:[]};return p={next:a(0),throw:a(1),return:a(2)},"function"==typeof Symbol&&(p[Symbol.iterator]=function(){return this}),p;function a(a){return function(s){return function(a){if(n)throw new TypeError("Generator is already executing.");for(;p&&(p=0,a[0]&&(i=0)),i;)try{if(n=1,o&&(r=2&a[0]?o.return:a[0]?o.throw||((r=o.return)&&r.call(o),0):o.next)&&!(r=r.call(o,a[1])).done)return r;switch(o=0,r&&(a=[2&a[0],r.value]),a[0]){case 0:case 1:r=a;break;case 4:return i.label++,{value:a[1],done:!1};case 5:i.label++,o=a[1],a=[0];continue;case 7:a=i.ops.pop(),i.trys.pop();continue;default:if(!(r=i.trys,(r=r.length>0&&r[r.length-1])||6!==a[0]&&2!==a[0])){i=0;continue}if(3===a[0]&&(!r||a[1]>r[0]&&a[1]<r[3])){i.label=a[1];break}if(6===a[0]&&i.label<r[1]){i.label=r[1],r=a;break}if(r&&i.label<r[2]){i.label=r[2],i.ops.push(a);break}r[2]&&i.ops.pop(),i.trys.pop();continue}a=t.call(e,i)}catch(e){a=[6,e],o=0}finally{n=r=0}if(5&a[0])throw a[1];return{value:a[0]?a[1]:void 0,done:!0}}([a,s])}}}function o(e,t,n){if(n||2===arguments.length)for(var o,r=0,p=t.length;r<p;r++)!o&&r in t||(o||(o=Array.prototype.slice.call(t,0,r)),o[r]=t[r]);return e.concat(o||Array.prototype.slice.call(t))}function r(t,n,o){var r=function(e){var t={current:0,next:function(){return++this.current}},n={};return{add:function(o,r){var p=null!=r?r:"".concat(t.next(),"_").concat(e);return n[p]=o,p},resolve:function(e,t,o){var r=n[e];r&&(o(t)?r.resolve(t):r.reject(t),n[e]=null)}}}(o);return n((function(e){if(e.detail&&e.detail.data&&"object"==typeof e.detail.data&&"request_id"in e.detail.data){var t=e.detail.data,n=t.request_id,o=function(e,t){var n={};for(var o in e)Object.prototype.hasOwnProperty.call(e,o)&&t.indexOf(o)<0&&(n[o]=e[o]);if(null!=e&&"function"==typeof Object.getOwnPropertySymbols){var r=0;for(o=Object.getOwnPropertySymbols(e);r<o.length;r++)t.indexOf(o[r])<0&&Object.prototype.propertyIsEnumerable.call(e,o[r])&&(n[o[r]]=e[o[r]])}return n}(t,["request_id"]);n&&r.resolve(n,o,(function(e){return!("error_type"in e)}))}})),function(n,o){return void 0===o&&(o={}),new Promise((function(p,i){var a=r.add({resolve:p,reject:i},o.request_id);t(n,e(e({},o),{request_id:a}))}))}}var p,i="undefined"!=typeof window,a=Boolean(i&&window.AndroidBridge),s=Boolean(i&&window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.VKWebAppClose),u=Boolean(i&&window.ReactNativeWebView&&"function"==typeof window.ReactNativeWebView.postMessage),c=i&&!a&&!s,l=c&&/(^\?|&)vk_platform=mobile_web(&|$)/.test(location.search),d=c?"message":"VKWebAppEvent",b=o(["VKWebAppInit","VKWebAppGetCommunityAuthToken","VKWebAppAddToCommunity","VKWebAppAddToHomeScreenInfo","VKWebAppClose","VKWebAppCopyText","VKWebAppCreateHash","VKWebAppGetUserInfo","VKWebAppSetLocation","VKWebAppSendToClient","VKWebAppGetClientVersion","VKWebAppGetPhoneNumber","VKWebAppGetEmail","VKWebAppGetGroupInfo","VKWebAppGetGeodata","VKWebAppGetCommunityToken","VKWebAppGetConfig","VKWebAppGetLaunchParams","VKWebAppSetTitle","VKWebAppGetAuthToken","VKWebAppCallAPIMethod","VKWebAppJoinGroup","VKWebAppLeaveGroup","VKWebAppAllowMessagesFromGroup","VKWebAppDenyNotifications","VKWebAppAllowNotifications","VKWebAppOpenPayForm","VKWebAppOpenApp","VKWebAppShare","VKWebAppShowWallPostBox","VKWebAppScroll","VKWebAppShowOrderBox","VKWebAppShowLeaderBoardBox","VKWebAppShowInviteBox","VKWebAppShowRequestBox","VKWebAppAddToFavorites","VKWebAppShowStoryBox","VKWebAppStorageGet","VKWebAppStorageGetKeys","VKWebAppStorageSet","VKWebAppFlashGetInfo","VKWebAppSubscribeStoryApp","VKWebAppOpenWallPost","VKWebAppCheckAllowedScopes","VKWebAppCheckBannerAd","VKWebAppHideBannerAd","VKWebAppShowBannerAd","VKWebAppCheckNativeAds","VKWebAppShowNativeAds","VKWebAppRetargetingPixel","VKWebAppConversionHit","VKWebAppShowSubscriptionBox","VKWebAppCheckSurvey","VKWebAppShowSurvey","VKWebAppScrollTop","VKWebAppScrollTopStart","VKWebAppScrollTopStop","VKWebAppShowSlidesSheet","VKWebAppTranslate","VKWebAppRecommend","VKWebAppAddToProfile","VKWebAppGetFriends"],c&&!l?["VKWebAppResizeWindow","VKWebAppAddToMenu","VKWebAppShowInstallPushBox","VKWebAppShowCommunityWidgetPreviewBox","VKWebAppCallStart","VKWebAppCallJoin","VKWebAppCallGetStatus"]:["VKWebAppShowImages"],!0),f=i?window.AndroidBridge:void 0,A=s?window.webkit.messageHandlers:void 0,w=c?parent:void 0;var W,V,K,S,h,v,y,m,E,g;!function(e){e.REWARD="reward",e.INTERSTITIAL="interstitial"}(W||(W={})),function(e){e.RESIZE="resize",e.OVERLAY="overlay"}(V||(V={})),function(e){e.TOP="top",e.BOTTOM="bottom"}(K||(K={})),function(e){e.LEFT="left",e.RIGHT="right",e.CENTER="center"}(S||(S={})),function(e){e.COMPACT="compact",e.REGULAR="regular"}(h||(h={})),function(e){e.HORIZONTAL="horizontal",e.VERTICAL="vertical"}(v||(v={})),function(e){e.CAMERA="camera",e.LOCATION="location",e.PHOTO="photo"}(y||(y={})),function(e){e.RU="ru",e.UK="uk",e.UA="ua",e.EN="en",e.BE="be",e.KZ="kz",e.PT="pt",e.ES="es"}(m||(m={})),function(e){e.ADMIN="admin",e.EDITOR="editor",e.MEMBER="member",e.MODER="moder",e.NONE="none"}(E||(E={})),function(e){e.DESKTOP_WEB="desktop_web",e.DESKTOP_WEB_MESSENGER="desktop_web_messenger",e.DESKTOP_APP_MESSENGER="desktop_app_messenger",e.MOBILE_WEB="mobile_web",e.MOBILE_ANDROID="mobile_android",e.MOBILE_ANDROID_MESSENGER="mobile_android_messenger",e.MOBILE_IPHONE="mobile_iphone",e.MOBILE_IPHONE_MESSENGER="mobile_iphone_messenger",e.MOBILE_IPAD="mobile_ipad"}(g||(g={}));var O=function(e){var i=void 0,l=[],W=Math.random().toString(36).substring(2,5);function V(e){l.push(e)}function K(e){return a?!(!f||"function"!=typeof f[e]):s?!(!A||!A[e]||"function"!=typeof A[e].postMessage):!!c&&b.includes(e)}function S(){return s||a}function h(){return c&&window.parent!==window}function v(){return S()||h()}function y(e){if(s||a)return o([],l,!0).map((function(t){return t.call(null,e)}));var t=null==e?void 0:e.data;if(c&&t){if(u&&"string"==typeof t)try{t=JSON.parse(t)}catch(e){}var n=t.type,r=t.data,p=t.frameId;n&&("VKWebAppSettings"!==n?o([],l,!0).map((function(e){return e({detail:{type:n,data:r}})})):i=p)}}u&&/(android)/i.test(navigator.userAgent)?document.addEventListener(d,y):"undefined"!=typeof window&&"addEventListener"in window&&window.addEventListener(d,y);var m=r((function(t,n){f&&f[t]?f[t](JSON.stringify(n)):A&&A[t]&&"function"==typeof A[t].postMessage?A[t].postMessage(n):u?window.ReactNativeWebView.postMessage(JSON.stringify({handler:t,params:n})):w&&"function"==typeof w.postMessage&&w.postMessage({handler:t,params:n,type:"vk-connect",webFrameId:i,connectVersion:e},"*")}),V,W);return V((function(e){if(e.detail&&"SetSupportedHandlers"===e.detail.type)p=new Set(e.detail.data.supportedHandlers)})),{send:m,sendPromise:m,subscribe:V,unsubscribe:function(e){var t=l.indexOf(e);t>-1&&l.splice(t,1)},supports:function(e){return console.warn("bridge.supports method is deprecated. Use bridge.supportsAsync instead."),K(e)},supportsAsync:function(e){return t(this,void 0,void 0,(function(){var t;return n(this,(function(n){switch(n.label){case 0:if(a||s)return[2,K(e)];if(p)return[2,p.has(e)];n.label=1;case 1:return n.trys.push([1,3,,4]),[4,m("SetSupportedHandlers")];case 2:return t=n.sent(),p=new Set(t.supportedHandlers),[3,4];case 3:return n.sent(),p=new Set(["VKWebAppInit"]),[3,4];case 4:return[2,p.has(e)]}}))}))},isWebView:S,isIframe:h,isEmbedded:v,isStandalone:function(){return!v()}}}("2.15.11");window.vkBridge=window.vkConnect=O}();
 //# sourceMappingURL=browser.min.js.map
 
+
 // ===== ads =====
 // Реклама ВКонтакте. Проверяйте запуск и вне ВК.
 /* ===== Реклама ВК (только внутри ВКонтакте): за награду и изредка между уровнями ===== */
@@ -11122,7 +11476,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 })();
 
 // ===== coop =====
-  var coopSceneActive = false;
   // Отдельная сетевая площадка: координаты комнаты не входят в сохранение героя.
   (function () {
     var closeMenu = $('mClose');
@@ -11148,7 +11501,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     actions.innerHTML = '<button type="button" class="btn">Атаковать ближайшего</button> <button type="button" class="btn">Забрать ближайший мешочек</button>';
     panel.insertBefore(actions, canvas);
     var playfield = document.createElement('div');
-    playfield.style.cssText = 'position:relative;width:min(100%,900px)';
+    playfield.style.cssText = 'position:relative;width:100%;flex:1;min-height:0';
     panel.insertBefore(playfield, canvas);
     playfield.appendChild(canvas);
     var teamMap = document.createElement('canvas');
@@ -11211,9 +11564,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false });
       renderer.setPixelRatio(1);
       var scene3 = new THREE.Scene();
-      var camera3 = new THREE.OrthographicCamera(-16, 16, 10, -10, 0.1, 100);
-      camera3.position.set(0, 27, 24);
-      camera3.lookAt(0, 0, 0);
+      var camera3 = new THREE.PerspectiveCamera(45, 1, 0.25, 100);
+      camera3.position.set(10, 14, 14);
+      camera3.lookAt(0, 2, 0);
       scene3.add(new THREE.HemisphereLight(0xffefd6, 0x536d78, 0.9));
       var sun = new THREE.DirectionalLight(0xffe6b9, 0.65);
       sun.position.set(-7, 12, 4);
@@ -11221,12 +11574,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       return { renderer: renderer, scene: scene3, camera: camera3, actors: new Map(),
         enemies: new Map(), rewards: new Map(),
         plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ray: new THREE.Raycaster(),
-        scenery: new THREE.Group(), frame: 0, renderedAt: 0, depth: 0, width: 0, height: 0 };
+        village: null, focus: new THREE.Vector3(0, 2, 0), frame: 0, renderedAt: 0, width: 0, height: 0 };
     }
     function disposeGroup(group) {
       group.traverse(function (object) {
         if (object.geometry && !object.userData.coopSharedGeometry) object.geometry.dispose();
         if (object.material && !object.userData.coopSharedMaterial) object.material.dispose();
+        if (object.isSkinnedMesh && object.userData.coopSkeleton && object.skeleton.dispose) object.skeleton.dispose();
       });
       if (group.parent) group.parent.remove(group);
     }
@@ -11236,41 +11590,47 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       parent.add(model);
       return model;
     }
-    function setLandscape(depth) {
-      if (world.depth === depth) return;
-      disposeGroup(world.scenery);
-      world.scenery = new THREE.Group();
-      world.depth = depth;
-      world.biome = biomeFor(depth);
-      var palette = world.biome.pal;
-      world.scene.background = new THREE.Color(palette.b).multiplyScalar(0.65);
-      world.scene.add(world.scenery);
-      mesh(world.scenery, new THREE.BoxGeometry(38, 0.45, 28), palette.a, 0, -0.225, 0);
-      mesh(world.scenery, new THREE.BoxGeometry(3, 0.025, 24), palette.road, 0, 0, 0);
-      var seed = depth >>> 0;
-      function random() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
-      var props = world.biome.props.filter(function (p) { return typeof PK[p[0]] === 'function'; });
-      for (var i = 0; i < 22 && props.length; i++) {
-        var side = i % 2 ? -1 : 1, x = side * (13.7 + random() * 3.5), z = (random() - 0.5) * 24;
-        var kind = props[Math.floor(random() * props.length)][0];
-        var prop = PK[kind](paletteFor(kind, world.biome));
-        if (!prop || !prop.parts) continue;
-        var group = new THREE.Group();
-        group.position.set(x, 0, z);
-        group.rotation.y = random() * Math.PI * 2;
-        world.scenery.add(group);
-        prop.parts.forEach(function (part) {
-          var colors = part.col || world.biome.rockCols || [palette.rock];
-          var model = mesh(group, gGeo(part.g, part.a), colors[(part.ci || 0) % colors.length],
-            part.x || 0, part.y || 0, part.z || 0);
-          model.scale.set(part.sx || 1, part.sy || 1, part.sz || 1);
-          model.rotation.set(part.rx || 0, part.ry || 0, part.rz || 0);
+    function setLandscape() {
+      world.village = buildCoopVillage();
+      world.biome = BIOMES[0];
+      world.scene.background = new THREE.Color(world.biome.pal.b).multiplyScalar(0.65);
+      world.scene.add(world.village.root);
+    }
+    function land(object) {
+      object.position.y = world.village.height(object.position.x, object.position.z);
+    }
+    var heroAsset;
+    function attachWayfarer(actor, sceneOwner) {
+      if (!THREE.GLTFLoader) return;
+      if (!heroAsset) heroAsset = new Promise(function (resolve, reject) {
+        new THREE.GLTFLoader().load('./assets/hero.glb', resolve, undefined, reject);
+      });
+      heroAsset.then(function (gltf) {
+        if (world !== sceneOwner || !actor.group.parent) return;
+        var source = [], cloned = [], model = gltf.scene.clone(true);
+        gltf.scene.traverse(function (part) { source.push(part); });
+        model.traverse(function (part) { cloned.push(part); });
+        var mapping = new Map();
+        source.forEach(function (part, i) { mapping.set(part, cloned[i]); });
+        source.forEach(function (part, i) {
+          var copy = cloned[i];
+          copy.userData.coopSharedMaterial = copy.userData.coopSharedGeometry = true;
+          if (!part.isSkinnedMesh) return;
+          var bones = part.skeleton.bones.map(function (bone) { return mapping.get(bone); });
+          copy.bind(new THREE.Skeleton(bones, part.skeleton.boneInverses), part.bindMatrix);
+          copy.userData.coopSkeleton = true;
         });
-      }
-      for (var j = 0; j < 11; j++) {
-        mesh(world.scenery, new THREE.DodecahedronGeometry(0.18 + random() * 0.24), 0x859087,
-          (random() - 0.5) * 25, 0.13, (random() - 0.5) * 20);
-      }
+        var box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3());
+        model.position.y -= box.min.y;
+        var frame = new THREE.Group();
+        frame.add(model); frame.scale.setScalar(1.9 / Math.max(0.01, size.y));
+        actor.fallback.forEach(disposeGroup);
+        actor.fallback = []; actor.legs = [];
+        actor.group.add(frame);
+        actor.mixer = new THREE.AnimationMixer(model);
+        actor.idle = actor.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, 'idle_sword'));
+        actor.walk = actor.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, 'km_walk_forward_sword'));
+      }).catch(function () {});
     }
     function makeActor(player) {
       var group = new THREE.Group(), local = player.id === ownId;
@@ -11290,7 +11650,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       });
       group.position.set((player.x - 0.5) * fieldWidth, 0, (player.y - 0.5) * fieldLength);
       world.scene.add(group);
-      return { group: group, legs: legs };
+      var actor = { group: group, legs: legs, fallback: group.children.filter(function (part) { return part !== marker; }) };
+      attachWayfarer(actor, world);
+      return actor;
     }
     function syncObjects(records, models, create, update) {
       models.forEach(function (model, id) {
@@ -11309,6 +11671,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         }
         object.position.x += ((item.x - 0.5) * fieldWidth - object.position.x) * 0.3;
         object.position.z += ((item.y - 0.5) * fieldLength - object.position.z) * 0.3;
+        land(object);
         if (update) update(object, item);
       });
     }
@@ -11325,6 +11688,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       bar.position.y = 1.78;
       bar.quaternion.copy(world.camera.quaternion);
       group.add(bar);
+      group.userData.healthBar = bar;
       mesh(bar, new THREE.BoxGeometry(1, 0.13, 0.025), 0x372225, 0, 0, 0);
       group.userData.hp = mesh(bar, new THREE.BoxGeometry(1, 0.09, 0.025), 0xe94e44, 0, 0, 0.022);
       return group;
@@ -11333,14 +11697,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!world) return;
       world.frame = requestAnimationFrame(draw);
       if (now - world.renderedAt < 31) return;
+      var dt = Math.min(0.08, (now - world.renderedAt) / 1000);
       world.renderedAt = now;
       var w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
       if (world.width !== w || world.height !== h) {
         world.width = w; world.height = h;
-        world.renderer.setSize(Math.min(w, 900), Math.min(h, 510), false);
-        var half = Math.max(10.5, 16 * h / w);
-        world.camera.left = -half * w / h; world.camera.right = half * w / h;
-        world.camera.top = half; world.camera.bottom = -half;
+        var pixelScale = Math.min(1, (isMobile ? 760 : 1150) / Math.max(w, h));
+        world.renderer.setSize(Math.max(1,Math.round(w*pixelScale)), Math.max(1,Math.round(h*pixelScale)), false);
+        world.camera.aspect = w / h;
         world.camera.updateProjectionMatrix();
       }
       world.actors.forEach(function (actor, id) {
@@ -11357,11 +11721,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var moving = Math.abs(dx) + Math.abs(dz) > 0.035;
         actor.group.position.x += dx * 0.29;
         actor.group.position.z += dz * 0.29;
+        land(actor.group);
         if (moving) actor.group.rotation.y = Math.atan2(dx, dz);
         actor.group.visible = player.hp !== 0;
         actor.legs.forEach(function (leg, index) {
           leg.rotation.x = moving ? Math.sin(now * 0.015 + Math.PI * index) * 0.47 : 0;
         });
+        if (actor.mixer) {
+          var pose = moving ? actor.walk : actor.idle;
+          if (pose && actor.pose !== pose) {
+            if (actor.pose) actor.pose.fadeOut(0.12);
+            pose.reset().fadeIn(0.12).play(); actor.pose = pose;
+          }
+          actor.mixer.update(dt);
+        }
       });
       syncObjects(mobs, world.enemies, makeMob, function (object, mob) {
         var ratio = mob.hp / mob.maxHp;
@@ -11382,6 +11755,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         mesh(bag, new THREE.CylinderGeometry(0.14, 0.10, 0.12, 6), 0xffd26d, 0, 0.57, 0);
         return bag;
       });
+      var me = world.actors.get(ownId);
+      if (me) {
+        world.focus.lerp(me.group.position, 0.18);
+        world.camera.position.set(world.focus.x + 10, world.focus.y + 13, world.focus.z + 14);
+        world.camera.lookAt(world.focus.x, world.focus.y + 0.7, world.focus.z);
+      }
+      world.enemies.forEach(function (object) { object.userData.healthBar.quaternion.copy(world.camera.quaternion); });
       world.renderer.render(world.scene, world.camera);
     }
     function disconnect() {
@@ -11394,10 +11774,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       loot = [];
       status.style.height = '';
       status.style.overflow = '';
+      panel.style.display = '';
       canvas.hidden = lobby.hidden = actions.hidden = teamMap.hidden = true;
       clearInterval(timer);
       if (world) {
         cancelAnimationFrame(world.frame);
+        if (world.village) {
+          world.scene.remove(world.village.root);
+          world.village.resources.forEach(function (resource) { resource.dispose(); });
+        }
         disposeGroup(world.scene);
         world.renderer.dispose();
         world = null;
@@ -11466,9 +11851,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           // Смена счётчика здоровья и статуса возрождения не должна сдвигать поле под пальцем.
           status.style.height = '3.2em';
           status.style.overflow = 'auto';
-          canvas.style.aspectRatio = '16 / 9';
-          canvas.style.height = 'auto';
-          try { world = createWorld(); }
+          panel.style.display = 'flex';
+          panel.style.flexDirection = 'column';
+          Array.prototype.forEach.call(panel.children, function (child) { if (child !== playfield) child.style.flexShrink = '0'; });
+          canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
+          try { world = createWorld(); setLandscape(); }
           catch (e) {
             disconnect();
             status.textContent = 'Не удалось запустить 3D-локацию. Попробуй заново открыть игру.';
@@ -11503,11 +11890,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           var me = roster.find(function (p) { return p.id === ownId; });
           actions.children[0].disabled = !mobs.length || !me || !me.hp;
           actions.children[1].disabled = !loot.length || !me || !me.hp;
-          var label = roster.length + '/4 · Код ' + activeCode + ' · Глубина ' + data.depth;
+          var label = roster.length + '/4 · Код ' + activeCode + ' · Пограничная деревня · Глубина группы ' + data.depth;
           if (data.wave !== undefined) label += ' · Волна ' + (data.wave || 'скоро') + ' · Здоровье ' + (me ? me.hp : 0)
             + '/100 · Золото комнаты ' + data.gold + (me && me.hp === 0 ? ' · Возрождение…' : ' · Тапни на моба или мешочек.');
           if (status.textContent !== label) status.textContent = label;
-          if (world) setLandscape(data.depth);
         }
         if (data.type === 'error') status.textContent = data.message;
         if (data.type === 'list') {
@@ -11545,7 +11931,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         while (hit && !hit.userData.action) hit = hit.parent;
         if (hit) { target = hit.userData.action; goal = null; return; }
       }
-      if (!world.ray.ray.intersectPlane(world.plane, destination)) return;
+      var terrainHit = world.ray.intersectObject(world.village.terrain, false)[0];
+      if (terrainHit) destination.copy(terrainHit.point);
+      else if (!world.ray.ray.intersectPlane(world.plane, destination)) return;
       target = null;
       function bound(n) { return Math.max(0.03, Math.min(0.97, n)); }
       goal = { x: bound(destination.x / fieldWidth + 0.5), y: bound(destination.z / fieldLength + 0.5) };
