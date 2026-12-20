@@ -3659,14 +3659,22 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var TYPES = { grunt: { hp: 1, dmg: 1, spd: 1, sc: 1, xp: 1, label: '' }, scout: { hp: 0.7, dmg: 0.8, spd: 1.35, sc: 0.85, xp: 0.8, label: ' · разведчик' }, brute: { hp: 1.8, dmg: 1.3, spd: 0.8, sc: 1.3, xp: 1.5, label: ' · громила' } };
   function mAdd(g, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
   var commonGoblinGeometry;
+  var cryptGoblinGeometry;
   var commonGoblinMaterial;
 
-  function buildCommonGoblinGeometry() {
+  function buildCommonGoblinGeometry(undead) {
     var colors = {
       skin: 0x777c47, shadow: 0x595c36, warm: 0x887952, ear: 0x8a5c4a,
       leather: 0x54382a, edge: 0x76513b, pants: 0x443d33, belt: 0x33231b,
       metal: 0x8e795b, ivory: 0xd5c4a2, eye: 0xa28752, dark: 0x241d17, wood: 0x5c3d26
     };
+    if (undead) {
+      colors.skin = 0x92907e;
+      colors.shadow = 0x686b65;
+      colors.warm = 0xa39a88;
+      colors.ear = 0x77645d;
+      colors.eye = 0xaa9e73;
+    }
     function part() {
       var positions = [], normals = [], palette = [], uv = [];
       function add(source, color, x, y, z, sx, sy, sz, tilt, turn) {
@@ -3780,12 +3788,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     return texture;
   }
 
-  function makeCommonGoblinMesh() {
-    if (!commonGoblinGeometry) {
-      commonGoblinGeometry = buildCommonGoblinGeometry();
+  function makeCommonGoblinMesh(bio) {
+    var undead = bio.id === 'crypt' || bio.gob.name === 'Гоблин-мертвец';
+    if (undead && !cryptGoblinGeometry) cryptGoblinGeometry = buildCommonGoblinGeometry(true);
+    if (!undead && !commonGoblinGeometry) commonGoblinGeometry = buildCommonGoblinGeometry(false);
+    if (!commonGoblinMaterial) {
       commonGoblinMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, map: commonGoblinTexture(), roughness: .91 });
     }
-    var geo = commonGoblinGeometry, group = new THREE.Group();
+    var geo = undead ? cryptGoblinGeometry : commonGoblinGeometry, group = new THREE.Group();
     var body = mAdd(group, geo.torso, commonGoblinMaterial, 0, .66, 0);
     var legs = [-1, 1].map(function (side, index) {
       return mAdd(group, geo.legs[index], commonGoblinMaterial, side * .118, .40, 0);
@@ -3857,8 +3867,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function spawnGoblin(x, z, boss, campIdx, lvl, o) {
     o = o || {}; lvl = dbgLvl(Math.max(1, lvl || 1));
     var bio = LV ? LV.b : BIOMES[0], tp = TYPES[o.type || 'grunt'], ease = o.ease !== undefined ? o.ease : 1;
-    var common = !boss && !o.treasure && tp === TYPES.grunt && bio === BIOMES[0];
-    var mesh = common ? makeCommonGoblinMesh() : tp.beast ? makeBeastMesh(tp.beast, bio) : makeGoblinMesh(boss, bio);
+    var common = !boss && !o.treasure && !tp.beast;
+    var mesh = common ? makeCommonGoblinMesh(bio) : tp.beast ? makeBeastMesh(tp.beast, bio) : makeGoblinMesh(boss, bio);
     var inCamp = campIdx !== undefined && campIdx >= 0;
     var bs = (boss ? 1.65 : 1) * tp.sc;
     var g = {
