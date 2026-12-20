@@ -3658,6 +3658,150 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   var TYPES = { grunt: { hp: 1, dmg: 1, spd: 1, sc: 1, xp: 1, label: '' }, scout: { hp: 0.7, dmg: 0.8, spd: 1.35, sc: 0.85, xp: 0.8, label: ' · разведчик' }, brute: { hp: 1.8, dmg: 1.3, spd: 0.8, sc: 1.3, xp: 1.5, label: ' · громила' } };
   function mAdd(g, geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
+  var commonGoblinGeometry;
+  var commonGoblinMaterial;
+
+  function buildCommonGoblinGeometry() {
+    var colors = {
+      skin: 0x777c47, shadow: 0x595c36, warm: 0x887952, ear: 0x8a5c4a,
+      leather: 0x54382a, edge: 0x76513b, pants: 0x443d33, belt: 0x33231b,
+      metal: 0x8e795b, ivory: 0xd5c4a2, eye: 0xa28752, dark: 0x241d17, wood: 0x5c3d26
+    };
+    function part() {
+      var positions = [], normals = [], palette = [], uv = [];
+      function add(source, color, x, y, z, sx, sy, sz, tilt, turn) {
+        source.scale(sx, sy, sz);
+        source.rotateZ(tilt || 0);
+        source.rotateX(turn || 0);
+        source.translate(x, y, z);
+        var mesh = source.index ? source.toNonIndexed() : source;
+        var pos = mesh.getAttribute('position'), norm = mesh.getAttribute('normal');
+        var coords = mesh.getAttribute('uv');
+        var band = color === 'wood' ? 2 : /leather|edge|pants|belt/.test(color) ? 1 : 0;
+        var tint = new THREE.Color(colors[color]);
+        for (var i = 0; i < pos.count; i++) {
+          positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+          normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
+          palette.push(tint.r, tint.g, tint.b);
+          uv.push(coords.getX(i) * .96 + .02, (band + coords.getY(i) * .90 + .05) / 3);
+        }
+        if (mesh !== source) mesh.dispose();
+        source.dispose();
+      }
+      return {
+        oval: function (color, x, y, z, sx, sy, sz, tilt, turn) {
+          add(new THREE.SphereGeometry(1, 8, 6), color, x, y, z, sx, sy, sz, tilt, turn);
+        },
+        wedge: function (color, x, y, z, sx, sy, sz, tilt) {
+          add(new THREE.ConeGeometry(1, 2, 5), color, x, y, z, sx, sy, sz, tilt);
+        },
+        box: function (color, x, y, z, sx, sy, sz) {
+          add(new THREE.BoxGeometry(1, 1, 1), color, x, y, z, sx, sy, sz);
+        },
+        finish: function () {
+          var geometry = new THREE.BufferGeometry();
+          geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+          geometry.setAttribute('color', new THREE.Float32BufferAttribute(palette, 3));
+          geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+          geometry.computeBoundingSphere();
+          return geometry;
+        }
+      };
+    }
+
+    var torso = part();
+    torso.oval('pants', 0, -.10, 0, .235, .16, .15);
+    torso.oval('skin', 0, .07, .035, .21, .29, .15, 0, -.21);
+    torso.oval('leather', 0, .15, -.075, .224, .26, .12, 0, -.21);
+    torso.oval('belt', 0, -.065, .018, .235, .043, .163);
+    torso.box('metal', 0, -.06, .177, .088, .067, .022);
+    torso.box('belt', 0, -.06, .190, .054, .036, .01);
+    torso.oval('shadow', 0, .355, .09, .118, .145, .109, 0, -.24);
+    torso.oval('skin', 0, .53, .13, .222, .205, .185, -.04, -.12);
+    torso.oval('warm', 0, .444, .216, .168, .091, .105);
+    torso.oval('dark', 0, .459, .291, .119, .014, .029);
+    torso.oval('warm', 0, .52, .297, .069, .071, .079);
+
+    [-1, 1].forEach(function (side) {
+      torso.oval('leather', side * .155, .11, .13, .068, .216, .047, side * -.16, -.18);
+      torso.oval('edge', side * .102, .11, .158, .019, .19, .022, side * -.16, -.18);
+      torso.wedge('skin', side * .273, .57, .091, .083, .165, .047, -side * 1.18);
+      torso.wedge('ear', side * .277, .566, .113, .045, .117, .026, -side * 1.18);
+      torso.oval('shadow', side * .093, .551, .278, .069, .032, .027, side * .14);
+      torso.oval('eye', side * .091, .547, .298, .038, .016, .014);
+      torso.oval('dark', side * .09, .547, .309, .013, .013, .007);
+      torso.oval('skin', side * .093, .582, .284, .078, .025, .04, side * .2);
+      torso.wedge('ivory', side * .101, .462, .302, .018, .041, .018, side * -.19);
+    });
+
+    function leg(side) {
+      var limb = part();
+      limb.oval('pants', side * .019, -.085, .027, .122, .192, .116, side * .09, -.14);
+      limb.oval('pants', side * .029, -.218, .008, .099, .102, .094, side * .09);
+      limb.oval('skin', side * .035, -.291, .018, .061, .080, .059);
+      limb.oval('skin', side * .039, -.356, .079, .091, .047, .152);
+      return limb.finish();
+    }
+
+    function arm(side, weapon) {
+      var limb = part();
+      limb.oval('skin', side * .045, -.066, 0, .090, .124, .085, side * .32);
+      limb.oval('skin', side * .10, -.177, .01, .068, .144, .067, side * .24);
+      limb.oval('warm', side * .122, -.296, .047, .062, .119, .055, side * .03, -.34);
+      limb.oval('shadow', side * .128, -.386, .084, .072, .073, .059);
+      limb.oval('skin', side * .091, -.415, .113, .039, .05, .035, -side * .27);
+      if (weapon) limb.oval('wood', .146, -.391, .255, .075, .248, .065, -.12, 1.24);
+      return limb.finish();
+    }
+
+    return { torso: torso.finish(), legs: [leg(-1), leg(1)], left: arm(-1, false), right: arm(1, true) };
+  }
+
+  function commonGoblinTexture() {
+    var width = 128, height = 192, pixels = new Uint8Array(width * height * 4);
+    var random = mulberry(54884719);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        var grain = (random() - .5) * 23;
+        if (y < 64) grain += 9 * Math.sin(x * .18 + Math.sin(y * .14)) * Math.cos(y * .23);
+        else if (y < 128) grain += ((x % 3 === 0) ? -14 : 4) + ((y % 3 === 0) ? -10 : 4);
+        else grain += 22 * Math.sin(x * .6 + 1.8 * Math.sin(y * .045) + .4 * Math.cos(y * .2));
+        var index = (y * width + x) * 4;
+        var shade = Math.round(Math.max(142, Math.min(255, 226 + grain)));
+        pixels[index] = pixels[index + 1] = pixels[index + 2] = shade;
+        pixels[index + 3] = 255;
+      }
+    }
+    var texture = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  function makeCommonGoblinMesh() {
+    if (!commonGoblinGeometry) {
+      commonGoblinGeometry = buildCommonGoblinGeometry();
+      commonGoblinMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, map: commonGoblinTexture(), roughness: .91 });
+    }
+    var geo = commonGoblinGeometry, group = new THREE.Group();
+    var body = mAdd(group, geo.torso, commonGoblinMaterial, 0, .66, 0);
+    var legs = [-1, 1].map(function (side, index) {
+      return mAdd(group, geo.legs[index], commonGoblinMaterial, side * .118, .40, 0);
+    });
+    mAdd(body, geo.left, commonGoblinMaterial, -.168, .26, .057);
+    var arm = mAdd(group, geo.right, commonGoblinMaterial, .168, .92, .057);
+    arm.rotation.x = -.4;
+    var hit = new THREE.Mesh(GG.hit, hitMat);
+    hit.position.y = .95;
+    group.add(hit);
+    group.userData.legs = legs;
+    group.userData.arm = arm;
+    group.userData.body = body;
+    return group;
+  }
+
   function makeGoblinMesh(boss, bio) {
     var g = new THREE.Group(), G = bio.gob;
     var skin = gm(boss ? new THREE.Color(G.skin).lerp(new THREE.Color(0x8a2a20), 0.35).getHex() : G.skin), cloth = gm(boss ? 0x3a2a2a : 0x5a3b28);
@@ -3713,7 +3857,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function spawnGoblin(x, z, boss, campIdx, lvl, o) {
     o = o || {}; lvl = dbgLvl(Math.max(1, lvl || 1));
     var bio = LV ? LV.b : BIOMES[0], tp = TYPES[o.type || 'grunt'], ease = o.ease !== undefined ? o.ease : 1;
-    var mesh = tp.beast ? makeBeastMesh(tp.beast, bio) : makeGoblinMesh(boss, bio), inCamp = campIdx !== undefined && campIdx >= 0;
+    var common = !boss && !o.treasure && tp === TYPES.grunt && bio === BIOMES[0];
+    var mesh = common ? makeCommonGoblinMesh() : tp.beast ? makeBeastMesh(tp.beast, bio) : makeGoblinMesh(boss, bio);
+    var inCamp = campIdx !== undefined && campIdx >= 0;
     var bs = (boss ? 1.65 : 1) * tp.sc;
     var g = {
       mesh: mesh, x: x, z: z, y: H(x, z), hx: x, hz: z, boss: boss, lvl: lvl, type: o.type || 'grunt',
@@ -3747,7 +3893,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (var i = 0; i < 12; i++) {
       var angle = i * Math.PI / 6, x = camp.x + Math.cos(angle) * 7, z = camp.z + Math.sin(angle) * 7;
       if (!canStand(x,z) || obsBlocked(x,z,0.65)) continue;
-      var g = spawnGoblin(x,z,false,-1,camp.lvl,{type:'grunt'});
+      var g = spawnGoblin(x,z,false,-1,camp.lvl,{type:'grunt',treasure:true});
       LV.treasureGoblinSpawned = true;
       g.treasureKind = style.kind;
       g.treasureStyle = style;
