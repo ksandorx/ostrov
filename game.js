@@ -7786,6 +7786,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function autoAllTrialActive() {
     return autoAllTrialDepth !== null && LV && LV.depth === autoAllTrialDepth && !S.dead;
   }
+  var autoPassUntil = 0, autoRedeeming = false;
   var autoPermanent = false, autoPriceVotes = 0, autoAccessStatus = '', autoAccessPending = false;
   function autoCheckAccess() {
     if (autoAccessPending || autoPermanent) return;
@@ -7800,6 +7801,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!response.ok) throw new Error('Access check unavailable');
       return response.json();
     }).then(function (access) {
+      autoPassUntil = Date.parse(access.expiresAt) || 0;
       autoPermanent = access.unlocked === true;
       autoPriceVotes = Number.isSafeInteger(access.priceVotes) && access.priceVotes > 0 ? access.priceVotes : 0;
       autoAccessStatus = autoPermanent ? '' : 'Бессрочный доступ пока не подтверждён.';
@@ -7828,8 +7830,31 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!$('apPop').hidden) apRender();
     });
   }
-  function autoEntitled() { return autoPermanent || autoAllTrialActive() || autoTime.left > 0; }
-  function autoTimeText() { if (autoPermanent) return 'бессрочный доступ'; var n = Math.ceil(autoTime.left); return Math.floor(n / 60) + ' мин ' + ('0' + n % 60).slice(-2) + ' с'; }
+  function autoRedeem() {
+    var field = $('autoPromoCode'), code = field.value.trim().toUpperCase().replace(/[- ]/g, '');
+    var launch = new URLSearchParams(location.search);
+    if (!launch.has('sign') || !launch.has('vk_user_id')) {
+      toast('Открой игру через ВК для активации кода', '#ffb0a0'); return;
+    }
+    if (autoRedeeming || !/^[A-F0-9]{24}$/.test(code)) {
+      if (!autoRedeeming) toast('Проверь код', '#ffb0a0');
+      return;
+    }
+    autoRedeeming = true;
+    launch.set('promo', code);
+    fetch('https://ostrov-coop.onrender.com/auto-all/redeem', { method: 'POST', body: launch }).then(function (response) {
+      if (response.status === 404) throw new Error('Код не найден или уже использован');
+      if (!response.ok) throw new Error('Сервис кодов пока недоступен');
+      return response.json();
+    }).then(function (result) {
+      autoPassUntil = Math.max(autoPassUntil, Date.parse(result.expiresAt) || 0);
+      if (autoPassUntil > Date.now()) toast('Код активирован', '#9be08a');
+      else toast('Срок доступа по этому коду истёк', '#ffb0a0');
+      apRender();
+    }).catch(function (error) { toast(error.message, '#ffb0a0'); }).then(function () { autoRedeeming = false; });
+  }
+  function autoEntitled() { return autoPermanent || autoPassUntil > Date.now() || autoAllTrialActive() || autoTime.left > 0; }
+  function autoTimeText() { if (autoPermanent) return 'бессрочный доступ'; if (autoPassUntil > Date.now()) return 'доступ до ' + new Date(autoPassUntil).toLocaleString(); var n = Math.ceil(autoTime.left); return Math.floor(n / 60) + ' мин ' + ('0' + n % 60).slice(-2) + ' с'; }
   function autoAllowed() { if (autoEntitled()) return true; toast('Бесплатное время автобоя закончилось. Можно играть вручную или посмотреть рекламу за 15 минут.', '#ffd58a'); var p = $('apPop'); if (p) { p.hidden = false; apRender(); } return false; }
   function stopAutoExpired() { var wasOn = AP.on || S.autoM || autoHit; AP.on = false; S.autoM = false; autoHit = false; try { localStorage.setItem(AH_KEY, '0'); } catch (e) {} ahitSync(); apSync(); renderSkillBar(); if (wasOn) toast('Время автобоя закончилось. Играйте вручную или получите ещё 15 минут за рекламу.', '#ffd58a'); }
   var autoClock = Date.now(), autoSaveClock = autoClock;
@@ -7839,7 +7864,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     autoAllTrialDepth = null;
     if (!autoEntitled()) stopAutoExpired();
   }, 250);
-  setInterval(function () { var now = Date.now(), dt = Math.min(2, Math.max(0, (now - autoClock) / 1000)); autoClock = now; if (!autoPermanent && !autoAllTrialActive() && (AP.on || S.autoM || autoHit) && !S.paused && !S.dead && document.visibilityState === 'visible' && autoTime.left > 0) { autoTime.left = Math.max(0, autoTime.left - dt); if (autoTime.left === 0) stopAutoExpired(); } if (now - autoSaveClock > 5000) { autoSaveClock = now; autoTimeSave(); } var readout = $('autoTimeReadout'); if (readout) readout.textContent = autoAllTrialActive() ? 'проба на этой глубине' : autoTimeText(); }, 1000);
+  setInterval(function () { var now = Date.now(), dt = Math.min(2, Math.max(0, (now - autoClock) / 1000)); autoClock = now; if (autoPassUntil && autoPassUntil <= now) { autoPassUntil = 0; if (!autoEntitled()) stopAutoExpired(); } if (!autoPermanent && autoPassUntil <= now && !autoAllTrialActive() && (AP.on || S.autoM || autoHit) && !S.paused && !S.dead && document.visibilityState === 'visible' && autoTime.left > 0) { autoTime.left = Math.max(0, autoTime.left - dt); if (autoTime.left === 0) stopAutoExpired(); } if (now - autoSaveClock > 5000) { autoSaveClock = now; autoTimeSave(); } var readout = $('autoTimeReadout'); if (readout) readout.textContent = autoAllTrialActive() ? 'проба на этой глубине' : autoTimeText(); }, 1000);
   window.addEventListener('pagehide', autoTimeSave);
   function autoReward() { var day = new Date().toISOString().slice(0, 10); if (autoTime.day !== day) { autoTime.day = day; autoTime.ads = 0; } if (autoTime.ads >= 3) { toast('Сегодня уже получены все 3 награды за рекламу', '#ffd58a'); return; } if (!window.__sunsetRewardAd) { toast('Реклама за автобой доступна только внутри ВК', '#ffd58a'); return; } window.__sunsetRewardAd(function () { autoTime.left += AUTO_AD; autoTime.ads++; autoTimeSave(); toast('Добавлено 15 минут автобоя. Осталось ' + autoTimeText(), '#9be08a'); apRender(); }); }
   var apSmall = window.matchMedia && window.matchMedia('(max-height: 520px), (max-width: 700px)').matches;
@@ -7998,6 +8023,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function apRender() {
     var h = '<div class="aphead" style="position:sticky;top:-8px;z-index:2;background:rgba(24,16,12,.97);padding:4px 0"><button type="button" class="btn' + (AP.on ? ' go' : '') + '" data-ap="run">Авто-прохождение: ' + (AP.on ? 'ВКЛ' : 'ВЫКЛ') + '</button> <button type="button" class="btn go" data-ap="all">▶ Всё сразу</button></div><div class="note" style="margin:6px 0">Автобой: <b id="autoTimeReadout">' + autoTimeText() + '</b> · пробные 30 минут расходуются только во время работы авто. <button type="button" class="btn sm" data-ap="reward">📺 +15 минут</button><br>После пробного времени игра остаётся бесплатной и проходимой вручную.</div><div class="note" style="margin:4px 0">Шаги выполняются сверху вниз: пока шаг не завершён, к следующему не переходит.</div>';
     h += autoAccessInfo();
+    h += '<details class="note"><summary>Цены и промокод</summary>' +
+      '<div>Планируемые цены: 1 ч — 5 ₽, 3 ч — 9 ₽, 12 ч — 15 ₽, сутки — 19 ₽, 3 суток — 29 ₽, неделя — 39 ₽, месяц — 69 ₽. Временные тарифы пока недоступны для покупки.</div>' +
+      '<input id="autoPromoCode" aria-label="Одноразовый код" placeholder="Одноразовый код" maxlength="32" autocomplete="off" style="max-width:100%">' +
+      '<button type="button" class="btn sm" data-ap="redeem">Активировать</button></details>';
     if (autoAllTrialAvailable()) h += '<div class="crow"><button type="button" class="btn go" data-ap="trial-all">Попробовать «Авто всё» на этой глубине</button></div>';
     AP.steps.forEach(function (s, i) {
       h += '<div style="display:flex;gap:4px;align-items:center;margin:3px 0"><label style="flex:1;display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-ap="on" data-i="' + i + '"' + (s.on ? ' checked' : '') + '>' + (i + 1) + '. ' + AP_LBL[s.id] + '</label>' +
@@ -8042,6 +8071,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       else if (a === 'def') AP.def = t.checked;
       else if (a === 'del') { AP.steps.splice(i, 1); apIdx = 0; apT = 0; apIdle = false; }
       else if (a === 'add') { var sel = $('apAddSel'); if (sel && AP.steps.length < 24) AP.steps.push({ id: sel.value, on: true }); apIdle = false; }
+      else if (a === 'redeem') { autoRedeem(); return; }
       else if (a === 'reward') { autoReward(); apRender(); return; }
       else if (a === 'trial-all') {
         if (!autoAllTrialAvailable()) return;

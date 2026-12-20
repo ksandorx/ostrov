@@ -1,8 +1,13 @@
 import { createAutoAllAccess } from './vk-auto-all.mjs';
 
-// Server-only configuration. The verified VK account gets access regardless of character slot.
-const freeUserIds = ['12965769', '506624831'];
+// An explicit empty list disables all complimentary grants.
+const defaultFreeUserIds = '12965769,506624831';
 
-export function createOstrovAutoAllAccess({ secret, hasPaidAccess }) {
+export function createOstrovAutoAllAccess({
+  secret,
+  hasPaidAccess,
+  freeIds = process.env.OSTROV_AUTO_ALL_FREE_IDS ?? defaultFreeUserIds
+}) {
+  const freeUserIds = freeIds.split(',').map(id => id.trim()).filter(id => /^[1-9]\d*$/.test(id));
   return createAutoAllAccess({ appId: '54884719', secret, freeUserIds, hasPaidAccess });
 }

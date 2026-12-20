@@ -9,6 +9,9 @@ import { createOstrovAutoAllAccess } from './ostrov-auto-all.mjs';
 import { createAutoAllPayments } from './auto-all-payments.mjs';
 import { createVkAutoAllPayments } from './vk-auto-all-payments.mjs';
 
+import { createAutoCodes } from './auto-all-codes.mjs';
+
+const autoCodes = createAutoCodes(process.env);
 const lanHost = process.env.OSTROV_LAN_HOST;
 const site = fileURLToPath(new URL('../site', import.meta.url));
 const confirmedAutoAll = new Set((process.env.OSTROV_AUTO_ALL_PAID_IDS || '').split(',').map(id => id.trim()).filter(id => /^[1-9]\d*$/.test(id)));
@@ -24,7 +27,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
   if (req.url === '/health') { res.writeHead(200).end(); return; }
-  if (['/auto-all/access', '/auto-all/checkout', '/auto-all/yookassa', '/auto-all/vk-payment'].includes(req.url) && req.method === 'POST') {
+  if (['/auto-all/redeem', '/auto-all/access', '/auto-all/checkout', '/auto-all/yookassa', '/auto-all/vk-payment'].includes(req.url) && req.method === 'POST') {
     const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
     if (!checkAutoAll) { res.writeHead(503, headers).end('{}'); return; }
     try {
@@ -47,9 +50,18 @@ const server = createServer(async (req, res) => {
       }
       const id = checkAutoAll.verifyUser(raw);
       if (typeof id !== 'string') { res.writeHead(401, headers).end('{}'); return; }
+      if (req.url === '/auto-all/redeem') {
+        if (!autoCodes) { res.writeHead(503, headers).end('{}'); return; }
+        const code = new URLSearchParams(raw).get('promo') || '';
+        const expiresAt = await autoCodes.redeem(id, code);
+        res.writeHead(expiresAt ? 200 : 404, headers).end(JSON.stringify({ expiresAt }));
+        return;
+      }
       const access = await checkAutoAll(raw);
+      const expiresAt = autoCodes && req.url === '/auto-all/access'
+        ? await autoCodes.expiresAt(id).catch(() => null) : null;
       if (req.url === '/auto-all/access' || access.unlocked) {
-        res.writeHead(200, headers).end(JSON.stringify({ ...access, priceVotes: vkPayments?.price || null }));
+        res.writeHead(200, headers).end(JSON.stringify({ ...access, expiresAt, priceVotes: vkPayments?.price || null }));
       } else if (autoPayments) {
         res.writeHead(200, headers).end(JSON.stringify(await autoPayments.checkout(id)));
       } else res.writeHead(503, headers).end('{}');
