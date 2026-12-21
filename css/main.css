@@ -859,11 +859,7 @@ html:not(.startup-ready) body{background-size:contain}
     font-size: 11px !important;
     padding: 4px 8px !important;
   }
-  body:not(.layEdit) #arenaExitBtn {
-    top: calc(140px + env(safe-area-inset-top, 0px)) !important;
-    padding: 4px 8px;
-    font-size: 11px;
-  }
+
   body:not(.layEdit).all-skill-panels #skTop {
     top: calc(170px + env(safe-area-inset-top, 0px));
     --ss: clamp(18px, 7vw, 29px);
@@ -957,4 +953,45 @@ body #stage #skPageBtn { font:bold 12px sans-serif; color:#ffe0ac; border:1px so
   body:not(.layEdit) #stage .dock .orb span { font-size:9px; white-space:pre-line; text-align:center; line-height:1.1; }
   body.all-skill-panels:not(.layEdit) #stage #skTop { top:calc(44px + env(safe-area-inset-top,0px)); --ss:min(8vw,36px); gap:2px; }
   body.all-skill-panels:not(.layEdit) #stage .dock { --sk:clamp(28px,8vw,38px); }
+}
+body .wkbar:not(.wkbz):not(.toolsOpen) > :not(.wkd):not(.winTools):not(.wkx) { display:none!important }
+body .wkbar:not(.wkbz) { max-width:calc(100vw - 6px); box-sizing:border-box; flex-wrap:wrap; border-top:2px solid #e6b958!important; }
+body .wkbar button.wkd,body .laybar #layName,body .layGrip {
+  background:linear-gradient(90deg,#654019 0,#654019 22px,#e6b54869 22px,#d998211c 100%)!important;
+  color:#ffe598!important; border:1px solid #dbac54!important; border-radius:5px;
+  cursor:move; touch-action:none; user-select:none; box-sizing:border-box;
+}
+body .wkbar button.wkd { width:52px!important; text-align:left; padding:0 3px!important; font:17px/21px sans-serif!important; }
+body .laybar #layName { padding:3px 4px 3px 25px; position:relative; min-height:23px; }
+body .laybar #layName::before { content:"\2725"; position:absolute; left:3px; top:1px; font:17px/20px sans-serif }
+body .layGrip { position:fixed; z-index:9990; height:22px; padding-left:3px; font:17px/20px sans-serif; pointer-events:auto; }
+body #nhub:not([hidden]) { box-sizing:border-box; max-width:calc(100vw - 16px); flex-wrap:nowrap; overflow-x:auto; justify-content:flex-start; }
+body #nhub .nt { flex:none; }
+@media(max-width:600px){ body #nhub .nt {font-size:11px;padding:6px 8px} body #nhub {gap:2px;padding:3px} }
+body .wkbar:not(.wkbz) { width:max-content!important; right:auto!important; }
+body .wkbar.toolsOpen .winTools { color:#ffd377!important; }
+body.layEdit .wkbar,body.layEdit .wkbar:not([hidden]),body.layEdit .wkrs:not([hidden]) {display:none!important}
+body #stage #charPanel,body #charPanel.panel,body #skillPanel.panel,body #petPanel.panel {
+  top:calc(50% + var(--tools-space,40px) / 2)!important;
+  max-height:calc(100% - var(--tools-space,80px) - 8px)!important;
+}
+@media(max-width:700px),(max-height:520px),(pointer:coarse){
+ body #stage #charPanel.panel.inv,body #charPanel.panel.inv,body #skillPanel.panel.inv,body #petPanel.panel.inv {top:var(--tools-space,84px)!important;}
+}
+
+
+#arenaStrip{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;white-space:nowrap;pointer-events:none}
+#arenaStrip #arenaHud{position:static!important;transform:none!important;padding:5px 7px!important;font:bold 12px/16px sans-serif!important}
+body #arenaExitBtn{top:calc(12px + env(safe-area-inset-top,0px));right:calc(72px + env(safe-area-inset-right,0px));width:36px;height:36px;padding:0;border-radius:9px;color:#ffda99;background:#291915eb;touch-action:manipulation}
+#arenaExitBtn svg{display:block;margin:auto;pointer-events:none}
+body #stage #targetbar{left:73%;width:min(162px,19vw);padding:3px 6px 5px}
+body #stage #targetbar #tname{font-size:11px;line-height:13px;margin-bottom:3px}
+body #stage #targetbar .tbar{height:5px}
+@media(max-width:900px){
+ #arenaStrip{top:calc(44px + env(safe-area-inset-top,0px))}
+ #arenaStrip #arenaHud{font-size:10px!important;padding:3px 5px!important}
+ body #stage #targetbar,body:not(.layEdit) #stage #targetbar{left:55%;width:min(134px,31vw);top:calc(7px + env(safe-area-inset-top,0px));padding:3px 4px}
+ body #stage #targetbar #tname{font-size:10px}
+ body #arenaExitBtn{right:calc(52px + env(safe-area-inset-right,0px));top:calc(5px + env(safe-area-inset-top,0px))}
+ body.inarena.all-skill-panels:not(.layEdit) #stage #skTop{top:calc(75px + env(safe-area-inset-top,0px))}
 }
