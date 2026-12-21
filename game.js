@@ -10414,6 +10414,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     })();
     $('wFull').addEventListener('click', function () { var f = $('b-full'); if (f) f.click(); });
     var armed = false; $('wNew').addEventListener('click', function () { if (!armed) { armed = true; $('wNew').textContent = 'Точно? Прогресс будет удалён. Нажмите ещё раз'; setTimeout(function () { armed = false; $('wNew').textContent = 'Начать заново'; }, 4000); return; } noSave = true; var beforeNew = progressRead(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); progressDelete(SAVE_KEY, function () { location.reload(); }); });
+    $('mHome').addEventListener('click', function () {
+      saveGame();
+      hadSave = saveReady;
+      $('wRestore').hidden = !bestRecovery();
+      menuEl.hidden = true;
+      open(false);
+    });
     $('mRules').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; open(true); });
     var sb = $('supBox'); function supOpen() { var wasP = S.paused; S.paused = true; sb.hidden = false; sb._p = wasP; if (SUPPORT_URL) { $('supLink').href = SUPPORT_URL; $('supLink').hidden = false; }
       if (SUPPORT_REQ) { $('supReq').textContent = SUPPORT_REQ; $('supReqBox').hidden = false; }
