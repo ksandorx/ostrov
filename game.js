@@ -14,6 +14,9 @@
     return;
   }
   var LITE = false, NOFX = false, pfLast = 0, camSens = 1, NOFLT = false;
+  var phoneUI = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent) ||
+    Boolean(window.matchMedia && window.matchMedia('(pointer: coarse) and (max-width: 950px)').matches);
+  document.documentElement.classList.toggle('phone-ui', phoneUI);
   var isMobile = Math.min(window.innerWidth, window.innerHeight) < 700 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   var dpr = window.devicePixelRatio || 1;
   var pr = isMobile ? Math.min(dpr, 2) : Math.min(Math.max(dpr, 1.25), 2);
@@ -2281,6 +2284,23 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     flCx.globalAlpha = 1;
   }
+  var lootNoticeKey = 'sunset-loot-notices-v1';
+  var lootNotices = !phoneUI;
+  var lootNoticeSetting = $('lootNoticeSetting');
+  try {
+    var savedLootNotices = localStorage.getItem(lootNoticeKey);
+    if (savedLootNotices === '0' || savedLootNotices === '1') lootNotices = savedLootNotices === '1';
+  } catch (e) {}
+  if (lootNoticeSetting) {
+    lootNoticeSetting.checked = lootNotices;
+    lootNoticeSetting.addEventListener('change', function () {
+      lootNotices = lootNoticeSetting.checked;
+      try { localStorage.setItem(lootNoticeKey, lootNotices ? '1' : '0'); } catch (e) {}
+    });
+  }
+  function lootToast(html, color) {
+    if (lootNotices) toast(html, color);
+  }
   var toastRoot = $('toasts');
   function toast(html, color) {
     var el = document.createElement('div'); el.className = 'toast'; el.style.setProperty('--rc', color || '#d6a45c'); el.innerHTML = html;
@@ -2316,7 +2336,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function pickupItem(it) {
     if (S.invAuto.on && invAutoItem(it)) return true;
     if (!S.invAuto.configured && it.slot === 'bagup' && !it.lock) { S.bag.push(it); bagUpAll(); sfx('level'); return true; }
-    if (!S.invAuto.configured && it.slotBook && !it.lock && S.slotMax >= 40) { var extraGold = sellPrice(it); S.gold += extraGold; saveDirty = true; toast('Все 40 ячеек открыты: лишняя книга продана за <b>' + extraGold + ' з.</b>', '#ffe08a'); return true; }
+    if (!S.invAuto.configured && it.slotBook && !it.lock && S.slotMax >= 40) { var extraGold = sellPrice(it); S.gold += extraGold; saveDirty = true; lootToast('Все 40 ячеек открыты: лишняя книга продана за <b>' + extraGold + ' з.</b>', '#ffe08a'); return true; }
     if (S.invAuto.on && gearItem(it) && gearPickup(it)) return true;
     if (S.bag.length >= S.bagMax && S.autoM) {
       autoAll(true);
@@ -2324,7 +2344,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     if (S.bag.length >= S.bagMax) { bagFullHint(); return false; }
     S.bag.push(it); sfx(it.tier >= 2 ? 'level' : 'loot');
-    toast('В рюкзаке: <b style="color:' + RCOL[it.tier] + '">' + itemName(it) + '</b>', RCOL[it.tier]); saveDirty = true; renderOpen(); return true;
+    lootToast('В рюкзаке: <b style="color:' + RCOL[it.tier] + '">' + itemName(it) + '</b>', RCOL[it.tier]); saveDirty = true; renderOpen(); return true;
   }
   /* куда надевать: кольца — в первую пустую ячейку, иначе вместо слабейшего */
   function eqKeyFor(it,eq,includeLocked) {
@@ -2476,7 +2496,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       renderSkillBar();
       if (!quiet) {
         sfx(books || slots ? 'level' : 'coin');
-        toast('Авто: ячеек навыков +' + slots + ', книг ' + books + ', рюкзак +' + bags + (gold ? ' · +' + gold + ' з.' : ''), '#c9a0ff');
+        lootToast('Авто: ячеек навыков +' + slots + ', книг ' + books + ', рюкзак +' + bags + (gold ? ' · +' + gold + ' з.' : ''), '#c9a0ff');
         refreshAll();
       }
     }
@@ -2488,7 +2508,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (p.slotbooks && it.slotBook && !it.lock && S.slotMax < 40) {
       S.slotMax++; saveDirty = true; sfx('level');
       addRing(player.x, player.y, player.z, 0xc9a0ff, 3.2, 0.65);
-      toast('Открыта ячейка навыка: <b>' + S.slotMax + ' / 40</b>', '#c9a0ff');
+      lootToast('Открыта ячейка навыка: <b>' + S.slotMax + ' / 40</b>', '#c9a0ff');
       renderSkillBar(); if (!$('skillPanel').hidden) renderSkills();
       return true;
     }
@@ -2498,7 +2518,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     if (p.bagup && it.slot === 'bagup' && S.bagMax < BAG_CAP) {
       S.bagMax = Math.min(BAG_CAP, S.bagMax + 5);
-      toast('Рюкзак: <b>' + S.bagMax + '</b> ячеек', '#ffe08a');
+      lootToast('Рюкзак: <b>' + S.bagMax + '</b> ячеек', '#ffe08a');
       saveDirty = true; return true;
     }
     if (autoSellExtra(it,p)) {
@@ -2610,10 +2630,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var plan = gearPlan([it],S.invAuto,false);
     if (S.bag.length + plan.left.length + plan.removed.length > S.bagMax) return false;
     commitGear(plan,true);
-    if (plan.sold) { sfx('coin'); toast('Авто · ' + itemName(it) + ' · +' + plan.gold + ' з.', '#f2cd6a'); }
+    if (plan.sold) { sfx('coin'); lootToast('Авто · ' + itemName(it) + ' · +' + plan.gold + ' з.', '#f2cd6a'); }
     else {
       sfx(plan.worn || it.tier >= 2 ? 'level' : 'loot');
-      toast((plan.worn ? 'Авто · Надето ' : 'В рюкзаке · ') + '<b style="color:' + RCOL[it.tier] + '">' + itemName(it) + '</b>', RCOL[it.tier]);
+      lootToast((plan.worn ? 'Авто · Надето ' : 'В рюкзаке · ') + '<b style="color:' + RCOL[it.tier] + '">' + itemName(it) + '</b>', RCOL[it.tier]);
     }
     return true;
   }
@@ -4215,7 +4235,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (Math.random() < 0.25 + r * 0.2) spawnDrop(d.x, d.z, skMakeBook(dp, 1 + r, Math.min(4, r)));
     if (S.slotMax < 40 && Math.random() < 0.12) spawnDrop(d.x, d.z, skillSlotBook());
     S.tele.chests[r]++;
-    toast(CH_N[r] + ' открыт: ' + n + ' предм.', RCOL[SK_RCI[r]]); removeDrop(d);
+    lootToast(CH_N[r] + ' открыт: ' + n + ' предм.', RCOL[SK_RCI[r]]); removeDrop(d);
   }
   function placeChests() {
     var n = isMobile ? 5 : 7, tries = 0, placed = 0;
@@ -4285,7 +4305,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (d.chest) { openChest(d); if (!quiet) refreshAll(); return true; }
     if (d.gold) {
       var gn = d.item.gold; S.gold += gn; saveDirty = true; sfx('gold');
-      floatText(d.x, d.y + 1.2, d.z, '+' + gn + ' з.', '#f2cd6a', 16);
+      if (lootNotices) floatText(d.x, d.y + 1.2, d.z, '+' + gn + ' з.', '#f2cd6a', 16);
       if (!compactLootEffects()) addRing(d.x, d.y, d.z, 0xffcf5c, 1.5, 0.4);
       removeDrop(d); if (!quiet) refreshAll(); return true;
     }
@@ -6348,7 +6368,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     id = id === undefined ? buffRandId() : id; lvs = lvs || 1;
     var have = S.buffs[id] || 0, nl = Math.min(BF_MAXLV, have + lvs); S.buffs[id] = nl; var d = bfDef(id);
     if (S.bfAct[id]) { derive(); }
-    toast('📕 Книга баффа: <b>' + d.ic + ' ' + d.name + '</b> ' + (have ? 'ур. ' + nl : '— новый!'), '#9ad8ff'); sfx('level');
+    lootToast('📕 Книга баффа: <b>' + d.ic + ' ' + d.name + '</b> ' + (have ? 'ур. ' + nl : '— новый!'), '#9ad8ff'); sfx('level');
     S.tele.buffBooks = (S.tele.buffBooks || 0) + 1; saveDirty = true; if (!bfPop.hidden) renderBuffs();
   }
   function buffDrop(p, lvs) { if (Math.random() < p) buffBook(undefined, lvs); }
@@ -11917,7 +11937,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   killGoblin = function (g) {
     _kg(g);
     if ((g.lvlBoss || g.lairK || g.dragon) && !(LV && LV.arena)) {
-      bossG = { x: g.x, y: g.y, z: g.z, lvl: g.lvl, dropI: g.dropI }; bb.textContent = '📺 ×2 добыча с босса (реклама)'; bb.hidden = false;
+      bossG = { x: g.x, y: g.y, z: g.z, lvl: g.lvl, dropI: g.dropI }; bb.textContent = phoneUI ? '📺 ×2' : '📺 ×2 добыча с босса (реклама)'; bb.setAttribute('aria-label', 'Удвоить добычу с босса за рекламу'); bb.hidden = false;
       clearTimeout(bossT); bossT = setTimeout(function () { bb.hidden = true; }, 20000);
     }
   };
@@ -11927,7 +11947,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   });
 
   /* 3) сундук за рекламу раз в 10 минут */
-  var cb = document.createElement('button'); cb.type = 'button'; cb.id = 'vkChest'; cb.className = 'vkad'; cb.hidden = true; cb.textContent = '🎁 Сундук за рекламу'; document.body.appendChild(cb);
+  var cb = document.createElement('button'); cb.type = 'button'; cb.id = 'vkChest'; cb.className = 'vkad'; cb.hidden = true; cb.textContent = phoneUI ? '🎁' : '🎁 Сундук за рекламу'; cb.setAttribute('aria-label', 'Сундук за рекламу'); document.body.appendChild(cb);
   try { chestT = +localStorage.getItem('sunset-vkchest') || 0; } catch (e) {}
   cb.addEventListener('click', function () {
     show('reward', function () { chestT = Date.now(); try { localStorage.setItem('sunset-vkchest', String(chestT)); } catch (e) {} try { for (var i = 0; i < 3; i++) dropItem({ x: player.x, y: player.y, z: player.z, lvl: S.level, dropI: 0 }, 2.5, 0.2 + i * 0.15); spawnGoldDrop(player.x, player.z, 40 + 15 * S.level); toast('🎁 Сундук открыт!', '#9ad8ff'); } catch (e) {} }, noAd);

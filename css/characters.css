@@ -75,3 +75,34 @@ body #stage .bottom {padding-bottom:12px}
   body #menuBox {padding:8px;max-height:82vh}
   body #menuBox .crow .btn {padding:3px 6px;font-size:12px}
 }
+#menu .loot-notice-setting {display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+#menu #lootNoticeSetting {width:18px;height:18px;flex:none}
+html.phone-ui body #vkBoss,html.phone-ui body #vkChest {
+  top:64px;top:calc(64px + env(safe-area-inset-top, 0px));bottom:auto;left:auto;
+  right:8px;right:calc(8px + env(safe-area-inset-right, 0px));
+  min-width:36px;height:34px;padding:0 5px;font-size:12px;line-height:1;
+  border-radius:7px;transform:none;box-shadow:none;
+}
+html.phone-ui body #vkBoss {right:52px;right:calc(52px + env(safe-area-inset-right, 0px))}
+html:not(.startup-ready) body #vkBoss,html:not(.startup-ready) body #vkChest {display:none!important}
+@media (max-width:600px), (pointer:coarse) and (max-height:520px) {
+  html.phone-ui body #menu .cbox {
+    max-width:320px;width:calc(100vw - 20px);padding:10px;
+    max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);
+  }
+  html.phone-ui body #menu .crow {flex-wrap:wrap}
+  html.phone-ui body #menu .cbox>.crow:last-child {bottom:-10px}
+  html.phone-ui body #menu .crow .btn {min-height:34px;padding:4px 7px}
+  html.phone-ui body #menu h2 {font-size:18px;margin:0 0 6px}
+  html.phone-ui body .panel {
+    max-width:calc(100vw - 12px);max-height:calc(100vh - 16px);
+    max-height:calc(100dvh - 16px);box-sizing:border-box;overflow-y:auto;
+  }
+  html.phone-ui body #apPop,html.phone-ui body #autoPop,html.phone-ui body #bfPop,
+  html.phone-ui body #artPop,html.phone-ui body #lvPop,html.phone-ui body #nBt {
+    box-sizing:border-box;max-width:calc(100vw - 16px)!important;
+    max-height:calc(100vh - 24px)!important;max-height:calc(100dvh - 24px)!important;
+    padding:7px;font-size:12px;overflow-y:auto!important;
+  }
+  html.phone-ui body #apPop button,html.phone-ui body #autoPop button {min-height:32px}
+}
