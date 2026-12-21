@@ -852,14 +852,7 @@ html:not(.startup-ready) body{background-size:contain}
     font-size: clamp(12px, 2vw, 19px);
   }
   body:not(.layEdit) #stage #targetbar { top: calc(60px + env(safe-area-inset-top, 0px)); }
-  body:not(.layEdit) #arenaHud {
-    top: calc(98px + env(safe-area-inset-top, 0px)) !important;
-    width: max-content;
-    max-width: calc(100vw - 32px);
-    box-sizing: border-box;
-    font-size: 11px !important;
-    padding: 4px 8px !important;
-  }
+
 
   body:not(.layEdit).all-skill-panels #skTop {
     top: calc(170px + env(safe-area-inset-top, 0px));
@@ -981,16 +974,16 @@ body #stage #charPanel,body #charPanel.panel,body #skillPanel.panel,body #petPan
 }
 
 
-#arenaStrip{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;white-space:nowrap;pointer-events:none}
-#arenaStrip #arenaHud{position:static!important;transform:none!important;padding:5px 7px!important;font:bold 12px/16px sans-serif!important}
+#arenaStrip{position:fixed;top:calc(52px + env(safe-area-inset-top,0px));right:calc(68px + env(safe-area-inset-right,0px));z-index:60;white-space:nowrap;pointer-events:none}
+#arenaStrip #arenaHud{padding:2px 5px;border-radius:5px;background:rgba(24,12,10,.72);color:#ffda99;font:600 10px/13px sans-serif;font-variant-numeric:tabular-nums}
 body #arenaExitBtn{top:calc(12px + env(safe-area-inset-top,0px));right:calc(72px + env(safe-area-inset-right,0px));width:36px;height:36px;padding:0;border-radius:9px;color:#ffda99;background:#291915eb;touch-action:manipulation}
 #arenaExitBtn svg{display:block;margin:auto;pointer-events:none}
 body #stage #targetbar{left:73%;width:min(162px,19vw);padding:3px 6px 5px}
 body #stage #targetbar #tname{font-size:11px;line-height:13px;margin-bottom:3px}
 body #stage #targetbar .tbar{height:5px}
 @media(max-width:900px){
- #arenaStrip{top:calc(44px + env(safe-area-inset-top,0px))}
- #arenaStrip #arenaHud{font-size:10px!important;padding:3px 5px!important}
+ #arenaStrip{top:calc(44px + env(safe-area-inset-top,0px));right:calc(50px + env(safe-area-inset-right,0px))}
+ #arenaStrip #arenaHud{padding:1px 4px}
  body #stage #targetbar,body:not(.layEdit) #stage #targetbar{left:55%;width:min(134px,31vw);top:calc(7px + env(safe-area-inset-top,0px));padding:3px 4px}
  body #stage #targetbar #tname{font-size:10px}
  body #arenaExitBtn{right:calc(52px + env(safe-area-inset-right,0px));top:calc(5px + env(safe-area-inset-top,0px))}

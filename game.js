@@ -6950,7 +6950,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   /* ================= КРОВАВЫЕ ВРАТА: арена волн (1…100), каждая волна — минута ================= */
   var ARENA = null, ARENA_REQ = null, GATE = null, gateCd = 0, arenaLastFrom = -1;
   var arenaHud = document.createElement('div'); arenaHud.id = 'arenaHud'; arenaHud.hidden = true;
-  arenaHud.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:60;background:rgba(60,8,8,.88);border:1px solid #c03030;border-radius:10px;padding:6px 14px;color:#ffd8d0;font:bold 15px sans-serif;pointer-events:none;text-align:center';
+  arenaHud.setAttribute('role','status');
   var arenaStrip=document.createElement('div');arenaStrip.id='arenaStrip';document.body.appendChild(arenaStrip);arenaStrip.appendChild(arenaHud);
   var arenaMod = document.createElement('div'); arenaMod.id = 'arenaMod'; arenaMod.hidden = true;
   arenaMod.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;width:340px;max-width:calc(100vw - 24px);background:rgba(30,10,10,.97);border:2px solid #c03030;border-radius:12px;padding:14px;color:#f6dcd4;font:14px sans-serif;text-align:center';
@@ -7150,7 +7150,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (A.over) { if (!S.dead) arenaExit(); return; }
     for (i = 0; i < goblins.length; i++) if (goblins[i].arenaMob && !goblins[i].dead) alive++;
     arenaHud.hidden = false; arenaExitBtn.hidden = false;
-    arenaHud.textContent = 'Волна ' + A.wave + '/' + (A.max || ARENA_MAX) + ' · сл. ' + (A.dif || 1) + (A.state === 'fight' ? ' · враги ' + (alive + A.toSpawn) : ' · пройдена');
+    var progress = '★ ' + (A.dif || 1) + ' · ' + A.wave + '/' + (A.max || ARENA_MAX);
+    if (arenaHud.textContent !== progress) {
+      arenaHud.textContent = progress;
+      arenaHud.setAttribute('aria-label','Сложность ' + (A.dif || 1) + ', волна ' + A.wave + ' из ' + (A.max || ARENA_MAX));
+    }
     if (A.state === 'done') { A.doneT -= dt; return; }
     if (A.state === 'rest') { A.rest += dt; if (!A.rc && A.rest > 4.5) { A.rc = true; arenaCollect(); } if (A.rest > 5.5) { A.wave++; A.state = 'fight'; arenaWaveInit(); S.grace = 2; arenaBossWave(); } return; }
     if (A.state !== 'fight') return;
