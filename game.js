@@ -11016,7 +11016,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   document.body.appendChild(nb);
   var nbPaused = false;
   $$('nickOk').addEventListener('click', function () { var v = String($$('nickIn').value || '').replace(/[<>&"]/g, '').trim(); if (!nickOk(v)) { $$('nickErr').textContent = 'Нужен ник: 2–16 символов, без оскорблений.'; return; } S.hname = v.slice(0, 16); try { saveDirty = true; } catch (e) {} nb.hidden = true; S.paused = nbPaused; try { toast('Ник сохранён: <b>' + S.hname + '</b>. Ты в Рейтинге сил!', '#ffd36a'); } catch (e) {} send(true); });
-  setInterval(function () { var w = $$('welcome'), c = $$('create'); if (R.terms === TERMS_V && !S.hname && nb.hidden && w && w.hidden && c && c.hidden && !window.__noNickAsk) { nbPaused = S.paused; S.paused = true; nb.hidden = false; try { $$('nickIn').focus(); } catch (e) {} } }, 3000);
+  document.addEventListener('sunset-play-started', function () {
+    if (!saveReady || S.hname || R.terms !== TERMS_V || !nb.hidden || window.__noNickAsk) return;
+    nbPaused = S.paused; S.paused = true; nb.hidden = false;
+    try { $$('nickIn').focus(); } catch (e) {}
+  });
 
   /* рейтинг */
   var rb = document.createElement('div'); rb.id = 'rankBox'; rb.hidden = true;
