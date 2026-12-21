@@ -3218,7 +3218,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function updateHud(dt) {
     hpFill.style.height = (S.hp / S.maxHp * 100).toFixed(1) + '%'; mpFill.style.height = (S.mp / S.maxMp * 100).toFixed(1) + '%';
-    hpTxt.textContent = Math.ceil(S.hp) + ' / ' + S.maxHp; mpTxt.textContent = Math.floor(S.mp) + ' / ' + S.maxMp;
+    hpTxt.textContent = isMobile ? shortNum(String(Math.ceil(S.hp))) : Math.ceil(S.hp) + ' / ' + S.maxHp;
+    mpTxt.textContent = isMobile ? shortNum(String(Math.floor(S.mp))) : Math.floor(S.mp) + ' / ' + S.maxMp;
     xpFill.style.width = (S.xp / xpNeed() * 100).toFixed(1) + '%'; lvlTxt.textContent = className() + ' · ур. ' + S.level + ' · ' + S.xp + ' / ' + xpNeed();
     updateSkillBar();
     var t = player.target || input.hover;
@@ -5542,6 +5543,45 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       (function (s) { b.addEventListener('click', function () { useSkill(s); }); })(s);
     }
   })();
+  function phoneSkills() {
+    var row = $('skBottom'), body = document.body;
+    var compact = matchMedia('(pointer: coarse), (max-width: 700px)').matches &&
+      !body.classList.contains('all-skill-panels') && !body.classList.contains('layEdit');
+    var next = $('skPageBtn');
+    if (!compact) {
+      if (!next) return;
+      next.remove();
+      row.classList.remove('paged');
+      skBtns.forEach(function (b,i) {
+        b.classList.remove('otherPage');
+        $(['skBottom','skTop','skLeft','skRight'][Math.floor(i/10)]).appendChild(b);
+      });
+      return;
+    }
+    if (!next) {
+      row.classList.add('paged');
+      skBtns.forEach(function (b) { row.appendChild(b); });
+      next = document.createElement('button');
+      next.id = 'skPageBtn'; next.type = 'button'; next.className = 'skill';
+      next.onclick = function () { skPage++; phoneSkills(); };
+      row.appendChild(next);
+    }
+    var width = row.clientWidth || innerWidth - 110;
+    var count = Math.min(40, S.slotMax || 1);
+    var capacity = Math.max(2, Math.floor((width + 3) / 41));
+    var size = count <= capacity ? count : capacity - 1;
+    var pages = Math.ceil(count / size);
+    skPage %= pages;
+    var cells = size + (pages > 1 ? 1 : 0);
+    row.style.setProperty('--phoneSkill', Math.min(46, Math.floor((width+3)/cells)-3) + 'px');
+    skBtns.forEach(function (b,i) { b.classList.toggle('otherPage', Math.floor(i/size) !== skPage); });
+    next.hidden = pages === 1;
+    next.textContent = (skPage+1) + '/' + pages + ' ›';
+    next.setAttribute('aria-label','Следующая панель навыков, сейчас ' + (skPage+1) + ' из ' + pages);
+  }
+  window.addEventListener('resize', phoneSkills);
+  new MutationObserver(phoneSkills).observe(document.body,{attributes:true,attributeFilter:['class']});
+  if (window.ResizeObserver) new ResizeObserver(phoneSkills).observe($('skBottom'));
   function renderSkillBar() {
     for (var s = 0; s < 40; s++) {
       var id = S.bar[s], b = skBtns[s], g = Math.floor(s / 10), k = s % 10; b.hidden = s >= S.slotMax;
@@ -5550,7 +5590,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var def = skDef(id); b.classList.remove('empty'); b.style.color = '#f7f0e0'; b.style.borderColor = skHex(def.col); b.style.boxShadow = skFrame(def).replace(/^.*?;color:#f7f0e0;/, '').replace(/^box-shadow:|;$/g, ''); b.style.background = 'radial-gradient(circle, ' + skHex(def.col) + '40 0%, rgba(0,0,0,.65) 78%)'; b.setAttribute('aria-label', def.name); b.title = def.name;
       b.innerHTML = skIcon(def, 'currentColor') + '<span class="key">' + key + '</span>' + (autoCombat() && !S.noAuto[id] && skDef(id).shape !== 'dash' ? '<span class="au">A</span>' : '') + (def.mp ? '<span class="cost">' + skMpOf(def) + '</span>' : '') + '<i class="cd"></i>';
     }
-    var pb = $('skPageBtn'); if (pb) pb.innerHTML = '▤ ' + (skPage + 1) + '/4';
+    phoneSkills();
     var ab = $('b-auto'); if (ab) { ab.textContent = 'Авто: ' + (S.autoM ? 'вкл' : 'выкл'); ab.classList.toggle('go', !!S.autoM); }
   }
   function updateSkillBar() {
@@ -10235,18 +10275,32 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var fb = $('b-full'); if (!fb) return;
     var de = document.documentElement;
     var rq = de.requestFullscreen || de.webkitRequestFullscreen;
-    if (!rq) { fb.style.display = 'none'; return; }
+    var limited = !rq || document.fullscreenEnabled === false || document.webkitFullscreenEnabled === false;
+    function screenLabel() {
+      fb.dataset.limited = 1; var label = document.body.classList.contains('battleView') ? 'Вернуть интерфейс' : 'Больше обзора';
+      ['wFull','mFull'].forEach(function(id){ if ($(id)) $(id).textContent = '⛶ ' + label; });
+      var quick = $('hudQuick-full');
+      if (quick) { quick.lastElementChild.textContent = label; quick.title = label; }
+      fb.setAttribute('aria-label', label);
+    }
+    function battleView() {
+      limited = true;
+      document.body.classList.toggle('battleView');
+      screenLabel();
+    }
+    if (limited) screenLabel();
     function clearResume(){if(document.fullscreenElement||document.webkitFullscreenElement){var resume=document.getElementById('resumeFullscreen');if(resume)resume.remove();}}
     document.addEventListener('fullscreenchange',clearResume);document.addEventListener('webkitfullscreenchange',clearResume);
     fb.addEventListener('click', function () {
       var on = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!on && limited) return battleView();
       try {
         if (on) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
         else {
           var r = rq.call(de);
-          if (r && r.then) r.then(function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (x) {} }, function () { toast('Браузер не разрешает полный экран внутри чата. Откройте игру по ссылке отдельно', '#ffb0a0'); });
+          if (r && r.then) r.then(function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (x) {} }, battleView);
         }
-      } catch (x) { toast('Полный экран недоступен', '#ffb0a0'); }
+      } catch (x) { if (!on) battleView(); }
     });
   })();
   setTimeout(function () { var h = $('hint'); if (h) h.classList.add('gone'); }, 20000);
@@ -10410,7 +10464,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var cb = $('wAutoFs'), on = true; try { on = localStorage.getItem('sunset-autofs') !== '0'; } catch (e) {}
       if (cb) { cb.checked = on; cb.addEventListener('change', function () { try { localStorage.setItem('sunset-autofs', cb.checked ? '1' : '0'); } catch (e) {} }); }
       /* браузер разрешает полный экран только по жесту игрока: берём первое нажатие «Начать путь» */
-      ['wStart', 'wRStart'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { if (cb && !cb.checked) return; var f = $('b-full'); if (f && !document.fullscreenElement && !document.webkitFullscreenElement) f.click(); }, true); });
+      ['wStart', 'wRStart'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { if (cb && !cb.checked) return; var f = $('b-full'); if (f && !f.dataset.limited && !document.fullscreenElement && !document.webkitFullscreenElement) f.click(); }, true); });
     })();
     $('wFull').addEventListener('click', function () { var f = $('b-full'); if (f) f.click(); });
     var armed = false; $('wNew').addEventListener('click', function () { if (!armed) { armed = true; $('wNew').textContent = 'Точно? Прогресс будет удалён. Нажмите ещё раз'; setTimeout(function () { armed = false; $('wNew').textContent = 'Начать заново'; }, 4000); return; } noSave = true; var beforeNew = progressRead(SAVE_KEY); if (beforeNew) keepRecovery(beforeNew); progressDelete(SAVE_KEY, function () { location.reload(); }); });
