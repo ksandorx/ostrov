@@ -426,7 +426,7 @@
   function genBiome(depth) {
     var idx = (depth - 1) % BIOMES.length, base = BIOMES[idx], seed = depth * 9301 + 49297;
     function rr() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
-    var dh = (rr() - 0.5) * 0.5, ds = 0.85 + rr() * 0.3, dl = 0.92 + rr() * 0.16;
+    var dh = (rr() - 0.5) * (base.kind === "cave" ? .065 : .105), ds = 0.84 + rr() * 0.16, dl = 0.92 + rr() * 0.16;
     var b = {}; for (var k in base) b[k] = base[k];
     ['envA', 'envB'].forEach(function (f) { var e = base[f], r = {}; for (var k in e) { var v = e[k]; if (v && v.isColor) { var o = {}; v.getHSL(o); r[k] = new THREE.Color().setHSL((o.h + dh + 1) % 1, Math.max(0, Math.min(1, o.s * ds)), Math.max(0, Math.min(1, o.l * dl))); } else r[k] = v && v.isVector3 ? v.clone() : v; } b[f] = r; });
     ['pal', 'liquid', 'mote', 'gob'].forEach(function (f) { if (base[f]) b[f] = shiftTree(base[f], dh, ds, dl, f); });
@@ -555,7 +555,11 @@
       var u=x/n, v=y/n, a=u*6.283185, b=v*6.283185;
       var d=Math.sin(3*a+Math.sin(2*b))+Math.sin(4*b+Math.cos(5*a))+Math.cos(7*a-5*b);
       var grain=rng()-.5, l=207+d*10+grain*35, i=4*(y*n+x);
-      if(kind==='ripples'){
+      if(kind==='strata'){
+        var seam=Math.abs(Math.sin(2*a+3*b+.64*d+.38*Math.cos(4*a-b)));
+        var vein=Math.abs(Math.sin(4*a-b+.56*d));
+        l=166+12*d+grain*35-58*Math.exp(-14*seam)-30*Math.exp(-17*vein)+19*Math.exp(-20*Math.abs(seam-.16));
+      } else if(kind==='ripples'){
         var bendA=2*Math.sin(2*a+b)+1.2*Math.sin(3*b-a);
         l=128+38*Math.sin(5*b+bendA)+29*Math.cos(9*b+2*a+bendA*2)+20*Math.sin(14*b-a*3+d)+12*Math.cos(19*b+4*a+d);
       } else if(kind==='wood'){
@@ -645,11 +649,11 @@
     }
     [stem,caps].forEach(function(mesh){mesh.count=count;mesh.receiveShadow=true;mesh.userData.gk='cover';W(mesh);});
   }
-  function animateLiquid(material,water,cave){
+  function animateLiquid(material,cave){
     var tick={value:0};
     var shoreLimit=P.b.kind==='island' && !P.world ? HALF : 10000;
     material.userData.waveTime=tick;
-    material.customProgramCacheKey=function(){return 'waves-'+water+'-'+cave;};
+    material.customProgramCacheKey=function(){return 'waves-'+cave;};
     material.onBeforeCompile=function(shader){
       shader.uniforms.waveTime=tick;
       var header='uniform float waveTime; varying vec2 lakeXZ;\n';
@@ -658,7 +662,7 @@
         'lakeXZ=position.xz;',
         'transformed.y += '+(cave?'0.06':'0.12')+'*(sin(position.x*.35+waveTime*1.2)+.8*sin(position.z*.28+waveTime*.9)+.4*sin((position.x+position.z)*.6+waveTime*1.7));'
       ].join('\n'));
-      if(!water)return;
+      
       shader.uniforms.windTile={value:surfaceMap('ripples')};
       shader.uniforms.shoreLimit={value:shoreLimit};
       shader.fragmentShader=header+'uniform sampler2D windTile; uniform float shoreLimit;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',[
@@ -675,8 +679,9 @@
         '#include <envmap_fragment>',
         'float horizon=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);',
         'vec3 skyTint=vec3(.62,.85,.96)*(.08+dot(outgoingLight,vec3(.25,.55,.20)));',
+        cave ? 'outgoingLight=outgoingLight*(.86+.15*(rippleC+rippleA)*distanceFade)+skyTint*(.06+.31*horizon);' :
         'outgoingLight=mix(outgoingLight*vec3(.49,.81,.94)*(.89+.13*(rippleC+rippleA)*distanceFade),skyTint,.08+.74*horizon);',
-        'outgoingLight+=skyTint*.49*smoothstep(.57,1.32,rippleA+rippleB)*distanceFade;'
+        'outgoingLight+=skyTint*.28*smoothstep(.57,1.32,rippleA+rippleB)*distanceFade;'
       ].join('\n'));
     };
   }
@@ -980,7 +985,10 @@
     var tex=track(new THREE.CanvasTexture(canvas));tex.wrapS=tex.wrapT=THREE.RepeatWrapping;if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;
   }
   var meadowTiles;
-  function meadowMaterial(mat) {
+  function terrainMaterial(mat, meadow) {
+    var ice=P.b.id==='ice', hot=P.b.id==='lava';
+    var gate=ARENA_REQ ? Math.min(1,Math.log2(1+(ARENA_REQ.dif||1))/6.66) : 0;
+    var torment=!gate && P.b.id==='crypt' && typeof window.tormLv==='function' ? Math.min(1,Math.log2(1+window.tormLv())/6) : 0;
     if (!meadowTiles) meadowTiles = new Promise(function(resolve,reject){
       var img = new Image();
       img.onload = function(){
@@ -1001,20 +1009,36 @@
     mat.addEventListener('dispose',function(){disposed=true;});
     meadowTiles.then(function(tiles){
       if(disposed) return;
-      mat.customProgramCacheKey=function(){return 'meadow-v1';};
+      mat.customProgramCacheKey=function(){return 'land-v2-'+meadow;};
       mat.onBeforeCompile=function(shader){
-        shader.uniforms.meadowGrass={value:tiles[0]};
+        shader.uniforms.meadowGrass={value:meadow?tiles[0]:surfaceMap('strata')};
+        shader.uniforms.landTone={value:new THREE.Vector3(gate,torment,ice?1:hot?-1:0)};
         shader.uniforms.meadowDirt={value:tiles[1]};
         shader.vertexShader='attribute vec2 landMask; varying vec2 vLand;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLand=landMask;');
-        shader.fragmentShader='uniform sampler2D meadowGrass, meadowDirt; varying vec2 vLand;\n'+shader.fragmentShader.replace('#include <color_fragment>',[
+        shader.fragmentShader='uniform vec3 landTone; uniform sampler2D meadowGrass, meadowDirt; varying vec2 vLand;\n'+shader.fragmentShader.replace('#include <color_fragment>',[
           '#include <color_fragment>',
           'vec3 grass=texture2D(meadowGrass,vUv*1.65,0.34).rgb;',
           'vec3 soil=mapTexelToLinear(texture2D(meadowDirt,vUv*1.65)).rgb;',
           'float path=smoothstep(.20,.86,vLand.y+(.46-grass.g)*.42);',
+        ].concat(meadow ? [
           'vec3 turf=mix(vec3(.048,.127,.053),vec3(.139,.211,.072),clamp(vColor.g*7.0-.12,0.,1.));',
           'turf*=.435+1.18*grass.g;',
-          'diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,mix(soil*.67,vec3(.28,.155,.078),.34),path)*(.82+vColor.g*1.55),vLand.x);'
-        ].join('\n'));
+          'diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,mix(soil*.67,vec3(.28,.155,.078),.34),path)*(.82+vColor.g*1.55),clamp(vLand.x,0.,1.));'
+        ] : [
+          'float rock=grass.r;',
+          'float grain=clamp(dot(soil,vec3(.38,.47,.15))*3.6,.0,1.);',
+          'float wear=path*vLand.x;',
+          'float textureGain=mix(.47+.80*rock+.29*grain,.76+.64*grain,wear);',
+          'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.28,.55,.17))),.24)*textureGain;',
+          'diffuseColor.rgb+=vec3(.052,.031,.016)*wear*grain;',
+          'diffuseColor.rgb+=max(landTone.z,0.)*vec3(.035,.065,.09)*smoothstep(.59,.9,rock);',
+          'diffuseColor.rgb+=max(-landTone.z,0.)*vec3(.17,.032,.006)*(1.-smoothstep(.23,.42,rock));'
+        ],[
+          'float scar=(1.-smoothstep(.28,.6,grass.r))*landTone.x;',
+          'diffuseColor.rgb*=1.-.16*landTone.x-.10*landTone.y;',
+          'diffuseColor.rgb+=vec3(.12,.019,.01)*scar+vec3(.049,.012,.042)*landTone.y*soil.r;'
+        ]).join('\n'));
+        if(!meadow) shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb=gl_FragColor.rgb/(1.+.65*max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b)))+vec3(.026,.023,.022)*(.5+rock);\n#include <tonemapping_fragment>');
       };
       mat.needsUpdate=true;
     },function(){meadowTiles=null;});
@@ -1047,7 +1071,7 @@
     }
     g.computeVertexNormals(); tp = g.attributes.position;
     var tcol = new Float32Array(tp.count * 3);
-    var land = b.cover && b.cover.kind==='grass' ? new Float32Array(tp.count*2) : null;
+    var meadow=b.cover && b.cover.kind==='grass', land=new Float32Array(tp.count*2);
     var cBed = C(pal.bed), cWet = C(pal.wet), cShore = C(pal.shore), cA = C(pal.a), cB = C(pal.b), cRock = C(pal.rock), cPeak = C(pal.peak), cRoad = C(pal.road), cTmp = new THREE.Color();
     var normals = g.attributes.normal;
     var lv = P.liqLevel, hasLiq = lv > -50, mineCol = C(0x6f6256);
@@ -1064,7 +1088,7 @@
       if (cy > pal.rockAt) cTmp.lerp(cRock, sstep(pal.rockAt, pal.rockAt + 1.0, cy));
       if (cy > pal.peakAt) cTmp.lerp(cPeak, sstep(pal.peakAt, pal.peakAt + 1.0, cy));
       if (cy > 0.8 && normals.getY(ti) < 0.8) cTmp.lerp(cRock, sstep(0.8, 0.62, normals.getY(ti)) * (pal.slopeK === undefined ? 1 : pal.slopeK));
-      if (!hasLiq || cy > lv + 0.7) { var rd = roadDist(cx, cz); if (rd < 2.6) cTmp.lerp(cRoad, 0.65 * sstep(2.6, 1.3, rd)); }
+      var rd=100; if (!hasLiq || cy > lv + 0.7) { rd = roadDist(cx, cz); if (rd < 2.6) cTmp.lerp(cRoad, 0.65 * sstep(2.6, 1.3, rd)); }
       cTmp.offsetHSL(0, 0, jit);
       if(land){
         land[2*ti]=(hasLiq?sstep(lv+.72,lv+1.18,cy):1)*sstep(.62,.92,normals.getY(ti))*sstep(pal.rockAt+.8,pal.rockAt,cy);
@@ -1077,7 +1101,7 @@
     var soilTex = terrainDetail(Math.max(8, Math.round(HALF / 2.8)));
     var mat = new THREE.MeshStandardMaterial({ vertexColors: true, map:soilTex, flatShading: false, roughness: 0.95, metalness: 0 });
     var terrain = new THREE.Mesh(g, mat);
-    if(land){g.setAttribute('landMask',new THREE.BufferAttribute(land,2));meadowMaterial(mat);}
+    if(land){g.setAttribute('landMask',new THREE.BufferAttribute(land,2));terrainMaterial(mat,!!meadow);}
     terrain.receiveShadow = true; terrain.castShadow = !isMobile && !document.body.classList.contains('lite');
     track(g); track(mat); W(terrain);
   }
@@ -1087,7 +1111,11 @@
     var seg = isMobile ? Math.round(L.seg * 0.7) : L.seg;
     var g = new THREE.PlaneGeometry(L.size, L.size, seg, seg); g.rotateX(-Math.PI / 2);
     liquidMat = new THREE.MeshPhongMaterial({ color: L.color, specular: L.spec, shininess: 75, flatShading: false, transparent: true, opacity: L.op, emissive: L.emis || 0x000000 });
-    animateLiquid(liquidMat,!L.emis,P.b.kind==='cave');
+    if(L.emis){
+      liquidMat.emissive.multiplyScalar(P.b.id==='lava'?.72:.29);
+
+    }
+    animateLiquid(liquidMat,P.b.kind==='cave');
     liquidMesh = new THREE.Mesh(g, liquidMat); liquidMesh.position.y = L.level; liquidMesh.userData.cave = P.b.kind === 'cave';
     track(g); track(liquidMat); W(liquidMesh);
   }
@@ -1784,9 +1812,19 @@
     tmpV.lerpVectors(A.dir, B.dir, m).normalize(); sunDirNow.copy(tmpV); skyUniforms.sunDir.value.copy(tmpV);
     sun.color.lerpColors(A.light, B.light, m); sun.intensity = lerp(A.lightI, B.lightI, m);
     hemi.color.lerpColors(A.hemiS, B.hemiS, m); hemi.groundColor.lerpColors(A.hemiG, B.hemiG, m); hemi.intensity = lerp(A.hemiI, B.hemiI, m);
+    if(P.b.kind==='cave'){
+      hemi.color.addScalar(.16);
+      hemi.groundColor.addScalar(.12);
+      hemi.intensity=Math.max(.96,hemi.intensity);
+    }
     scene.fog.color.copy(skyUniforms.horizon.value).lerp(hemi.color, 0.18);
     scene.fog.density = Math.min(0.006, lerp(A.fog, B.fog, m) * 0.4);
-    if (liquidMat) { liquidMat.color.lerpColors(A.liq, B.liq, m); liquidMat.specular.lerpColors(A.spec, B.spec, m); }
+    if (liquidMat) { liquidMat.color.lerpColors(A.liq, B.liq, m); liquidMat.specular.lerpColors(A.spec, B.spec, m);
+      if(liquidMesh.userData.cave){
+        liquidMat.color.multiplyScalar(.51);
+        liquidMat.specular.multiplyScalar(.16);
+      }
+    }
     starMat.opacity = lerp(A.stars, B.stars, m) * sstep(0.35, 1, m);
     cloudTmp.lerpColors(A.cloud, B.cloud, m);
     for (var i = 0; i < cloudBlobs.length; i++) cloudBlobs[i].material.color.copy(cloudTmp).multiplyScalar(cloudBlobs[i].userData.shade);
