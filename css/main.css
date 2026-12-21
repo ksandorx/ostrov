@@ -995,3 +995,5 @@ body #stage #targetbar .tbar{height:5px}
  body #arenaExitBtn{right:calc(52px + env(safe-area-inset-right,0px));top:calc(5px + env(safe-area-inset-top,0px))}
  body.inarena.all-skill-panels:not(.layEdit) #stage #skTop{top:calc(75px + env(safe-area-inset-top,0px))}
 }
+
+body.noNotices #stage #toasts,body.noNotices.layEdit #toasts,body.noNotices .loot-notice-setting{display:none!important}
