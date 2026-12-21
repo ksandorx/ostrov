@@ -243,7 +243,8 @@ body.lite *:not(canvas), body.lite *::before, body.lite *::after { backdrop-filt
 .selacts .btn { font-size: 14px; padding: 8px 14px; }
 .cmp td:nth-child(3) { text-align: right; font-size: 12px; } .cmp .eq { color: var(--ink-soft); }
 .setb { margin: 0 0 8px; font-size: 12px; color: var(--ink-soft); line-height: 1.5; } .setb .sn { color: #4be06a; font-weight: 600; } .setb .on { color: #4be06a; }
-.dtag { position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 4px; background: rgba(8,6,4,.72); border: 1px solid var(--rc, #fff); color: var(--rc, #fff); font: 600 12px var(--font-body); white-space: nowrap; pointer-events: auto; cursor: pointer; text-shadow: 0 1px 3px #000; will-change: transform; }
+/* Wait for placeTag to project new drops before showing them. */
+.dtag { visibility: hidden; position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 4px; background: rgba(8,6,4,.72); border: 1px solid var(--rc, #fff); color: var(--rc, #fff); font: 600 12px var(--font-body); white-space: nowrap; pointer-events: auto; cursor: pointer; text-shadow: 0 1px 3px #000; will-change: transform; }
 .dtag.gold { background: rgba(54,35,8,.86); font-weight: 700; box-shadow: 0 0 10px rgba(255,200,80,.35); }
 #confirm { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.6); }
 #confirm .cbox { width: min(88vw, 380px); padding: 20px; text-align: center; border-radius: 14px; background: #1c1612; border: 1px solid #6a4a2a; box-shadow: 0 12px 40px #000; }
