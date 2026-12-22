@@ -991,3 +991,10 @@ body #stage #targetbar .tbar{height:5px}
 }
 
 body.noNotices #stage #toasts,body.noNotices.layEdit #toasts,body.noNotices .loot-notice-setting{display:none!important}
+
+body .laybar:not(.layExpanded) > .layShortcuts { display:flex !important; }
+.layShortcuts { width:100%; display:flex; gap:4px; }
+.layShortcuts select { flex:1; min-width:0; color:#f1e4c8; background:#302019; border:1px solid #b98c4b; border-radius:5px; font:inherit; }
+.layShortcuts .btn { min-height:30px; padding:2px 6px; font:inherit; }
+.layShortcuts [hidden] {display:none!important}
+body.creating .lay-dup,body:has(#welcome:not([hidden])) .lay-dup,body:has(#create:not([hidden])) .lay-dup {display:none!important}

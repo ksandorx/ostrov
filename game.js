@@ -9170,18 +9170,30 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function save() { try { localStorage.setItem(LK, JSON.stringify(L)); } catch (e) {} }
     var DK = 'sunset-dups-v1', DUPS = null;
     try { DUPS = JSON.parse(localStorage.getItem(DK)); } catch (e) {}
-    if (!Array.isArray(DUPS)) { DUPS = [{ id: 'dupA', src: 'b-full' }]; if (!L.dupA) L.dupA = { x: 0, y: 0, s: 1 }; }
+    if (!Array.isArray(DUPS)) DUPS = [];
     function saveDups() { try { localStorage.setItem(DK, JSON.stringify(DUPS)); } catch (e) {} }
     function srcName(id) { for (var i = 0; i < T.length; i++) if (T[i][0] === id) return T[i][1]; return id; }
     function makeDup(d) {
-      var src = $(d.src); if (!src) return;
+      var auto = d.src === 'layout-auto-all';
+      var src = $(d.src); if (!src && !auto) return;
+      var label = auto ? 'Авто всё' : src.title || srcName(d.src);
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn lay-dup'; b.id = d.id;
       b.style.cssText = 'position:fixed;right:58px;top:212px;z-index:40;padding:5px 9px;font-size:12px;border-radius:5px;pointer-events:auto';
-      function sync() { b.innerHTML = src.innerHTML.replace(/ id="[^"]*"/g, ''); b.setAttribute('aria-label', src.getAttribute('aria-label') || ''); }
-      sync(); try { new MutationObserver(sync).observe(src, { childList: true, subtree: true, characterData: true }); } catch (e) {}
-      b.addEventListener('click', function () { src.click(); });
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      b.textContent = auto ? 'А' : d.src === 'b-full' ? '⛶' : src.textContent;
+      b.addEventListener('click', function () {
+        if (!auto) return src.click();
+        sfxInit();
+        if (AP.on) apToggle();
+        else {
+          apRender();
+          var runAll = $('apPop').querySelector('[data-ap="all"]');
+          if (runAll) runAll.click();
+        }
+      });
       document.body.appendChild(b);
-      T.push([d.id, 'Копия «' + srcName(d.src).replace(/^Кнопка «|»$/g, '') + '»', function () { return b; }, false, d.src]);
+      T.push([d.id, 'Копия «' + label.replace(/^Кнопка «|»$/g, '') + '»', function () { return b; }, false, d.src]);
     }
     DUPS.forEach(makeDup);
     applyAll();
@@ -9213,6 +9225,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     resetLayout.style.gridColumn = '1 / 3';
     compact.appendChild(resetLayout); compact.appendChild(fpsColor);
     bar.insertBefore(compact, bar.children[1]);
+    var shortcutRow = document.createElement('div');
+    shortcutRow.className = 'layShortcuts';
+    shortcutRow.innerHTML = '<select aria-label="Кнопка для игрового поля"></select><button type="button" class="btn" aria-label="Добавить кнопку" title="Добавить кнопку">+</button><button type="button" class="btn" data-l="ddel" hidden>Удалить</button>';
+    var picker = shortcutRow.querySelector('select');
+    [['', 'Выбрать кнопку'], ['b-full', '⛶ Во весь экран'], ['layout-auto-all', 'А Авто всё']]
+      .concat(shortcuts.filter(function (item) { return !['layout','full'].includes(item[0]); })
+        .map(function (item) { return ['hudQuick-' + item[0], item[2]]; }))
+      .forEach(function (item) { picker.add(new Option(item[1], item[0])); });
+    bar.insertBefore(shortcutRow, bar.querySelector('[data-l="done"]'));
+    shortcutRow.querySelector('button').onclick = function () {
+      if (!picker.value) return picker.focus();
+      snap();
+      var copy = {id:'dup' + Date.now().toString(36), src:picker.value};
+      DUPS.push(copy);
+      makeDup(copy);
+      L[copy.id] = {x:-24 * ((DUPS.length-1)%4), y:38 * (Math.floor((DUPS.length-1)/4)%4), s:1};
+      apply(copy.id);
+      saveDups();
+      save();
+      mark(true);
+      setSel(copy.id);
+    };
     T.push(['layoutEditor', 'Окно расположения', function () { return bar; }, true]);
     var title = bar.querySelector('#layName');
     title.tabIndex = 0;
@@ -9353,7 +9387,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       SEL = ids.slice(); sel = SEL.length ? SEL[SEL.length - 1] : '';
       T.forEach(function (t) { var e = t[2](); if (e) e.classList.toggle('laysel', SEL.indexOf(t[0]) >= 0); });
       var nm = ''; T.forEach(function (t) { if (t[0] === sel) nm = t[1]; });
-      $('layName').textContent = SEL.length > 1 ? 'Выбрано элементов: ' + SEL.length : nm || 'Выбери элемент'; syncSl();
+      $('layName').textContent = SEL.length > 1 ? 'Выбрано элементов: ' + SEL.length : nm || 'Выбери элемент'; shortcutRow.querySelector('[data-l=ddel]').hidden = !DUPS.some(function (d) { return d.id === sel; }); syncSl();
     }
     function curO() { return L[sel]; }
     var SK = 'sunset-layout-slots-v1';
@@ -9460,7 +9494,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var k2 = -1, i3; for (i3 = 0; i3 < DUPS.length; i3++) if (DUPS[i3].id === sel) k2 = i3;
         if (k2 < 0) { b.textContent = 'Выбери копию'; setTimeout(function () { b.textContent = 'Удалить копию'; }, 1300); return; }
         var rm = $(sel); if (rm) rm.remove(); for (i3 = 0; i3 < T.length; i3++) if (T[i3][0] === sel) { T.splice(i3, 1); break; }
-        delete L[sel]; DUPS.splice(k2, 1); saveDups(); save(); setSel('');
+        delete L[sel]; DUPS.splice(k2, 1); saveDups(); save(); mark(true); setSel('');
       }
       else if (a === 'sv') { var sl = slots(); sl[$('laySlot').value] = JSON.parse(JSON.stringify(L)); try { localStorage.setItem(SK, JSON.stringify(sl)); } catch (x) {} b.textContent = '✓'; setTimeout(function () { b.textContent = '💾'; }, 1200); }
       else if (a === 'ld') { var sl2 = slots(), v = sl2[$('laySlot').value]; if (!v) { b.textContent = 'Слот пуст'; setTimeout(function () { b.textContent = 'Загрузить'; }, 1200); return; } L = JSON.parse(JSON.stringify(v)); save(); applyAll(); syncSl(); }
