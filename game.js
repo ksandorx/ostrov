@@ -2277,6 +2277,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function saveCharacterList(a){ progressSetting(CHAR_LIST_KEY, JSON.stringify(a.slice(0,10))); }
   
   try { if (activeCharacter === 1 && !localStorage.getItem(SAVE_KEY)) { var liveSave = localStorage.getItem(GAME_MODE === 'travel' ? 'sunset-travel-v1' : 'sunset-deep-mine-v1'); if (liveSave) localStorage.setItem(SAVE_KEY, liveSave); } } catch (previewCopyError) {}
+  var runGeneration=0, pendingRebirth=false;
+  function generation(d){return d && Number.isSafeInteger(d.generation) && d.generation>0 ? d.generation : 0;}
+  function compareRuns(a,b){return generation(a)-generation(b) || saveScore(a)-saveScore(b);}
   function saveScore(d) { if (!d || d.v !== 1 || !d.S || !d.S.eq) return -1; return Math.max(1, +d.S.level || 1) * 1000000000 + Math.max(0, +d.S.kills || 0) * 100000 + Math.max(1, +d.depth || 1) * 100; }
   // Запасное хранилище для WebView. Слоты и формат сохранения остаются прежними.
   var progressDB, progressMemory = Object.create(null);
@@ -2378,8 +2381,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         return readCloudSave(key, meta).then(function (raw) {
           if (finished || slotKey !== SAVE_KEY) return;
           var local = newestProgress(slotKey);
-          if (raw && localProgress(slotKey) !== 'reset' && (!local || saveScore(JSON.parse(raw)) > saveScore(JSON.parse(local))
-              || (saveScore(JSON.parse(raw)) === saveScore(JSON.parse(local)) && JSON.parse(raw).savedAt > JSON.parse(local).savedAt))) {
+          if (raw && localProgress(slotKey) !== 'reset' && (!local || compareRuns(JSON.parse(raw),JSON.parse(local)) > 0
+              || (compareRuns(JSON.parse(raw),JSON.parse(local)) === 0 && JSON.parse(raw).savedAt > JSON.parse(local).savedAt))) {
             progressMemory[slotKey] = raw;
             try { localStorage.setItem(slotKey, raw); } catch (e) {}
             progressBackup(slotKey, raw);
@@ -2408,8 +2411,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     cloudJob = cloudGet([key]).then(function (values) {
       var previous = cloudManifest(values[key]), data = JSON.parse(raw);
       var score = saveScore(data), savedAt = +data.savedAt || 0;
-      if (previous && (previous.score > score ||
-          (previous.score === score && previous.savedAt >= savedAt))) return;
+      if (previous && (generation(previous)>generation(data) || (generation(previous)===generation(data) && (previous.score > score ||
+          (previous.score === score && previous.savedAt >= savedAt))))) return;
       var bank = previous && previous.bank === 'a' ? 'b' : 'a';
       var bytes = encodeURIComponent(raw).replace(/%([0-9A-F]{2})/g, function (_, hex) { return String.fromCharCode(parseInt(hex,16)); });
       var encoded = btoa(bytes), count = Math.ceil(encoded.length / CLOUD_CHUNK);
@@ -2418,7 +2421,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       for (var i = 0; i < count; i++) (function (index) {
         chain = chain.then(function () { return cloudPut(key + '-' + bank + '-' + index, tag + ':' + encoded.slice(index * CLOUD_CHUNK, (index + 1) * CLOUD_CHUNK)); });
       })(i);
-      var meta = { bank: bank, tag: tag, count: count, length: raw.length, score: score, savedAt: savedAt, name: String(data.S.hname || '').slice(0, 40) };
+      var meta = { generation:generation(data), bank: bank, tag: tag, count: count, length: raw.length, score: score, savedAt: savedAt, name: String(data.S.hname || '').slice(0, 40) };
       return chain.then(function () { return cloudGet([key]); }).then(function (current) {
         if (current[key] !== values[key]) throw new Error('VK save changed during upload');
         return cloudPut(key, JSON.stringify(meta)).then(function () {
@@ -2443,7 +2446,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var local = localProgress(key), backup = progressMemory[key];
     if (local === 'reset') return null;
     if (!validProgress(local)) return validProgress(backup) ? backup : null;
-    if (validProgress(backup) && (+JSON.parse(backup).savedAt || 0) > (+JSON.parse(local).savedAt || 0)) return backup;
+    if (validProgress(backup)) {
+      var b=JSON.parse(backup), l=JSON.parse(local);
+      if(generation(b)>generation(l) || (generation(b)===generation(l) && (+b.savedAt||0)>(+l.savedAt||0)))return backup;
+    }
     return local;
   }
   function progressSetting(key, value, done) {
@@ -2526,19 +2532,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       };
     } catch (e) { finish(); }
   }
-  function keepRecovery(raw) { try { var d = JSON.parse(raw), old = JSON.parse(localStorage.getItem(SAVE_KEY + '-recovery') || 'null'); if (saveScore(d) > saveScore(old)) localStorage.setItem(SAVE_KEY + '-recovery', raw); } catch (e) {} }
+  function keepRecovery(raw) { try { var d = JSON.parse(raw), old = JSON.parse(localStorage.getItem(SAVE_KEY + '-recovery') || 'null'); if (compareRuns(d,old)>0) localStorage.setItem(SAVE_KEY + '-recovery', raw); } catch (e) {} }
   function saveGame() {
-    saveDirty = false; if (window.__noSave || !saveReady) return;
+    saveDirty = false; if (pendingRebirth || window.__noSave || !saveReady) return;
     try {
       var d = { expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
       var previousRaw = newestProgress(SAVE_KEY), previous = null;
       try { previous = JSON.parse(previousRaw || 'null'); } catch (e) {}
       if (saveScore(previous) > 0) {
-        keepRecovery(previousRaw);
+        if(generation(previous)>runGeneration)return;
+        if(!previous.rebirth)keepRecovery(previousRaw);
         var magnetUpgrade = !!d.magnetUnlocked && !(previous.S && previous.S.magnetUnlocked);
         if (!magnetUpgrade && ((+previous.S.level || 1) > (+d.level || 1) + 1 || (+previous.S.kills || 0) > (+d.kills || 0) + 15)) return;
       }
-      var raw = JSON.stringify({ v: 1, savedAt: Date.now(), depth: LV ? LV.depth : 1, S: d });
+      var raw = JSON.stringify({ v: 1, generation:runGeneration, savedAt: Date.now(), depth: LV ? LV.depth : 1, S: d });
       var key = SAVE_KEY, wroteLocal = false;
       progressMemory[key] = raw;
       try { localStorage.setItem(key, raw); wroteLocal = true; } catch (e) {}
@@ -2569,6 +2576,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var raw = newestProgress(SAVE_KEY);
       if (!raw) return 1;
       var d = JSON.parse(raw); if (!d || d.v !== 1 || !d.S || !d.S.eq) return 1;
+      runGeneration=generation(d); pendingRebirth=!!d.rebirth;
       var s = d.S; S.grayFinds = Array.isArray(s.grayFinds) ? s.grayFinds.slice(0, 3).map(Boolean) : []; S.grayCaseDone = !!s.grayCaseDone; S.prologueStage = Math.max(0, Math.min(5, s.prologueStage | 0)); S.firstCrystal = !!s.firstCrystal || S.prologueStage>=5; S.firstOutpost = !!s.firstOutpost; S.secondCrystal = !!s.secondCrystal; S.thirdCrystal=!!s.thirdCrystal; S.fourthCrystal=!!s.fourthCrystal; S.fifthCrystal=!!s.fifthCrystal; S.sixthCrystal=!!s.sixthCrystal; S.barrierActivated=!!s.barrierActivated; S.chapter2Stage=S.barrierActivated ? Math.max(0,Math.min(5,s.chapter2Stage|0)) : 0; S.magnetUnlocked = !!s.magnetUnlocked; S.magnetOn = !!s.magnetOn;
       if ((+(d.depth || 0) >= 10 || (M && M.runMax >= 10)) && !S.magnetUnlocked) { S.magnetUnlocked = true; S.magnetOn = true; saveDirty = true; }
       S.expedition = s.expedition || {anchors:{1:true},back:1,shops:{}}; S.expedition.anchors[d.depth || 1] = true; try { skMigrate(s); } catch (eM) {} S.slotMax = typeof s.slotMax === 'number' ? Math.max(3, Math.min(40, s.slotMax | 0)) : 40; SLOTS.forEach(function (k) { if (s.eq[k] && typeof s.eq[k].val === 'number') S.eq[k] = s.eq[k]; });
@@ -6701,7 +6709,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var box = document.createElement('div'); box.id = 'metaBox'; box.hidden = true;
     box.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px';
     document.body.appendChild(box);
-    var rbArm = false, rbArtChoice = null;
+    var rbArm = false, rbArtChoice = null, rbClass='';
+    box.addEventListener('change',function(e){
+      if(e.target.id!=='rbClass')return;
+      rbClass=e.target.value; rbArm=false; render();
+    });
     function fmt(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n)); }
     function render() {
       var h = '<div style="background:#1a120d;border:1px solid #8a6a3a;border-radius:12px;padding:14px;max-width:460px;width:100%;max-height:92vh;overflow:auto;color:#f2e4c8;font:14px sans-serif"><b style="font-size:16px">Тренировка</b><span style="float:right">Золото <b>' + fmt(S.gold) + '</b></span><p style="margin:6px 0;opacity:.8">Вечные улучшения: не сбрасываются при перерождении.</p>';
@@ -6718,6 +6730,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (!rbArtChoice) h += '<small style="color:#ffcf8a">Перед подтверждением выберите артефакт.</small>';
       }
 
+      if(rbGain()>0) {
+        h+='<p>Ник сохранится. Новый забег начнётся с уровня 1 на глубине 1.</p><label>Класс после перерождения <select id="rbClass" class="btn sm">';
+        h+='<option value="">Оставить текущий · '+clsTitle()+'</option>';
+        Object.keys(CLS_START).forEach(function(k){h+='<option value="'+k+'" '+(rbClass===k?'selected':'')+'>'+CLS_INFO[k].n+'</option>';});
+        h+='</select></label><p></p>';
+      }
       h += rbGain() > 0 ? '<button class="btn sm ' + (rbArm ? 'warn' : 'go') + '" data-rb="1">' + (rbArm ? 'Точно? Нажмите ещё раз' : 'Переродиться') + '</button>' : '<small>Дойдите минимум до 20 уровня.</small>';
       h += ' <button class="btn sm" data-mc="1" style="float:right">Закрыть</button></div>';
       box.innerHTML = h;
@@ -6737,11 +6755,27 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (window.__rbDone) return; window.__rbDone = true; t.disabled = true; t.textContent = 'Перерождение…';
       var gain = rbGain();
       if (!(gain > 0)) { window.__rbDone = false; rbArm = false; render(); return; }
+      var before=newestProgress(SAVE_KEY), old=before && JSON.parse(before);
+      if(generation(old)>runGeneration){toast('Забег уже изменился. Обновите игру.');return;}
+      var next=JSON.stringify({v:1,generation:runGeneration+1,rebirth:true,savedAt:Date.now(),depth:1,
+        S:{eq:{},level:1,kills:0,xp:0,gold:0,hname:S.hname,gen:S.gen,cls:rbClass||S.cls||'wanderer',
+          cls2:rbClass?'':S.cls2,autoVer:3,opt:S.opt,invAuto:S.invAuto,petV:3,pets:[],petAct:-1,petTm:[]}});
+      var priorMeta=JSON.stringify(M);
+      try {
+        if(before)keepRecovery(before);
+        localStorage.setItem(SAVE_KEY,next);
       if (rbArtChoice) { if (!Array.isArray(M.artKeeps)) M.artKeeps = []; if (M.artKeeps.indexOf(rbArtChoice) < 0) M.artKeeps.push(rbArtChoice); }
-      M.stars += gain; M.count++; M.runMax = 0; M.tor = 0; M.torRun = 0; saveMeta(); metaKeepAuto();
-      window.__noSave = true; progressDelete(SAVE_KEY, function () { hardReload('⭐ Перерождение выполнено: +' + gain + ' звёзд (всего ' + M.stars + ').'); });
+      M.stars += gain; M.count++; M.runMax = 0; M.tor = 0; M.torRun = 0; M.auto={m:!!S.autoM,opt:S.opt};
+        localStorage.setItem(META_KEY,JSON.stringify(M));
+      } catch(err){
+        M=JSON.parse(priorMeta);
+        try{if(localProgress(SAVE_KEY)===next){if(before)localStorage.setItem(SAVE_KEY,before);else localStorage.removeItem(SAVE_KEY);}}catch(ignore){}
+        window.__rbDone=false;rbArm=false;render();showSaveWarning();return;
+      }
+      progressMemory[SAVE_KEY]=next;
+      window.__noSave = true; progressBackup(SAVE_KEY,next, function () { hardReload('⭐ Перерождение выполнено: +' + gain + ' звёзд (всего ' + M.stars + ').'); });
     });
-    window.__openMeta = function () { rbArm = false; render(); box.hidden = false; };
+    window.__openMeta = function () { rbClass='';rbArtChoice=null;rbArm = false; render(); box.hidden = false; };
     var bt = document.createElement('div'); bt.className = 'crow'; bt.style.marginTop = '8px';
     bt.innerHTML = '<button class="btn sm go" type="button" id="mMeta">Тренировка и перерождение</button>';
     var md = $('mData'); if (md && md.parentNode) md.parentNode.parentNode.insertBefore(bt, md.parentNode.nextSibling);
@@ -11283,6 +11317,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     welcomeMenuToggle.addEventListener('click', function () { welcomeExtras.hidden = !welcomeExtras.hidden; welcomeMenuToggle.setAttribute('aria-expanded', welcomeExtras.hidden ? 'false' : 'true'); });
      $('wStart').addEventListener('click', function () { welcomePause(); if (fromMenu) close(); else renderCharacterGate(); }); $('wRStart').addEventListener('click', function () { if (fromMenu) { w.hidden = true; welcomePause(); S.paused = prev; } else renderCharacterGate(); });
      function bestRecovery() {
+       if(runGeneration && saveReady)return null;
        var current = null, best = null;
        try { current = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
        var keys = [SAVE_KEY + '-recovery', SAVE_KEY + '-before-share', SAVE_KEY + '-before-story', SAVE_KEY + '-before-restore', SAVE_KEY + '-bad'];
@@ -11336,7 +11371,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     enterSaved = function () { if (!w.hidden) close(); else { menuEl.hidden = true; S.paused = prePause; } };
     open(false);
     var launchURL = new URL(location.href), intent = launchURL.searchParams.get('ostrov_open');
-    if (intent) {
+    if(pendingRebirth){
+      heroPick(S.gen,S.cls||'wanderer',S.cls2);
+      grantStarterLoadout();
+      var assigned={};
+      Object.keys(starterPets).forEach(function(role){assigned[role]=petAdd(petSpIdx(starterPets[role]),0,true);});
+      petCrewSet(assigned); S.prologueStage=1;
+      pendingRebirth=false; saveGame(); close();
+      toast('Перерождение · '+clsTitle()+' · уровень 1','#ffd27b');
+    }else if (intent) {
       launchURL.searchParams.delete('ostrov_open');
       try { history.replaceState(history.state, '', launchURL.href); } catch (e) {}
       if (intent === 'play' && saveReady) close();
