@@ -1002,3 +1002,7 @@ body.creating .lay-dup,body:has(#welcome:not([hidden])) .lay-dup,body:has(#creat
 #cameraView {position:absolute;right:max(62px,calc(54px + env(safe-area-inset-right,0px)));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:64;width:42px;height:42px;padding:0;touch-action:manipulation}
 #cameraView[aria-pressed="true"] {border-color:#ffd36a;color:#ffda99}
 body:has(#welcome:not([hidden])) #cameraView,body:has(#create:not([hidden])) #cameraView {display:none!important}
+
+.quest .questGoal { grid-column:1 / -1; min-width:0; }
+.questGoal summary { cursor:pointer; padding:2px 0; }
+.questGoal #nextSlot { display:block; text-align:left; overflow-wrap:anywhere; padding:2px 0 3px 12px; }
