@@ -9182,6 +9182,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       b.title = label;
       b.setAttribute('aria-label', label);
       b.textContent = auto ? 'А' : d.src === 'b-full' ? '⛶' : src.textContent;
+      if (d.src === 'hudQuick-rank' || d.src === 'b-rank') b.textContent = '🏆';
       b.addEventListener('click', function () {
         if (!auto) return src.click();
         sfxInit();
