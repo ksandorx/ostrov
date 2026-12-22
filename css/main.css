@@ -1037,3 +1037,5 @@ body.layEdit .layGrip { z-index:99997; }
 @media(max-width:720px),(max-height:500px){
  body #stage .hud #questBox { width:clamp(136px,42vw,210px); max-width:48vw; grid-template-columns: minmax(0, .9fr) minmax(0,1.1fr); }
 }
+
+body :is(.dock .orb,.dock .xp,.hud .title,.hud .stats,#targetbar,#wldMini) { pointer-events:auto!important; touch-action:none; user-select:none; -webkit-touch-callout:none; }

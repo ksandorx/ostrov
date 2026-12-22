@@ -8103,7 +8103,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function mineStep(m, p, dt, t, slot) {
     var sp = PET_SP[p.s], tx, tz, spd, mv = false, i, d, dx, dz;
-    var sd = slot === 0 ? 1.0 : slot === 1 ? -1.3 : 2.4, bk = slot === 0 ? 1.8 : slot === 1 ? 2.6 : 2.9;
+    var sd = (slot===0?1.55:slot===1?-2:3.2), bk = (slot===0?3:slot===1?3.8:4.1) + (firstPerson ? 1 : 0);
+    var combatScale=m.mesh.scale.x;
+    if(sp.id!=='dragon')m.mesh.scale.setScalar(combatScale*.75);
     var fx = player.x - Math.sin(player.face) * bk + Math.cos(player.face) * sd, fz = player.z - Math.cos(player.face) * bk - Math.sin(player.face) * sd;
     tx = fx; tz = fz; spd = 6.5 * sp.mods[3] * (1 + S.spdB * 0.5); m.run = false;
     if (Math.hypot(m.x - player.x, m.z - player.z) > 32) { m.x = fx; m.z = fz; }
@@ -8114,7 +8116,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       for (i = 0; i < goblins.length; i++) { var g = goblins[i]; if (g.dead) continue; d = Math.hypot(g.x - m.x, g.z - m.z); if (d < bd && Math.hypot(g.x - player.x, g.z - player.z) < 16) { bd = d; tgt = g; } }
       if (tgt) {
         tx = tgt.x; tz = tgt.z; spd = 8.5 * sp.mods[3]; m.run = true;
-        if (bd < 1.9 * m.mesh.scale.x + 0.6 && m.cdA <= 0) {
+        if (bd < 1.9 * combatScale + 0.6 && m.cdA <= 0) {
           var dmg = baseDmg() * petFrac(p, 'atk'); hitGoblin(tgt, dmg, false, false); m.cdA = 1.3; m.lunge = 0.18;
           addRing(tgt.x, tgt.y, tgt.z, 0xff9ad0, 1.0, 0.25);
         }
@@ -8142,6 +8144,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (!tgt) m.face = angLerp(m.face, player.face, Math.min(1, dt * 3));
     m.y += (gY(m.x, m.z) - m.y) * Math.min(1, dt * 12);
     var lg = 0; if (m.lunge > 0) { m.lunge -= dt; lg = Math.sin(m.lunge / 0.18 * 3.14) * 0.35; }
+    m.mesh.visible = !firstPerson || Math.hypot(m.x-player.x,m.z-player.z)>1.65*combatScale;
     m.mesh.position.set(m.x + Math.sin(m.face) * lg, m.y, m.z + Math.cos(m.face) * lg); m.mesh.rotation.y = m.face; petAnim(m, dt, t, mv);
   }
   function updatePets(dt, t) {
@@ -8415,8 +8418,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (i = 0; i < l.length; i++) { g = l[i]; if (g.isHut || g.dead) continue; d = Math.hypot(g.x - player.x, g.z - player.z); if (d < bd) { bd = d; best = g; } }
     return best;
   }
-  var KB_DEF = [['inv', 'Инвентарь', 'KeyC'], ['skills', 'Навыки', 'KeyK'], ['pets', 'Питомцы', 'KeyP'], ['tame', 'Приручить всех рядом', 'KeyF'], ['ride', 'Сесть / слезть с питомца', 'KeyR'], ['loot', 'Собрать вещи', 'KeyE'], ['jump','Прыжок','Space'], ['strike','Ручная атака','KeyJ'], ['music', 'Музыка вкл/выкл', 'KeyM'], ['next', 'Следующий трек', 'KeyN'], ['ahit', 'Автоудар вкл/выкл', 'KeyQ'], ['apl', 'Авто-прохождение вкл/выкл', 'KeyG']], KB = {}, KB_KEY = 'sunset-keys-v1';
+  var KB_DEF = [['inv', 'Инвентарь', 'KeyC'], ['skills', 'Навыки', 'KeyK'], ['pets', 'Питомцы', 'KeyP'], ['tame', 'Приручить всех рядом', 'KeyF'], ['ride', 'Сесть / слезть с питомца', 'KeyR'], ['loot', 'Собрать вещи', 'KeyE'], ['jump','Прыжок','Space'], ['strike','Ручная атака','KeyQ'], ['music', 'Музыка вкл/выкл', 'KeyM'], ['next', 'Следующий трек', 'KeyN'], ['ahit', 'Автоудар вкл/выкл', 'KeyJ'], ['apl', 'Авто-прохождение вкл/выкл', 'KeyG']], KB = {}, KB_KEY = 'sunset-keys-v1';
   (function () { var sv = {}; try { sv = JSON.parse(localStorage.getItem(KB_KEY) || '{}'); } catch (e) {} if(sv.loot==='Space' && sv.jump===undefined && !Object.values(sv).includes('KeyE')) sv.loot='KeyE';
+  if ((sv.strike === undefined || sv.strike === 'KeyJ') && sv.ahit === 'KeyQ' &&
+      !Object.keys(sv).some(k => k !== 'strike' && sv[k] === 'KeyJ')) {
+    sv.strike='KeyQ'; sv.ahit='KeyJ';
+  }
   KB_DEF.forEach(function (d) { KB[d[0]] = sv[d[0]] === undefined ? (Object.values(sv).includes(d[2])?'':d[2]) : sv[d[0]]; }); })();
   function kbAct(code) { for (var i = 0; i < KB_DEF.length; i++) if (KB[KB_DEF[i][0]] === code) return KB_DEF[i][0]; if (code === 'KeyI' && KB.inv === 'KeyC') return 'inv'; return ''; }
   function kbName(code) { if (!code) return '—'; if (code === 'Space') return 'Пробел'; if (/^Key/.test(code)) return code.slice(3); if (/^Digit/.test(code)) return code.slice(5); return code; }
@@ -9488,6 +9495,39 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function leave() { var cb = cbEnd; cbEnd = null; editing = false; drag = null; document.body.classList.remove('layEdit', 'layDragging'); mark(false); bar.hidden = true; save(); if (cb) cb(); }
     function ratio(e) { var p = e.parentElement; if (!p || !p.offsetWidth) return 1; var r = p.getBoundingClientRect().width / p.offsetWidth; return r > 0.1 ? r : 1; }
     var mq = null, mqEl = null;
+    // Keep normal taps, movement controls and quick-menu copy gestures intact.
+    var holdLayout=null;
+    function cancelLayoutHold(){
+      if(holdLayout)clearTimeout(holdLayout.timer);
+      holdLayout=null;
+    }
+    document.addEventListener('pointerdown',function(ev){
+      cancelLayoutHold();
+      if(editing || !ev.isPrimary || ev.button!==0 || !S || S.paused ||
+         ev.target.closest('input,textarea,select,[contenteditable],#mobileAttack') || quick.contains(ev.target))return;
+      var node=ev.target,entry;
+      while(node && node!==document.body){
+        entry=T.find(t=>!t[3] && t[0]!=='mobileAttack' && t[2]()===node);
+        if(entry)break;
+        node=node.parentElement;
+      }
+      if(!entry || !node || !node.isConnected)return;
+      var h=holdLayout={pid:ev.pointerId,x:ev.clientX,y:ev.clientY};
+      h.timer=setTimeout(function(){
+        holdLayout=null;
+        if(editing || S.paused || !node.isConnected || !node.offsetWidth)return;
+        enter();setSel(entry[0]);snap();
+        var o=L[entry[0]] || (L[entry[0]]={x:0,y:0,s:1});
+        drag={items:[{id:entry[0],ox:o.x||0,oy:o.y||0,k:ratio(node)}],sx:h.x,sy:h.y,pid:h.pid};
+        try{node.setPointerCapture(h.pid)}catch(err){}
+      },600);
+    },true);
+    document.addEventListener('pointermove',function(ev){
+      var h=holdLayout;
+      if(h && (ev.pointerId!==h.pid || Math.hypot(ev.clientX-h.x,ev.clientY-h.y)>9))cancelLayoutHold();
+    },true);
+    ['pointerup','pointercancel'].forEach(type=>document.addEventListener(type,cancelLayoutHold,true));
+    window.addEventListener('blur',cancelLayoutHold);
     function allEls() {
       var r = [];
       T.forEach(function (t) { if (t[3]) return; var e = t[2](); if (e && e.offsetWidth && e.offsetHeight) r.push([t[0], e]); });
@@ -10042,7 +10082,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if(!canAct()||evadeCD>0||jumpY>0)return;
     var dir=direction()||{x:-Math.sin(theta),z:-Math.cos(theta)};
     stopAutoForManualInput();player.target=player.dest=player.pending=player.route=null;
-    evade={x:dir.x,z:dir.z,mode:evadeStyle,duration:[.42,.19,.38][evadeStyle],elapsed:0};
+    evade={x:dir.x,z:dir.z,mode:evadeStyle,duration:[.25,.19,.38][evadeStyle],elapsed:0};
     evadeCD=.85;
   }
   function manualStrike(){
@@ -10253,11 +10293,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if(evade){
       var v=evade,prev=v.elapsed/v.duration;
       v.elapsed=Math.min(v.duration,v.elapsed+dt);
-      var frac=v.elapsed/v.duration,delta=[3.5,4.2,3][v.mode]*(frac-prev)*(2-frac-prev);
+      var frac=v.elapsed/v.duration,delta=v.mode===0?5*(frac-prev):[0,4.2,3][v.mode]*(frac-prev)*(2-frac-prev);
       for(var left=delta;left>0;left-=.18)slideMove(player,v.x,v.z,Math.min(.18,left),.4*hs);
       player.face=Math.atan2(v.x,v.z);
       if(v.mode===2){pg.rotation.order='YXZ';pg.rotation.x=frac*Math.PI*2;}
-      if(v.mode===0)pg.scale.y=1-.32*Math.sin(Math.PI*frac);
+      if(v.mode===0){pg.rotation.order="YXZ";pg.rotation.x=-.24*Math.sin(Math.PI*frac);}
       if(frac>=1)evade=null;
     }else if (player.dest) {
       var hd = (joyMove || BF.phase || BF.fly || BF.water) ? player.dest : navHead(player.dest, dt);
