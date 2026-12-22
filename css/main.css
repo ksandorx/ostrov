@@ -998,3 +998,7 @@ body .laybar:not(.layExpanded) > .layShortcuts { display:flex !important; }
 .layShortcuts .btn { min-height:30px; padding:2px 6px; font:inherit; }
 .layShortcuts [hidden] {display:none!important}
 body.creating .lay-dup,body:has(#welcome:not([hidden])) .lay-dup,body:has(#create:not([hidden])) .lay-dup {display:none!important}
+
+#cameraView {position:absolute;right:max(62px,calc(54px + env(safe-area-inset-right,0px)));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:64;width:42px;height:42px;padding:0;touch-action:manipulation}
+#cameraView[aria-pressed="true"] {border-color:#ffd36a;color:#ffda99}
+body:has(#welcome:not([hidden])) #cameraView,body:has(#create:not([hidden])) #cameraView {display:none!important}

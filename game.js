@@ -9229,8 +9229,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     shortcutRow.className = 'layShortcuts';
     shortcutRow.innerHTML = '<select aria-label="Кнопка для игрового поля"></select><button type="button" class="btn" aria-label="Добавить кнопку" title="Добавить кнопку">+</button><button type="button" class="btn" data-l="ddel" hidden>Удалить</button>';
     var picker = shortcutRow.querySelector('select');
-    [['', 'Выбрать кнопку'], ['b-full', '⛶ Во весь экран'], ['layout-auto-all', 'А Авто всё']]
-      .concat(shortcuts.filter(function (item) { return !['layout','full'].includes(item[0]); })
+    [['', 'Выбрать кнопку'], ['b-full', '⛶ Во весь экран'], ['layout-auto-all', 'А — Авто всё']]
+      .concat(shortcuts.filter(function (item) { return !['layout','full','auto'].includes(item[0]); })
         .map(function (item) { return ['hudQuick-' + item[0], item[2]]; }))
       .forEach(function (item) { picker.add(new Option(item[1], item[0])); });
     bar.insertBefore(shortcutRow, bar.querySelector('[data-l="done"]'));
@@ -9906,10 +9906,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var rc2 = canvas.getBoundingClientRect(), jx = e.clientX - rc2.left - joy.ox, jy = e.clientY - rc2.top - joy.oy, jl = Math.hypot(jx, jy), R0 = 48;
         if (jl > R0) { jx *= R0 / jl; jy *= R0 / jl; }
         joy.x = jx / R0; joy.y = jy / R0; moveJoy(jx, jy);
-      } else if (p.zone === 'R' && p.moved > 6) { theta -= dx * 0.006 * camSens; phi = Math.min(1.3, Math.max(0.45, phi - dy * 0.005 * camSens)); }
+      } else if (p.zone === 'R' && p.moved > 6) { orbitCamera(dx, dy); }
       return;
     }
-    if (input.camDrag) { theta -= dx * 0.006 * camSens; phi = Math.min(1.3, Math.max(0.45, phi - dy * 0.005 * camSens)); return; }
+    if (input.camDrag) { orbitCamera(dx, dy); return; }
     if (pts.size === 2) {
       var a = Array.from(pts.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), ang = Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x);
       if (pinchPrev) radius = Math.min(42, Math.max(5, radius * pinchPrev / d));
@@ -9969,7 +9969,44 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (!n && !full) toast('Рядом нет вещей', '#9a8a80');
   }
   $('b-loot').addEventListener('click', collectNearby);
+  var firstPerson = false, firstPitch = 0, thirdOrbit = null;
+  var viewButton = document.createElement('button');
+  viewButton.id = 'cameraView';
+  viewButton.type = 'button';
+  viewButton.className = 'btn';
+  viewButton.textContent = '1/3';
+  viewButton.title = 'Переключить вид от первого или третьего лица';
+  viewButton.setAttribute('aria-label', viewButton.title);
+  viewButton.setAttribute('aria-pressed', 'false');
+  stage.appendChild(viewButton);
+  viewButton.addEventListener('click', function () {
+    firstPerson = !firstPerson;
+    if (firstPerson) {
+      thirdOrbit = {theta:theta, phi:phi};
+      theta = player.face + Math.PI;
+      firstPitch = 0;
+    } else {
+      theta = thirdOrbit.theta;
+      phi = thirdOrbit.phi;
+    }
+    viewButton.setAttribute('aria-pressed', String(firstPerson));
+    resize();
+    placeCamera();
+  });
+  function orbitCamera(dx, dy) {
+    theta -= dx * 0.006 * camSens;
+    if (firstPerson) firstPitch = Math.max(-1.35, Math.min(1.35, firstPitch - dy * .005 * camSens));
+    else phi = Math.min(1.3, Math.max(.45, phi - dy * .005 * camSens));
+  }
   function placeCamera() {
+    var inFirstPerson = firstPerson && $('welcome').hidden && $('create').hidden;
+    pm.visible = !inFirstPerson;
+    if (inFirstPerson) {
+      var eyeY = player.y + 1.65 * heroScale();
+      camera.position.set(player.x, eyeY, player.z);
+      camera.lookAt(player.x - Math.sin(theta), eyeY + Math.tan(firstPitch), player.z - Math.cos(theta));
+      return;
+    }
     camera.position.set(camTarget.x + radius * Math.sin(phi) * Math.sin(theta), camTarget.y + radius * Math.cos(phi), camTarget.z + radius * Math.sin(phi) * Math.cos(theta));
     try { var hc = H(camera.position.x, camera.position.z) + 1.6; if (camera.position.y < hc) camera.position.y = hc; } catch (e) {}
     camera.lookAt(camTarget);
@@ -9977,7 +10014,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function resize() {
     var w = stage.clientWidth || 1, h = stage.clientHeight || 1; VW = w; VH = h;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.fov = camera.aspect < 0.9 ? 62 : 45;
+    camera.aspect = w / h; camera.fov = firstPerson ? 68 : camera.aspect < 0.9 ? 62 : 45;
     if (camera.aspect < 0.9 && document.body.classList.contains('creating')) camera.setViewOffset(w, h, 0, Math.round(h * 0.27), w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
