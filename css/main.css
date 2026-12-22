@@ -831,21 +831,7 @@ html:not(.startup-ready) body{background:#100b0b url('../assets/welcome.jpg') ce
 #welcome .welcome-title-art{z-index:0;object-fit:contain;background:#100b0b;-webkit-mask-image:none!important;mask-image:none!important;opacity:1;transform:none;animation:none}
 html:not(.startup-ready) body{background-size:contain}
 
-/* Узкий viewport включает компактную раскладку и внутри iframe ВК.
-   Пользовательские смещения сохраняются и снова действуют в широком окне. */
 @media (max-width: 1050px), (max-height: 580px) {
-  body:not(.layEdit) .hud .title,
-  body:not(.layEdit) #stage #targetbar,
-  body:not(.layEdit) #stage .dock .orb,
-  body:not(.layEdit) #stage .dock .mid,
-  body:not(.layEdit) #nbar,
-  body:not(.layEdit) #petRide,
-  body:not(.layEdit) #petTame,
-  body:not(.layEdit) #b-full,
-  body:not(.layEdit) #b-map,
-  body:not(.layEdit) #b-quests,
-  body:not(.layEdit) #b-rank,
-  body:not(.layEdit).all-skill-panels #skTop { translate: none !important; scale: none !important; }
   body:not(.layEdit) .hud .title {
     max-width: 47vw;
     overflow-wrap: anywhere;
@@ -854,7 +840,7 @@ html:not(.startup-ready) body{background-size:contain}
   body:not(.layEdit) #stage #targetbar { top: calc(60px + env(safe-area-inset-top, 0px)); }
 
 
-  body:not(.layEdit).all-skill-panels #skTop {
+  body.all-skill-panels #skTop {
     top: calc(170px + env(safe-area-inset-top, 0px));
     --ss: clamp(18px, 7vw, 29px);
     gap: 2px;
@@ -917,7 +903,7 @@ html:not(.startup-ready) body{background-size:contain}
   #welcome #wRestore { bottom: calc(var(--start-bottom) + 76px); padding: 4px 8px; font-size: 11px; }
 }
 @media (min-width: 701px) and (max-width: 1050px) and (pointer: fine) {
-  body.all-skill-panels:not(.layEdit) #skTop {
+  body.all-skill-panels #skTop {
     left: auto;
     right: 48px;
     transform: none;
@@ -945,7 +931,7 @@ body #stage #skPageBtn { font:bold 12px sans-serif; color:#ffe0ac; border:1px so
   body:not(.layEdit) #stage .hud #qtog { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   body:not(.layEdit) #stage .dock { --orb:clamp(38px,11vw,52px); gap:4px; }
   body:not(.layEdit) #stage .dock .orb span { font-size:9px; white-space:pre-line; text-align:center; line-height:1.1; }
-  body.all-skill-panels:not(.layEdit) #stage #skTop { top:calc(44px + env(safe-area-inset-top,0px)); --ss:min(8vw,36px); gap:2px; }
+  body.all-skill-panels #stage #skTop { top:calc(44px + env(safe-area-inset-top,0px)); --ss:min(8vw,36px); gap:2px; }
   body.all-skill-panels:not(.layEdit) #stage .dock { --sk:clamp(28px,8vw,38px); }
 }
 body .wkbar:not(.wkbz):not(.toolsOpen) > :not(.wkd):not(.winTools):not(.wkx) { display:none!important }
@@ -987,7 +973,7 @@ body #stage #targetbar .tbar{height:5px}
  body #stage #targetbar,body:not(.layEdit) #stage #targetbar{left:55%;width:min(134px,31vw);top:calc(7px + env(safe-area-inset-top,0px));padding:3px 4px}
  body #stage #targetbar #tname{font-size:10px}
  body #arenaExitBtn{right:calc(52px + env(safe-area-inset-right,0px));top:calc(5px + env(safe-area-inset-top,0px))}
- body.inarena.all-skill-panels:not(.layEdit) #stage #skTop{top:calc(75px + env(safe-area-inset-top,0px))}
+ body.inarena.all-skill-panels #stage #skTop{top:calc(75px + env(safe-area-inset-top,0px))}
 }
 
 body.noNotices #stage #toasts,body.noNotices.layEdit #toasts,body.noNotices .loot-notice-setting{display:none!important}
@@ -1006,3 +992,48 @@ body:has(#welcome:not([hidden])) #cameraView,body:has(#create:not([hidden])) #ca
 .quest .questGoal { grid-column:1 / -1; min-width:0; }
 .questGoal summary { cursor:pointer; padding:2px 0; }
 .questGoal #nextSlot { display:block; text-align:left; overflow-wrap:anywhere; padding:2px 0 3px 12px; }
+#heroCard .hc2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; }
+#statGrid > div { min-width:0; flex-wrap:wrap; gap:3px; overflow-wrap:anywhere; }
+#statGrid b, #heroCard .hc2 span { min-width:0; overflow-wrap:anywhere; }
+body #stage .hud .quest { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:2px 6px; box-sizing:border-box; max-width:100%; overflow-wrap:anywhere; }
+body #stage .hud .quest b { min-width:0; max-width:100%; }
+@media(max-width:720px),(max-height:500px){
+ body #nhub:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; padding:2px; }
+ body #nhub button.nt { font-size:11px; padding:4px 5px; }
+ body #stage .hud .quest { font-size:10px; line-height:1.2; padding:4px; }
+ body #artPop:not([hidden]) { top:70px!important; bottom:auto!important; height:calc(100vh - 82px)!important; max-height:calc(100vh - 82px)!important; overflow:auto; }
+}
+body #arenaStrip #arenaHud:not([hidden]) { display:block!important; font-size:11px; background:#20140fee; border:1px solid #ad7946; }
+body #hudQuick #hudQuick-rebirth { grid-column:1/-1; display:flex; justify-content:center; gap:7px; color:#ffe3a2; background:linear-gradient(#543219,#322015); }
+#hudQuick button { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.quickGhost { position:fixed; z-index:100000; transform:translate(-50%,-50%); pointer-events:none; padding:9px; color:#ffe9b6; background:#301d12ed; border:1px solid #ffc978; border-radius:8px; }
+#menu #menuBox .menuActions { display:grid; grid-template-columns:1fr 1fr; margin:6px 0; }
+#menuBox .menuActions #mMeta { grid-column:1/-1; }
+#menuBox .menuActions button { white-space:normal; min-height:36px; }
+#menu #menuBox .settings-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-bottom:8px; }
+#menuBox .settings-tabs [aria-pressed=true] { background:#ffb477;color:#25160e; }
+#menu #menuBox .settings-tab:not(.is-current) { display:none; }
+#musicTracks { width:100%; min-width:0; margin:8px 0; color:#ffe0ac; background:#26180f; }
+.trackControls { display:grid; grid-template-columns:1fr 2fr 1fr; gap:5px; }
+.trackControls button { min-height:38px; }
+#rewardCorner { position:fixed; z-index:38; bottom:calc(10px + env(safe-area-inset-bottom,0px)); left:calc(9px + env(safe-area-inset-left,0px)); display:flex; gap:4px; }
+body.layEdit #rewardCorner,#rewardCorner[hidden] {display:none!important}
+body #rewardCorner button.vkad { position:static!important; transform:none!important; padding:2px!important; font:600 11px sans-serif!important; width:39px!important; height:32px!important; border-radius:7px; box-shadow:none; }
+.moveAction { position:absolute; bottom:calc(114px + env(safe-area-inset-bottom,0px)); z-index:36; width:40px;height:40px;padding:0;touch-action:manipulation; font-size:20px; }
+#jumpHero { right:calc(54px + env(safe-area-inset-right,0px)); }
+#avoidHit { right:calc(99px + env(safe-area-inset-right,0px)); }
+body #mobileAttack { right:calc(54px + env(safe-area-inset-right,0px))!important; bottom:calc(158px + env(safe-area-inset-bottom,0px))!important; height:42px!important; font-size:13px!important; }
+body.creating .moveAction,body:has(#welcome:not([hidden])) .moveAction {display:none}
+#evadeStyle {background:#28190e;color:#ffe1ae}
+@media(max-height:460px){ .moveAction { bottom:76px } body #mobileAttack {bottom:120px!important} }
+@media(pointer:coarse){
+ html body { height:var(--game-height,100vh); overscroll-behavior:none; }
+ #menu #menuBox { max-height:calc(var(--game-height,100vh) - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)); }
+ body #hudQuick { max-height:calc(var(--game-height,100vh) - 65px - env(safe-area-inset-bottom,0px)); overflow-y:auto; }
+ #rewardCorner { bottom:calc(68px + env(safe-area-inset-bottom,0px)); }
+}
+body.layEdit .layGrip,body.layEdit [data-lay] { touch-action:none!important; user-select:none; -webkit-user-select:none; }
+body.layEdit .layGrip { z-index:99997; }
+@media(max-width:720px),(max-height:500px){
+ body #stage .hud #questBox { width:clamp(136px,42vw,210px); max-width:48vw; grid-template-columns: minmax(0, .9fr) minmax(0,1.1fr); }
+}

@@ -3046,11 +3046,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         '<div id="gaSame">' + check('same','Сохранять тип оружия') + '</div>' +
         '<div id="gaEquipGroups" class="gaGrid">' +
         ['Правая рука','Левая рука','Броня','Украшения'].map(function(n,i){return check('equipGroups',n,i);}).join('') + '</div>' +
-        '<div class="gaMain">' + check('sell','Продавать слабые вещи') + '</div>' +
+        '<div class="gaMain">' + check('sell','Автопродажа слабых вещей') + '<small style="display:block;line-height:1.35;color:#e4cda9">При включённом «Авто» игра продаёт вещи по фильтрам ниже. Проверьте типы и редкость.</small></div>' +
         '<div class="gaBooks">' + check('books','Изучать и улучшать навыки') + check('bagup','Расширять рюкзак') + check('slotbooks','Открывать ячейки навыков') +
         check('sellBooks','Продавать книги навыков, которые больше не улучшают их') +
         check('keepFuse','Оставлять книги для слияния') + check('sellExpansions','Продавать расширения после достижения лимита') + '</div>' +
-        '<div id="gaFilters"><div class="gaTitle">Какие вещи</div><div class="gaGrid">' +
+        '<div id="gaFilters"><div class="gaTitle">Автопродажа · типы вещей</div><div class="gaGrid">' +
         ['Правая рука','Левая рука','Броня','Украшения'].map(function(n,i){return check('groups',n,i);}).join('') +
         '</div><div class="gaTitle">Редкость</div><div class="gaGrid">' +
         RAR.map(function(n,i){return check('tiers',n,i,RCOL[i]);}).join('') + '</div>' +
@@ -3380,7 +3380,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       $('bagActs').innerHTML = btn('sellmarked', 0, 'Продать выбранные (' + ml.length + ') · ' + mg + ' з.', 'go', !ml.length) +
         btn('markt', 0, 'Отметить белые') + btn('markt', 1, 'белые и синие') + btn('markt', 2, 'включая жёлтые') + btn('markclr', 0, 'Сбросить') + btn('sellmode', 0, 'Готово');
     } else {
-      $('bagActs').innerHTML = '<details class="invMore"><summary class="btn sm">Дополнительные действия ▾</summary><div class="invMoreBody">' + btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать хлам (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
+      var moreOpen = $('bagActs').querySelector('.invMore[open]');
+      $('bagActs').innerHTML = '<details class="invMore"' + (moreOpen ? ' open' : '') + '><summary class="btn sm">Дополнительные действия ▾</summary><div class="invMoreBody">' + btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать хлам (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
     }
     if (bagFilter === 'stash') $('bagActs').innerHTML = btn('allbag', 0, 'Всё из сундука в рюкзак', 'go', !S.stash.length) + btn('allstash', 0, 'Всё незакреплённое в сундук', '', !S.bag.length) + '<span class="note" style="margin:0">Нажми вещь, затем «В сундук» или «В рюкзак». Закреплённые 🔒 остаются в рюкзаке.</span>';
     else if (sellMode) $('bagActs').innerHTML += btn('allstash', 0, 'Всё в сундук', '', !S.bag.length);
@@ -3391,6 +3392,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       '<div>Атак в секунду<b>' + asp.toFixed(2) + '</b></div><div>Сила навыков<b>+' + Math.round(((S.skPow || 1) - 1) * 100) + '%</b></div>' +
       '<div>Скорость<b>+' + Math.round(S.spdB * 100) + '%</b></div><div>Крит<b>' + fnum(S.crit) + '%</b></div><div>Здоровье<b>' + S.maxHp + '</b></div><div>Мана<b>' + S.maxMp + '</b></div>' +
       '<div>Вампиризм<b>' + fnum(S.life) + '%</b></div><div>Опыт<b>' + S.xp + ' / ' + xpNeed() + '</b></div><div>Бонус опыта<b>+' + fnum(S.xpB) + '%</b></div><div>Бонус золота<b>+' + fnum(S.goldB) + '%</b></div>' + (S.setN >= 2 ? '<div style="grid-column:1/-1;color:#4be06a">Бонус комплекта: ' + S.setN + ' шт.</div>' : '');
+    document.querySelectorAll('#heroCard .hc2 b,#statGrid b').forEach(function (b) {
+      var full = b.textContent;
+      var compact = full.replace(/\d{7,}/g, function (n) { return shortNum(n); });
+      if (full !== compact) { b.title = full; b.textContent = compact; }
+    });
     var classPerks = [S.cls, S.cls2].filter(function (c) { return c && CLS_INFO[c]; }).map(function (c, i) { return (i ? CLS_INFO[c].n + ' (вполовину): ' : '') + CLS_INFO[c].d.split('. Старт')[0]; }).join('<br>'); $('statGrid').insertAdjacentHTML('afterbegin', '<div style="grid-column:1/-1"><small>Бонусы класса: ' + classPerks + '</small></div>'); if ($('newGameBtn')) $('newGameBtn').textContent = newGameArmed ? 'Точно? Нажмите ещё раз' : 'Начать заново';
   }
 
@@ -3451,7 +3457,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function refreshQuest() {
     if (!LV) return;
     $('depthN').textContent = LV.castle ? 'Замок' : LV.depth; $('enemyLv').textContent = LV.castle ? 'Безопасно' : 'ур. ' + LV.lvMin + '–' + LV.lvMax;
-    $('kills').textContent = S.kills; $('goldN').textContent = S.gold; $('campsN').textContent = LV.castle ? '—' : LV.clearedN + ' / ' + LV.n;
+    $('kills').textContent = S.kills; $('goldN').textContent = shortNum(String(S.gold)); $('goldN').title=String(S.gold); $('campsN').textContent = LV.castle ? '—' : LV.clearedN + ' / ' + LV.n;
     $('findsLabel').hidden = !P.largeRegion; $('findsN').hidden = !P.largeRegion;
     if (P.largeRegion) $('findsN').textContent = (S.grayFinds || []).filter(Boolean).length + ' / 3';
     var nx = nextGoal();
@@ -4822,6 +4828,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function damagePlayer(raw, lvl, pierce, magic) {
     if (S.grace > 0) return;
+    if(evade && evade.elapsed < evade.duration*.65)return;
     if (artImmune()) return; raw *= artDefK();
     if (S.dead || S.inv > 0) return;
     if (S.blk > 0 && Math.random() < S.blk) { raw *= 0.5; floatText(player.x, player.y + 2.6 * heroScale(), player.z, 'блок', '#9ab4d0', 13); }
@@ -4907,9 +4914,22 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       pendingKnightHits.splice(i, 1);
     }
   }
+  function enemySidestep(g){
+    if(g.dead||g.boss||g.dragon||g.isHut||g.chg||g.counterTime>0||g.dodgeWait>0||Math.random()>.09)return false;
+    var dx=player.x-g.x,dz=player.z-g.z,d=Math.hypot(dx,dz);
+    if(d<.1||d>3)return false;
+    var side=Math.random()<.5?-1:1;
+    var x=g.x+side*dz/d,z=g.z-side*dx/d;
+    if(!canStand(x,z)||obsBlocked(x,z,.45)||!lineClear(g.x,g.z,x,z))return false;
+    g.dodgeX=x;g.dodgeZ=z;g.counterTime=.62;g.dodgeWait=4;
+    g.atkCd=Math.max(g.atkCd,1.35);
+    floatText(g.x,g.y+2*g.baseScale,g.z,'Уворот · контрудар!','#ffb362',14);
+    return true;
+  }
   function doAttack(g) {
     sfxInit(); var cast = atkCast(), mage = S.path === 'mage' || S.cls === 'mage';
     player.atkCd = ((S.wtCd || 0.6) * (mage && !(S.wtRng > 0) ? 1.25 : 1)) / (S.rage > 0 ? 1.35 : 1); player.swing = cast ? 0.3 : Math.min(0.28, player.atkCd * 0.8); player.swingMax = player.swing; sfx('swing'); player.hand = S.dualOn ? ((player.hand | 0) ^ 1) : 0;
+    if(enemySidestep(g))return;
     var crit = Math.random() < S.crit / 100, d = playerDmg() * (crit ? 2 : 1);
     if (cast) fireBolt(g);
     var delayed = usingWayfarer() && (!cast || S.wt === 3);
@@ -5181,6 +5201,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function label() {
       var tr = eng ? eng.tracks[cur] : null;
       $('trackName').textContent = '♪ ' + (cur + 1) + ' · ' + (tr ? tr.name : MUSIC_NAMES[cur]);
+      if ($('musicPlay')) { $('musicPlay').textContent=wanted?'Ⅱ Пауза':'▶ Играть'; $('musicTracks').value=String(cur); }
       $('m-tog').setAttribute('aria-pressed', String(wanted)); $('m-tog').innerHTML = wanted ? '&#10074;&#10074;' : '&#9654;'; $('m-tog').setAttribute('aria-label', wanted ? 'Пауза музыки' : 'Играть');
     }
     var MUSIC_NAMES = ['Закат над островом', 'Хрустальные своды', 'Споровый грот', 'Ледяной вальс', 'Склеп забытых', 'Затонувшие залы', 'Бездна теней', 'Золотое сердце', 'Утро на лугу', 'Лунная гавань', 'Тихий ручей', 'Светлячки', 'Домашний очаг', 'Звёздная дорога', 'Осенний сад', 'Облачный остров', 'Путь странника', 'Тёплый вечер'].concat(GEN_NAMES);
@@ -5196,6 +5217,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!timer) timer = setInterval(tick, 45);
     }
     var api = {
+      names:MUSIC_NAMES, sync:label,
       ensure: function () {
         if (!actx) return;
         if (!eng) { eng = makeEngine(actx); eng.bus.gain.value = 0; }
@@ -6324,7 +6346,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   /* --- ИИ в состоянии chase: true = способность сама двигает/атакует --- */
   function keepDist(g, dp, dxp, dzp, lo, hi, dt) {
     g.face = Math.atan2(dxp, dzp);
-    if (dp < lo) moveG(g, g.x - dxp / dp * 5, g.z - dzp / dp * 5, g.speed, dt);
+    if (!g.dragon && S.art && artOn('aura')) return;
+    if (dp > .001 && dp < lo) moveG(g, g.x - dxp / dp * 5, g.z - dzp / dp * 5, g.speed, dt);
     else if (dp > hi) moveG(g, player.x, player.z, g.speed, dt);
   }
   function extAI(g, dt, dp, dxp, dzp) {
@@ -6684,7 +6707,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var h = '<div style="background:#1a120d;border:1px solid #8a6a3a;border-radius:12px;padding:14px;max-width:460px;width:100%;max-height:92vh;overflow:auto;color:#f2e4c8;font:14px sans-serif"><b style="font-size:16px">Тренировка</b><span style="float:right">Золото <b>' + fmt(S.gold) + '</b></span><p style="margin:6px 0;opacity:.8">Вечные улучшения: не сбрасываются при перерождении.</p>';
       for (var i = 0; i < 4; i++) {
         var lv = M.tr[i], c = trCost(i, lv);
-        h += '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="flex:1"><b>' + TR_N[i][0] + '</b> ур. ' + lv + '<br><small style="opacity:.75">' + TR_N[i][1] + ' +' + (lv * 3) + '%</small></div>' + (lv >= TR_MAX ? '<small>макс.</small>' : '<button class="btn sm' + (S.gold >= c ? ' go' : '') + '" data-tr="' + i + '">' + fmt(c) + '</button>') + '</div>';
+        h += '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="flex:1"><b>' + TR_N[i][0] + '</b> ур. ' + lv + '<br><small style="opacity:.75">' + TR_N[i][1] + ' +' + (lv * 3) + '%</small></div>' + (lv >= TR_MAX ? '<small>макс.</small>' : '<button class="btn sm' + (S.gold >= c ? ' go' : '') + '" ' + (S.gold < c ? 'disabled ' : '') + 'data-tr="' + i + '">' + c.toLocaleString('ru-RU') + ' з.' + '</button>') + '</div>';
       }
       h += '<hr style="border-color:#5a4020;margin:10px 0"><b style="font-size:16px">Перерождение</b><p style="margin:6px 0">Звёзды: <b>' + M.stars + '</b> (+' + (M.stars * 10) + '% к урону, здоровью, золоту и опыту). Перерождений: ' + M.count + '.<br>Глубина этого забега: <b>' + M.runMax + '</b>. Награда сейчас: <b>+' + rbGain() + '</b> ★ (1 за каждые 20 глубин; засчитываются глубины, где побеждён босс алтаря).</p>';
       h += '<p style="margin:6px 0;opacity:.8">Сбрасывает уровень, шмот, навыки и золото. Тренировка, звёзды и выбранные артефакты остаются.</p>';
@@ -6705,7 +6728,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (t.hasAttribute('data-rb-art')) { rbArtChoice = t.getAttribute('data-rb-art'); rbArm = false; render(); return; }
       if (t.hasAttribute('data-tr')) {
         var i = +t.getAttribute('data-tr'), c = trCost(i, M.tr[i]);
-        if (S.gold >= c && M.tr[i] < TR_MAX) { S.gold -= c; M.tr[i]++; saveMeta(); sfx('level'); derive(); refreshAll(); saveDirty = true; }
+        if (S.gold >= c && M.tr[i] < TR_MAX) { S.gold -= c; M.tr[i]++; saveMeta(); sfx('level'); derive(); refreshAll(); saveDirty = true; saveGame(); }
         render(); return;
       }
       if (!rbArm) { rbArm = true; render(); return; }
@@ -6713,6 +6736,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (rbHasArts && !rbArtChoice) { toast('Сначала выберите один артефакт для сохранения', '#ffcf8a'); rbArm = false; render(); return; }
       if (window.__rbDone) return; window.__rbDone = true; t.disabled = true; t.textContent = 'Перерождение…';
       var gain = rbGain();
+      if (!(gain > 0)) { window.__rbDone = false; rbArm = false; render(); return; }
       if (rbArtChoice) { if (!Array.isArray(M.artKeeps)) M.artKeeps = []; if (M.artKeeps.indexOf(rbArtChoice) < 0) M.artKeeps.push(rbArtChoice); }
       M.stars += gain; M.count++; M.runMax = 0; M.tor = 0; M.torRun = 0; saveMeta(); metaKeepAuto();
       window.__noSave = true; progressDelete(SAVE_KEY, function () { hardReload('⭐ Перерождение выполнено: +' + gain + ' звёзд (всего ' + M.stars + ').'); });
@@ -7150,7 +7174,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (A.over) { if (!S.dead) arenaExit(); return; }
     for (i = 0; i < goblins.length; i++) if (goblins[i].arenaMob && !goblins[i].dead) alive++;
     arenaHud.hidden = false; arenaExitBtn.hidden = false;
-    var progress = '★ ' + (A.dif || 1) + ' · ' + A.wave + '/' + (A.max || ARENA_MAX);
+    var progress = '★ ' + (A.dif || 1) + ' · Волна ' + A.wave + '/' + (A.max || ARENA_MAX);
+    if (!arenaHud.isConnected) arenaStrip.appendChild(arenaHud);
+    if (!arenaStrip.isConnected) document.body.appendChild(arenaStrip);
+    if (arenaStrip.hidden) arenaStrip.hidden=false;
     if (arenaHud.textContent !== progress) {
       arenaHud.textContent = progress;
       arenaHud.setAttribute('aria-label','Сложность ' + (A.dif || 1) + ', волна ' + A.wave + ' из ' + (A.max || ARENA_MAX));
@@ -8164,7 +8191,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var lab = S.ride ? 'Слезть' : 'Оседлать';
       if (rideBtn._l !== lab) {
         rideBtn._l = lab;
-        rideBtn.textContent = S.ride ? '🐎 ↘' : '🏇';
+        rideBtn.innerHTML = '<svg width="38" height="24" viewBox="0 0 38 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20l5-9 4-2 1-6 4 4 4 1 4 6-3 2-5-2-2 6M6 8l5-4"/><circle cx="18" cy="10" r="1" fill="currentColor"/><path stroke="#ffca70" d="M31 4v16 '+(S.ride?'M26 15l5 5 5-5':'M26 9l5-5 5 5')+'"/></svg>';
         rideBtn.title = lab + ' (R)';
         rideBtn.setAttribute('aria-label', lab);
       }
@@ -8388,8 +8415,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (i = 0; i < l.length; i++) { g = l[i]; if (g.isHut || g.dead) continue; d = Math.hypot(g.x - player.x, g.z - player.z); if (d < bd) { bd = d; best = g; } }
     return best;
   }
-  var KB_DEF = [['inv', 'Инвентарь', 'KeyC'], ['skills', 'Навыки', 'KeyK'], ['pets', 'Питомцы', 'KeyP'], ['tame', 'Приручить всех рядом', 'KeyF'], ['ride', 'Сесть / слезть с питомца', 'KeyR'], ['loot', 'Собрать вещи', 'Space'], ['music', 'Музыка вкл/выкл', 'KeyM'], ['next', 'Следующий трек', 'KeyN'], ['ahit', 'Автоудар вкл/выкл', 'KeyQ'], ['apl', 'Авто-прохождение вкл/выкл', 'KeyG']], KB = {}, KB_KEY = 'sunset-keys-v1';
-  (function () { var sv = {}; try { sv = JSON.parse(localStorage.getItem(KB_KEY) || '{}'); } catch (e) {} KB_DEF.forEach(function (d) { KB[d[0]] = sv[d[0]] === undefined ? d[2] : sv[d[0]]; }); })();
+  var KB_DEF = [['inv', 'Инвентарь', 'KeyC'], ['skills', 'Навыки', 'KeyK'], ['pets', 'Питомцы', 'KeyP'], ['tame', 'Приручить всех рядом', 'KeyF'], ['ride', 'Сесть / слезть с питомца', 'KeyR'], ['loot', 'Собрать вещи', 'KeyE'], ['jump','Прыжок','Space'], ['strike','Ручная атака','KeyJ'], ['music', 'Музыка вкл/выкл', 'KeyM'], ['next', 'Следующий трек', 'KeyN'], ['ahit', 'Автоудар вкл/выкл', 'KeyQ'], ['apl', 'Авто-прохождение вкл/выкл', 'KeyG']], KB = {}, KB_KEY = 'sunset-keys-v1';
+  (function () { var sv = {}; try { sv = JSON.parse(localStorage.getItem(KB_KEY) || '{}'); } catch (e) {} if(sv.loot==='Space' && sv.jump===undefined && !Object.values(sv).includes('KeyE')) sv.loot='KeyE';
+  KB_DEF.forEach(function (d) { KB[d[0]] = sv[d[0]] === undefined ? (Object.values(sv).includes(d[2])?'':d[2]) : sv[d[0]]; }); })();
   function kbAct(code) { for (var i = 0; i < KB_DEF.length; i++) if (KB[KB_DEF[i][0]] === code) return KB_DEF[i][0]; if (code === 'KeyI' && KB.inv === 'KeyC') return 'inv'; return ''; }
   function kbName(code) { if (!code) return '—'; if (code === 'Space') return 'Пробел'; if (/^Key/.test(code)) return code.slice(3); if (/^Digit/.test(code)) return code.slice(5); return code; }
   (function () {
@@ -8443,7 +8471,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     window.addEventListener('keydown', function (e) {
       if (!listen) return; e.preventDefault(); e.stopImmediatePropagation();
       if (e.code === 'Escape') { listen = null; kbRender(); return; }
-      if (/^Digit/.test(e.code) || /^Arrow/.test(e.code) || /^(Shift|Control|Alt|Meta)/.test(e.code)) { toast('Эту клавишу занять нельзя', '#e07a6a'); return; }
+      if (/^Key[WASD]$/.test(e.code) || /^Digit/.test(e.code) || /^Arrow/.test(e.code) || /^(Shift|Control|Alt|Meta)/.test(e.code)) { toast('Эту клавишу занять нельзя', '#e07a6a'); return; }
       KB_DEF.forEach(function (d) { if (KB[d[0]] === e.code && d[0] !== listen) KB[d[0]] = ''; });
       KB[listen] = e.code; kbSave(); listen = null; kbRender();
     }, true);
@@ -8845,12 +8873,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
 
     /* описание окон, которыми управляют вкладки */
-    function artOwned() { try { return Object.keys(S.art.own || {}).length > 0; } catch (e) { return false; } }
     var WIN = {
       inv: { n: 'Инвентарь', el: 'charPanel', open: function () { openPanel('charPanel'); }, close: function () { $('charPanel').hidden = true; } },
       sk: { n: 'Навыки', el: 'skillPanel', open: function () { openPanel('skillPanel'); }, close: function () { $('skillPanel').hidden = true; } },
       pets: { n: 'Питомцы', el: 'petPanel', open: function () { openPanel('petPanel'); }, close: function () { $('petPanel').hidden = true; } },
-      art: { n: 'Артефакты', el: 'artPop', open: function () { $('b-art').click(); }, close: function () { $('artPop').hidden = true; }, show: artOwned },
+      art: { n: 'Артефакты', el: 'artPop', open: function () { $('b-art').click(); }, close: function () { $('artPop').hidden = true; } },
       look: { n: 'Облики', el: 'lookWin', open: function () { $('b-look').click(); }, close: function () { var x = $('lookWin').querySelector('[data-lkx]'); if (x) x.click(); else $('lookWin').hidden = true; } },
       buff: { n: 'Баффы', el: 'bfPop', open: function () { $('b-buff').click(); }, close: function () { $('bfPop').hidden = true; } },
       ap: { n: 'Прохождение', el: 'apPop', open: function () { $('b-apset').click(); }, close: function () { $('apPop').hidden = true; } },
@@ -9033,6 +9060,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var layEnter = null, uiSetScale, layPreset = null;
   (function () {
     function layoutKey() {
+      if (matchMedia('(pointer: coarse)').matches) return 'sunset-layout-v2-compact';
       return 'sunset-layout-v2-' + (document.fullscreenElement || document.webkitFullscreenElement ? 'fullscreen' : innerWidth < 720 ? 'compact' : 'window');
     }
     var LK = layoutKey(), L = {}, editing = false, sel = '', drag = null;
@@ -9054,7 +9082,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       ['pets','♧','Питомцы','b-pets'], ['quest','☷','Задания','b-quests'],
       ['map','◈','Карта мира','b-map'], ['rank','🏆','Рейтинг','b-rank'],
       ['coop','↔','Играть вместе','coopOpen',true], ['auto','A','Авто всё','b-apset'],
-      ['depth','⇵','Глубины','mDepth',true], ['full','⛶','Во весь экран','b-full']
+      ['depth','⇵','Глубины','mDepth',true], ['full','⛶','Во весь экран','b-full'],
+      ['rebirth','✦','Перерождение','mMeta',true]
     ];
     var gear = document.createElement('button'), quick = document.createElement('nav');
     gear.id = 'hudGear'; gear.type = 'button'; gear.className = 'btn'; gear.textContent = '⚙';
@@ -9078,6 +9107,44 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (item[4]) showMenu(true);
         target.click();
         if (item[0] === 'layout') showQuick(true);
+      };
+      button.style.touchAction='none';
+      button.oncontextmenu=function(e){e.preventDefault();};
+      var hold, ghost, pointer, startX, startY, suppressUntil=0;
+      button.addEventListener('click',function(e){
+        if(e.detail && performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();}
+      },true);
+      button.onpointerdown=function(e){
+        if(editing || !e.isPrimary || e.button!==0) return;
+        pointer=e.pointerId; startX=e.clientX; startY=e.clientY;
+        button.setPointerCapture(pointer);
+        hold=setTimeout(function(){
+          ghost=document.createElement('span'); ghost.className='quickGhost';
+          ghost.textContent=item[1]; document.body.appendChild(ghost);
+          placeGhost(startX,startY);
+        },380);
+      };
+      function placeGhost(x,y){ghost.style.left=x+'px';ghost.style.top=y+'px';}
+      button.onpointermove=function(e){
+        if(e.pointerId!==pointer)return;
+        if(ghost) placeGhost(e.clientX,e.clientY);
+        else if(Math.hypot(e.clientX-startX,e.clientY-startY)>10){clearTimeout(hold);suppressUntil=performance.now()+600;}
+      };
+      button.onpointercancel=button.onlostpointercapture=button.onpointerup=function(e){
+        if(e.pointerId!==pointer)return;
+        pointer=null; clearTimeout(hold);
+        if(!ghost)return;
+        ghost.remove(); ghost=null; suppressUntil=performance.now()+600;
+        var r=quick.getBoundingClientRect(), x=e.clientX,y=e.clientY;
+        if(e.type!=='pointerup'||editing||quick.hidden||(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom))return;
+        var src=item[0]==='auto'?'layout-auto-all':item[0]==='full'?'b-full':button.id;
+        var copy={id:'dup'+Date.now().toString(36),src:src};
+        makeDup(copy);
+        var node=$(copy.id); if(!node)return;
+        var b=node.getBoundingClientRect();
+        L[copy.id]={x:Math.round(Math.max(4,Math.min(innerWidth-b.width-4,x-b.width/2))-b.left),
+          y:Math.round(Math.max(4,Math.min(innerHeight-b.height-4,y-b.height/2))-b.top),s:1};
+        DUPS.push(copy);apply(copy.id);saveDups();save();showQuick(false);
       };
     });
     document.addEventListener('sunset-play-started', function () { apply('wldMini'); });
@@ -9182,6 +9249,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       b.title = label;
       b.setAttribute('aria-label', label);
       b.textContent = auto ? 'А' : d.src === 'b-full' ? '⛶' : src.textContent;
+      if(d.src.indexOf('hudQuick-')===0 && src.firstElementChild) b.textContent=src.firstElementChild.textContent;
       if (d.src === 'hudQuick-rank' || d.src === 'b-rank') b.textContent = '🏆';
       b.addEventListener('click', function () {
         if (!auto) return src.click();
@@ -9348,7 +9416,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function switchLayout() {
       var next = layoutKey();
       if (next === LK) return;
-      if (editing) { if (baseSt) restore(baseSt); fpsColor.value = beforeFpsColor; applyFpsColor(); leave(); }
+      if (editing) { save(); leave(); }
       LK = next; L = {};
       try { L = JSON.parse(localStorage.getItem(LK) || '{}') || {}; } catch (e) {}
       registerSavedElements(); applyAll();
@@ -9847,10 +9915,22 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var attackButton = document.createElement('button'); attackButton.id = 'mobileAttack'; attackButton.type = 'button'; attackButton.textContent = '⚔ Атаковать'; attackButton.setAttribute('aria-label', 'Атаковать ближайшую цель'); attackButton.title = 'Атаковать ближайшую цель';
     attackButton.style.cssText = 'position:fixed;right:16px;bottom:150px;z-index:35;width:86px;height:68px;border-radius:20px;border:2px solid #e5aa66;background:#442417ed;color:#fff4db;font:bold 17px sans-serif;box-shadow:0 3px 14px #000a;touch-action:manipulation';
     document.body.appendChild(attackButton);
-    attackButton.addEventListener('pointerdown', function(e){e.stopPropagation();});
+    var heldAttack=false;
+    attackButton.style.touchAction='none';
+    attackButton.addEventListener('pointerdown',function(e){
+      e.stopPropagation(); if(!canAct())return;
+      heldAttack=true;striking=true;manualStrike();
+      if(e.isTrusted)attackButton.setPointerCapture(e.pointerId);
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(name){
+      attackButton.addEventListener(name,function(){striking=false;});
+    });
     attackButton.addEventListener('click', function(e){
-      e.stopPropagation(); if (S.paused || S.dead || transitioning) return;
+      e.stopPropagation(); if(!canAct())return;
+      if(heldAttack && direction()){heldAttack=false;return;}
+      heldAttack=false;
       var best=null, dist=Infinity;
+      stopAutoForManualInput();
       for(var i=0;i<goblins.length;i++){var g=goblins[i];if(g.dead)continue;var d=Math.hypot(g.x-player.x,g.z-player.z);if(d<dist){best=g;dist=d;}}
       if(best && dist<24){player.target=best;player.dest=null;player.pending=null;input.mode='attack';}
       else toast('Рядом нет врагов', '#ffd36b');
@@ -9937,13 +10017,71 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     joy.id = 0; joy.x = joy.y = 0; showJoy(false);
   });
   canvas.addEventListener('wheel', function (e) { e.preventDefault(); radius = Math.min(42, Math.max(5, radius * (1 + e.deltaY * 0.001))); }, { passive: false });
+  var walkKeys={}, walking=false, striking=false, jumpY=0,jumpSpeed=0,jumps=0;
+  var evadeStyle=0, evade=null, evadeCD=0, motionLevel=null;
+  try { evadeStyle=[0,1,2][+localStorage.getItem('ostrov-evade')]||0; }catch(e){}
+  function canAct(){
+    return !S.paused && !S.dead && !transitioning && LV && $('welcome').hidden && $('create').hidden &&
+      !document.body.classList.contains('layEdit') && !document.querySelector('#characterGate:not([hidden]),#metaBox:not([hidden]),#nhub:not([hidden]),#menu:not([hidden]),#hudQuick:not([hidden])');
+  }
+  function clearWalk(){walkKeys={};striking=false;input.camKey=0;}
+  window.addEventListener('blur',clearWalk);
+  document.addEventListener('visibilitychange',clearWalk);
+  function jumpHero(){
+    if(!canAct()||jumps>=2||BF.fly)return;
+    jumpSpeed=7.6;jumps++;
+  }
+  function direction(){
+    var x=(walkKeys.KeyD?1:0)-(walkKeys.KeyA?1:0), y=(walkKeys.KeyW?1:0)-(walkKeys.KeyS?1:0);
+    if(!x&&!y&&joy.id){x=joy.x;y=-joy.y;}
+    var len=Math.hypot(x,y);
+    if(len<.15)return null;
+    return {x:(x*Math.cos(theta)-y*Math.sin(theta))/len,z:(-x*Math.sin(theta)-y*Math.cos(theta))/len};
+  }
+  function avoidHit(){
+    if(!canAct()||evadeCD>0||jumpY>0)return;
+    var dir=direction()||{x:-Math.sin(theta),z:-Math.cos(theta)};
+    stopAutoForManualInput();player.target=player.dest=player.pending=player.route=null;
+    evade={x:dir.x,z:dir.z,mode:evadeStyle,duration:[.42,.19,.38][evadeStyle],elapsed:0};
+    evadeCD=.85;
+  }
+  function manualStrike(){
+    if(!canAct()||evade)return;
+    stopAutoForManualInput();
+    if(player.atkCd>0)return;
+    var best=null,near=Infinity;
+    goblins.forEach(function(g){
+      if(g.dead)return;
+      var d=Math.hypot(g.x-player.x,g.z-player.z);
+      if(d<near&&d<=attackRange(g)){best=g;near=d;}
+    });
+    if(best){player.face=Math.atan2(best.x-player.x,best.z-player.z);doAttack(best);}
+  }
+  if(isMobile){
+    [['jumpHero','↑','Прыжок',jumpHero],['avoidHit','➤','Уклонение',avoidHit]].forEach(function(spec){
+      var b=document.createElement('button');b.type='button';b.className='btn moveAction';b.id=spec[0];
+      b.title=spec[2];b.setAttribute('aria-label',spec[2]);b.textContent=spec[1];
+      b.onclick=spec[3];stage.appendChild(b);
+    });
+  }
+  window.addEventListener('keyup',function(e){
+    delete walkKeys[e.code];if(kbAct(e.code)==='strike')striking=false;
+  });
   window.addEventListener('keydown', function (e) {
     if (e.repeat && e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return;
     if (S.paused) return;
+    if(e.ctrlKey||e.altKey||e.metaKey||e.target.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+    if(/^Key[WASD]$/.test(e.code)&&!kbAct(e.code)){
+      if(canAct()){walkKeys[e.code]=true;if(e.shiftKey)avoidHit();}
+      return;
+    }
+    if(/^Shift/.test(e.code)&&direction()){avoidHit();return;}
     if (/^Digit[0-9]$/.test(e.code)) { var dk = +e.code.slice(5); useSkill((dk === 0 ? 9 : dk - 1) + (e.shiftKey ? 10 : 0)); }
     else if (kbAct(e.code)) {
       var ka = kbAct(e.code); if (e.code === 'Space') e.preventDefault();
-      if (ka === 'skills') { sfxInit(); togglePanel('skillPanel'); } else if (ka === 'pets') { sfxInit(); togglePanel('petPanel'); } else if (ka === 'tame') tameStart(); else if (ka === 'ride') rideToggle();
+      if(ka==='jump')jumpHero();
+      else if(ka==='strike'){if(canAct()){striking=true;manualStrike();}}
+      else if (ka === 'skills') { sfxInit(); togglePanel('skillPanel'); } else if (ka === 'pets') { sfxInit(); togglePanel('petPanel'); } else if (ka === 'tame') tameStart(); else if (ka === 'ride') rideToggle();
       else if (ka === 'inv') { sfxInit(); var heroBtn = $('nb-hero'); if (heroBtn) heroBtn.click(); }
       else if (ka === 'loot') { e.preventDefault(); collectNearby(); }
       else if (ka === 'ahit') ahitToggle(); else if (ka === 'apl') apToggle();
@@ -9975,26 +10113,42 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   viewButton.id = 'cameraView';
   viewButton.type = 'button';
   viewButton.className = 'btn';
-  viewButton.textContent = '1/3';
-  viewButton.title = 'Переключить вид от первого или третьего лица';
-  viewButton.setAttribute('aria-label', viewButton.title);
+  var perspective=camera, isoCamera=new THREE.OrthographicCamera(-1,1,1,-1,.1,1200), iso=false;
+  function cameraLabel(){
+    viewButton.textContent=iso?'Изо':firstPerson?'1Л':'3Л';
+    viewButton.title=(iso?'Изометрия':firstPerson?'От первого лица':'От третьего лица')+' · сменить камеру';
+    viewButton.setAttribute('aria-label',viewButton.title);
+  }
+  cameraLabel();
   viewButton.setAttribute('aria-pressed', 'false');
   stage.appendChild(viewButton);
   viewButton.addEventListener('click', function () {
-    firstPerson = !firstPerson;
-    if (firstPerson) {
-      thirdOrbit = {theta:theta, phi:phi};
-      theta = player.face + Math.PI;
-      firstPitch = 0;
-    } else {
-      theta = thirdOrbit.theta;
-      phi = thirdOrbit.phi;
+    if(!firstPerson&&!iso){
+      thirdOrbit={theta:theta,phi:phi};firstPerson=true;theta=player.face+Math.PI;firstPitch=0;
+    }else if(firstPerson){
+      firstPerson=false;iso=true;theta=Math.PI/4;camera=isoCamera;
+    }else{
+      iso=false;camera=perspective;theta=thirdOrbit.theta;phi=thirdOrbit.phi;
     }
-    viewButton.setAttribute('aria-pressed', String(firstPerson));
+    cameraLabel();
     resize();
     placeCamera();
   });
+  var lookUntil = 0, travelTime = 0, travelHeading = 0;
+  function followTravel(dx,dz,dt) {
+    if (iso || !autoHit || firstPerson || S.dead || S.paused || input.camKey || performance.now()<lookUntil || Math.hypot(dx,dz)<dt*.5) {
+      travelTime=0; return;
+    }
+    var heading=Math.atan2(-dx,-dz);
+    if (Math.cos(heading-travelHeading)<.7) travelTime=0;
+    travelHeading=heading;
+    travelTime+=dt;
+    if (travelTime<.55) return;
+    var turn=angLerp(theta,heading,1)-theta;
+    if (Math.abs(turn)>.15) theta+=Math.sign(turn)*Math.min(.65*dt,Math.abs(turn)*dt*2);
+  }
   function orbitCamera(dx, dy) {
+    lookUntil=performance.now()+3000;
     theta -= dx * 0.006 * camSens;
     if (firstPerson) firstPitch = Math.max(-1.35, Math.min(1.35, firstPitch - dy * .005 * camSens));
     else phi = Math.min(1.3, Math.max(.45, phi - dy * .005 * camSens));
@@ -10003,12 +10157,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var inFirstPerson = firstPerson && $('welcome').hidden && $('create').hidden;
     pm.visible = !inFirstPerson;
     if (inFirstPerson) {
-      var eyeY = player.y + 1.65 * heroScale();
+      var eyeY = player.y + jumpY + 1.65 * heroScale();
       camera.position.set(player.x, eyeY, player.z);
       camera.lookAt(player.x - Math.sin(theta), eyeY + Math.tan(firstPitch), player.z - Math.cos(theta));
       return;
     }
-    camera.position.set(camTarget.x + radius * Math.sin(phi) * Math.sin(theta), camTarget.y + radius * Math.cos(phi), camTarget.z + radius * Math.sin(phi) * Math.cos(theta));
+    if(iso){
+      var half=radius*(camera.aspect<.9?.6:.42);
+      if(camera.top!==half||camera.right!==half*camera.aspect){
+        camera.top=half;camera.bottom=-half;camera.right=half*camera.aspect;camera.left=-camera.right;camera.updateProjectionMatrix();
+      }
+      camera.position.set(camTarget.x+radius*Math.sin(theta),camTarget.y+radius/Math.sqrt(2),camTarget.z+radius*Math.cos(theta));
+    }else camera.position.set(camTarget.x + radius * Math.sin(phi) * Math.sin(theta), camTarget.y + radius * Math.cos(phi), camTarget.z + radius * Math.sin(phi) * Math.cos(theta));
     try { var hc = H(camera.position.x, camera.position.z) + 1.6; if (camera.position.y < hc) camera.position.y = hc; } catch (e) {}
     camera.lookAt(camTarget);
   }
@@ -10026,6 +10186,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function angLerp(a, b, k) { var d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; }
   var depthRequested = false;
   function updatePlayer(dt, t) {
+    var startX=player.x,startZ=player.z;
+    if(motionLevel!==LV||S.dead){
+      motionLevel=LV;clearWalk();evade=null;evadeCD=jumps=jumpSpeed=jumpY=0;pg.rotation.x=0;pg.scale.y=1;
+    }
     if (S.dead) {
       S.deadT = Math.max(0, S.deadT - dt); pg.rotation.z = Math.min(1.4, (3.2 - S.deadT) * 4);
       pg.position.set(player.x, player.y, player.z); return;
@@ -10042,14 +10206,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (input.down && input.mode === 'move') {
       var gp = groundAt(input.px, input.py); if (gp) { player.dest = { x: gp.x, z: gp.z }; player.pending = null; }
     }
-    var joyMove = false;
-    if (!canStand(player.x, player.z)) unstick();
-    if (joy.id && (Math.abs(joy.x) > 0.15 || Math.abs(joy.y) > 0.15)) {
+    if(!canStand(player.x,player.z))unstick();
+    if((walking||striking)&&!canAct())clearWalk();
+    var dir=direction(),joyMove=!!(dir||evade);
+    if(joyMove){
       stopAutoForManualInput();
-      joyMove = true;
-      var fx = -Math.sin(theta), fz = -Math.cos(theta), rx = Math.cos(theta), rz = -Math.sin(theta), mx = fx * -joy.y + rx * joy.x, mz = fz * -joy.y + rz * joy.x, ml = Math.hypot(mx, mz) || 1;
-      player.target = null; player.pending = null; player.dest = { x: player.x + mx / ml * 3, z: player.z + mz / ml * 3 };
-    } else if (joy.id && player.dest && !player.target && !player.pending) player.dest = null;
+      player.target=player.pending=player.route=null;
+      player.dest=evade?null:{x:player.x+dir.x*3,z:player.z+dir.z*3};
+    }else if(walking&&!player.target&&!player.pending)player.dest=null;
+    walking=joyMove;
+    if(striking)manualStrike();
+    evadeCD=Math.max(0,evadeCD-dt);
+    if(jumps){
+      jumpSpeed-=21*dt;jumpY+=jumpSpeed*dt;
+      if(jumpY<=0)jumpY=jumpSpeed=jumps=0;
+    }
     if (autoHit && autoEntitled() && !player.target && !player.pending && !player.dest && !joyMove && !S.dead && !S.paused && !transitioning && !(input.down && input.mode === 'move')) { var ahT = ahitPick(); if (ahT) { player.target = ahT; input.mode = 'attack'; } }
     try { heroClassTick(dt); } catch (hcE) {}
     try { if (!joyMove && !(input.down && input.mode === 'move')) apTick(dt); else if (AP.on) apPause = 2.5; } catch (apE) { AP.on = false; perfErr && perfErr('ap', apE); }
@@ -10077,8 +10248,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       else if (Math.hypot(pdr.x - player.x, pdr.z - player.z) < 1.7) { player.pending = null; player.dest = null; if (!tryPickup(pdr)) { pdr.skip = true; if (S.bag.length >= S.bagMax && !S.autoM) bagFullHint(); } }
       else player.dest = { x: pdr.x, z: pdr.z };
     }
-    player.moving = false;
-    if (player.dest) {
+    pg.rotation.x=0;pg.scale.y=1;
+    player.moving=false;
+    if(evade){
+      var v=evade,prev=v.elapsed/v.duration;
+      v.elapsed=Math.min(v.duration,v.elapsed+dt);
+      var frac=v.elapsed/v.duration,delta=[3.5,4.2,3][v.mode]*(frac-prev)*(2-frac-prev);
+      for(var left=delta;left>0;left-=.18)slideMove(player,v.x,v.z,Math.min(.18,left),.4*hs);
+      player.face=Math.atan2(v.x,v.z);
+      if(v.mode===2){pg.rotation.order='YXZ';pg.rotation.x=frac*Math.PI*2;}
+      if(v.mode===0)pg.scale.y=1-.32*Math.sin(Math.PI*frac);
+      if(frac>=1)evade=null;
+    }else if (player.dest) {
       var hd = (joyMove || BF.phase || BF.fly || BF.water) ? player.dest : navHead(player.dest, dt);
       var dx = hd.x - player.x, dz = hd.z - player.z, d = Math.hypot(dx, dz), dd0 = Math.hypot(player.dest.x - player.x, player.dest.z - player.z);
       if (dd0 < 0.14) { player.dest = null; player.route = null; }
@@ -10100,7 +10281,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var heightDelta = ty - player.y;
     var heightFollow = heightDelta > 0 ? 48 : 18;
     player.y += heightDelta * Math.min(1, dt * heightFollow);
-    pg.position.set(player.x, player.y + (!usingWayfarer() && player.moving ? Math.abs(Math.sin(t * 13)) * 0.07 * hs : 0), player.z);
+    pg.position.set(player.x, player.y + jumpY + (evade && evade.mode===2 ? hs*(1-Math.cos(pg.rotation.x)) : 0) + (!usingWayfarer() && player.moving ? Math.abs(Math.sin(t * 13)) * 0.07 * hs : 0), player.z);
     pg.rotation.y = angLerp(pg.rotation.y, player.face, Math.min(1, dt * 16));
     if (usingWayfarer()) {
       if (knightLock > 0) knightLock = Math.max(0, knightLock - dt);
@@ -10128,6 +10309,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         lhHand.position.copy(_lhV);
       }
     }
+    followTravel(player.x-startX,player.z-startZ,dt);
     auraMat.color.setHex(S.rage > 0 ? 0xff4a3a : (S.path ? LOOKS[S.path][S.look].glow : 0xffc27a)); auraMat.opacity = S.rage > 0 ? 0.9 : 0.5;
     aura.scale.setScalar((1 + Math.sin(t * 4) * 0.05 + (S.rage > 0 ? 0.25 : 0)) * hs);
     [sharpGlow, knightSharpGlow].forEach(function (sg) { if (!sg) return; var sp = sg.userData.sharp || 1, pulse = 0.86 + Math.sin(t * 4.2 + sp) * 0.14; sg.material.opacity = (0.58 + sp * 0.035) * pulse; sg.scale.setScalar((0.85 + sp * 0.10) * pulse); });
@@ -10195,7 +10377,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       g.moving = false; extPassive(g, dt); g.atkCd -= dt; if (g.swing > 0) g.swing -= dt; if (g.flash > 0) g.flash -= dt;
       var safe = !g.lvlBoss && Math.hypot(player.x - FIRE.x, player.z - FIRE.z) < SAFE_R; if (g.hitT > 0) g.hitT -= dt;
       if ((S.dead || safe) && g.state === 'chase') { g.state = 'return'; g.pth = null; g.pathCd = 0; }
-      if (g.treasureKind && !S.dead && !safe && dp < 13) {
+      var pulled = !S.dead && !g.dragon && S.art && artOn('aura');
+      if (g.dodgeWait>0)g.dodgeWait-=dt;
+      if(S.dead||safe)g.counterTime=0;
+      if(g.counterTime>0){
+        g.counterTime-=dt;
+        if(g.counterTime>.44){
+          var sideX=g.dodgeX-g.x,sideZ=g.dodgeZ-g.z,remaining=Math.hypot(sideX,sideZ);
+          if(remaining>.001)slideMove(g,sideX/remaining,sideZ/remaining,Math.min(remaining,6*dt),.4);
+        }
+        g.face=Math.atan2(dxp,dzp);
+        if(g.counterTime<=0 && jumpY<.85 && dp<=2.25*g.baseScale+.4){
+          g.swing=.3;damagePlayer(g.dmg*1.15,g.lvl,g.pierce);
+        }
+      }else if (pulled && safe) { g.state="idle"; g.pth=null; }
+      else if (!pulled && g.treasureKind && !S.dead && !safe && dp < 13) {
         var escape = Math.atan2(-dzp,-dxp);
         for (var turn = 0; turn < 3; turn++) {
           var direction = escape + (turn === 1 ? 0.9 : turn === 2 ? -0.9 : 0);
@@ -10219,7 +10415,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           if (Math.hypot(g.wx - g.x, g.wz - g.z) > 0.4) moveG(g, g.wx, g.wz, g.speed * 0.4, dt);
         }
       } else if (g.state === 'chase') {
-        if (dp > g.aggro * 2.2 || homeD > 32) { g.state = 'return'; g.pth = null; g.pathCd = 0; }
+        if (!pulled && (dp > g.aggro * 2.2 || homeD > 32)) { g.state = 'return'; g.pth = null; g.pathCd = 0; }
         else if (g.ext && extAI(g, dt, dp, dxp, dzp)) { }
         else if (dp <= 1.5 * g.baseScale + 0.2 + (heroScale() - 1) * 0.4) {
           g.face = Math.atan2(dxp, dzp);
@@ -10233,11 +10429,23 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       for (j = i + 1; j < goblins.length; j++) {
         var o = goblins[j]; if (o.dead || o.isHut) continue;
-        var sx = g.x - o.x, sz = g.z - o.z, sd = Math.hypot(sx, sz);
-        if (sd < 0.9 && sd > 0.001) { var push = (0.9 - sd) * 0.5; g.x += sx / sd * push; g.z += sz / sd * push; o.x -= sx / sd * push; o.z -= sz / sd * push; }
+        var sx=g.x-o.x, sz=g.z-o.z;
+        var gap=Math.max(1,Math.min(2,.58*(g.baseScale+o.baseScale)));
+        if (sx*sx+sz*sz>=gap*gap) continue;
+        var sd=Math.hypot(sx,sz);
+        if (sd<.001) { sx=Math.cos(j); sz=Math.sin(j); sx*=.001; sz*=.001; sd=.001; }
+        var push=(gap-sd)*.5/sd;
+        if (canStand(g.x+sx*push,g.z+sz*push)) { g.x+=sx*push; g.z+=sz*push; }
+        if (canStand(o.x-sx*push,o.z-sz*push)) { o.x-=sx*push; o.z-=sz*push; }
       }
-      var minD = 0.85 * heroScale();
-      if (dp < minD && dp > 0.001 && !S.dead) { g.x -= dxp / dp * (minD - dp); g.z -= dzp / dp * (minD - dp); }
+      var minD = pulled ? Math.min(1.5*g.baseScale+.18+(heroScale()-1)*.4,1.35*heroScale()) : .85*heroScale();
+      dxp=player.x-g.x; dzp=player.z-g.z; dp=Math.hypot(dxp,dzp);
+      if (pulled && !g.chg) g.face=Math.atan2(dxp,dzp);
+      if (dp<minD && !S.dead) {
+        var angle=dp>.001?Math.atan2(dxp,dzp):i;
+        var px=player.x-Math.sin(angle)*minD, pz=player.z-Math.cos(angle)*minD;
+        if (canStand(px,pz)) { g.x=px; g.z=pz; }
+      }
       g.y = H(g.x, g.z);
       g.mesh.position.set(g.x, g.y, g.z); g.mesh.rotation.y = angLerp(g.mesh.rotation.y, g.face, Math.min(1, dt * 12));
       if (g.spawnT < 0.4) { g.spawnT += dt; g.mesh.scale.setScalar(g.baseScale * Math.max(0.2, g.spawnT / 0.4)); }
@@ -10856,6 +11064,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var de = document.documentElement;
     var rq = de.requestFullscreen || de.webkitRequestFullscreen;
     var limited = !rq || document.fullscreenEnabled === false || document.webkitFullscreenEnabled === false;
+    function fitScreen(){
+      if (window.visualViewport && visualViewport.scale===1 && matchMedia('(pointer:coarse)').matches){
+        de.style.setProperty('--game-height',Math.round(visualViewport.height)+'px');
+      }
+    }
+    fitScreen();
+    if(window.visualViewport) visualViewport.addEventListener('resize',fitScreen);
     function screenLabel() {
       fb.dataset.limited = 1; var label = document.body.classList.contains('battleView') ? 'Вернуть интерфейс' : 'Больше обзора';
       ['wFull','mFull'].forEach(function(id){ if ($(id)) $(id).textContent = '⛶ ' + label; });
@@ -10870,6 +11085,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     if (limited) screenLabel();
     function clearResume(){if(document.fullscreenElement||document.webkitFullscreenElement){var resume=document.getElementById('resumeFullscreen');if(resume)resume.remove();}}
+    function syncScreen(){
+      fitScreen();
+      if(!limited){
+        var label=(document.fullscreenElement||document.webkitFullscreenElement)?'Выйти из полного экрана':'На весь экран';
+        ['wFull','mFull'].forEach(function(id){if($(id)) $(id).textContent='⛶ '+label;});
+        fb.title=label;fb.setAttribute('aria-label',label);
+        var quick=$('hudQuick-full');
+        if(quick){quick.title=label;quick.lastElementChild.textContent=label;}
+      }
+      requestAnimationFrame(resize);
+    }
+    ['fullscreenchange','webkitfullscreenchange'].forEach(function(name){document.addEventListener(name,syncScreen);});
     document.addEventListener('fullscreenchange',clearResume);document.addEventListener('webkitfullscreenchange',clearResume);
     fb.addEventListener('click', function () {
       var on = document.fullscreenElement || document.webkitFullscreenElement;
@@ -10878,7 +11105,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (on) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
         else {
           var r = rq.call(de);
-          if (r && r.then) r.then(function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (x) {} }, battleView);
+          if (r && r.then) r.then(syncScreen, battleView);
         }
       } catch (x) { if (!on) battleView(); }
     });
@@ -11908,9 +12135,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     apRender();
   };
   var autoEntryRow = mk('div', 'crow');
+  autoEntryRow.classList.add('menuActions');
   autoEntryRow.appendChild(autoEntry);
   frag.appendChild(autoEntryRow);
-  var settings = sec('⚙ Настройки', false);
+  take(autoEntryRow,'mHome');
+  var settings = sec('⚙ Настройки', true);
   var tabs = mk('nav', 'settings-tabs');
   tabs.setAttribute('aria-label', 'Разделы настроек');
   var graphics = mk('div', 'settings-tab is-current'), audio = mk('div', 'settings-tab'), inputSettings = mk('div', 'settings-tab');
@@ -11932,18 +12161,36 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var displayControls = mk('div', 'mgrid');
   ['mGfx', 'mFull'].forEach(function (id) { take(displayControls, id); });
   graphics.appendChild(displayControls);
-  take(audio, 'volM', 1); take(audio, 'volS', 1); take(audio, 'mNext');
+  take(audio, 'volM', 1); take(audio, 'volS', 1); var playerRow=mk('div','trackControls');
+  var prev=mk('button','btn sm','⏮'), play=mk('button','btn sm'), next=g('mNext');
+  prev.type=play.type='button'; next.textContent='⏭';
+  prev.title='Предыдущий трек';next.title='Следующий трек';
+  [prev,next].forEach(function(b){b.setAttribute('aria-label',b.title);});
+  play.id='musicPlay'; prev.id='musicPrev';
+  prev.onclick=function(){sfxInit();Music.prev();};
+  play.onclick=function(){sfxInit();Music.toggle();};
+  var tracks=mk('select','btn sm'); tracks.id='musicTracks'; tracks.setAttribute('aria-label','Выберите трек');
+  Music.names.forEach(function(name,i){ tracks.add(new Option((i+1)+' · '+name,i)); });
+  tracks.onchange=function(){var idx=+tracks.value;sfxInit();Music.play(idx);if(!Music.info().wanted) Music.toggle();};
+  playerRow.append(prev,play,next);audio.append(tracks,playerRow);Music.sync();
   take(inputSettings, 'camSens', 1); take(inputSettings, 'mLay');
   take(inputSettings, 'layBtn', 1); take(inputSettings, 'kbToggle', 1);
+  var mobility=mk('label','crow','Shift · манёвр ');
+  var styleChoice=mk('select','btn sm'); styleChoice.id='evadeStyle';
+  ['Скольжение','Рывок','Перекат'].forEach(function(n,i){styleChoice.add(new Option(n,i));});
+  styleChoice.value=String(evadeStyle);
+  styleChoice.onchange=function(){evadeStyle=+styleChoice.value;try{localStorage.setItem('ostrov-evade',styleChoice.value);}catch(e){}};
+  mobility.appendChild(styleChoice);inputSettings.appendChild(mobility);
+  inputSettings.appendChild(mk('p','note','WASD — движение · Shift + направление — манёвр. Повторный прыжок в воздухе даёт второй толчок. Удерживайте клавишу атаки для серии ударов.'));
   var rng = [].filter.call(box.querySelectorAll('.crow'), function (r) { return /Дальность автоудара/.test(r.textContent); })[0];
   if (rng) inputSettings.appendChild(rng);
   groups.forEach(function (group) { settings._b.appendChild(group[1]); });
   frag.appendChild(settings);
   var help=sec('📖 Помощь',false),h=mk('div','mgrid');['mTut','mMemo','mNews','mRules','mRank'].forEach(function(id){take(h,id);});help._b.appendChild(h);frag.appendChild(help);
-  var extra=sec('⋯ Дополнительно',false),x=mk('div','mgrid');['mData','mNext','mPerf','mSupBtn','mMeta'].forEach(function(id){take(x,id);});extra._b.appendChild(x);frag.appendChild(extra);
+  var extra=sec('Данные и поддержка',false),x=mk('div','mgrid');['mData','mPerf','mSupBtn'].forEach(function(id){take(x,id);});extra._b.appendChild(x);frag.appendChild(extra);
   var danger=sec('⚠ Новая игра и удаление',false,'mdanger'),d=mk('div','mgrid');['mNew','mWipe'].forEach(function(id){take(d,id);});danger._b.appendChild(d);frag.appendChild(danger);
   var backup=g('mData');if(backup)backup.textContent='Резервная копия';
-  var oldMode=g('mMeta');if(oldMode)oldMode.style.display='none';
+  take(autoEntryRow,'mMeta');
   var mapInMenu=g('mCampaign');if(mapInMenu){mapInMenu.style.display='none';var mr=mapInMenu.closest('.crow');if(mr)mr.style.display='none';}
   var sup=rowOf('mSup');if(sup)sup.style.display='none';
   box.insertBefore(frag, after);
@@ -12582,7 +12829,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   killGoblin = function (g) {
     _kg(g);
     if ((g.lvlBoss || g.lairK || g.dragon) && !(LV && LV.arena)) {
-      bossG = { x: g.x, y: g.y, z: g.z, lvl: g.lvl, dropI: g.dropI }; bb.textContent = phoneUI ? '📺 ×2' : '📺 ×2 добыча с босса (реклама)'; bb.setAttribute('aria-label', 'Удвоить добычу с босса за рекламу'); bb.hidden = false;
+      bossG = { x: g.x, y: g.y, z: g.z, lvl: g.lvl, dropI: g.dropI }; bb.textContent = '▶ ×2'; bb.title='Удвоить добычу за рекламу'; bb.setAttribute('aria-label', 'Удвоить добычу с босса за рекламу'); bb.hidden = false;
       clearTimeout(bossT); bossT = setTimeout(function () { bb.hidden = true; }, 20000);
     }
   };
@@ -12592,7 +12839,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   });
 
   /* 3) сундук за рекламу раз в 10 минут */
-  var cb = document.createElement('button'); cb.type = 'button'; cb.id = 'vkChest'; cb.className = 'vkad'; cb.hidden = true; cb.textContent = phoneUI ? '🎁' : '🎁 Сундук за рекламу'; cb.setAttribute('aria-label', 'Сундук за рекламу'); document.body.appendChild(cb);
+  var cb = document.createElement('button'); cb.type = 'button'; cb.id = 'vkChest'; cb.className = 'vkad'; cb.hidden = true; cb.textContent = '▶ 🎁'; cb.title='Сундук за рекламу'; cb.setAttribute('aria-label', 'Сундук за рекламу'); document.body.appendChild(cb);
+  var rewards=document.createElement('aside');
+  rewards.id='rewardCorner'; rewards.append(bb,cb); document.body.appendChild(rewards);
+  var blockers='#characterGate,#termsBox,#rankBox,#nickBox,#dataBox,#newsBox,#memoBox,#campaignMap,#supBox,#obeliskPanel,#ocBox,#menu,#nhub,#hudQuick,#metaBox,#welcome,#create,#death,#arenaMod,#questGuide,#lvPop,#artPop,#autoPop,#apPop,#bfPop,#nBt,#lookWin,#gfxBox,.panel,[role="dialog"]';
+  function syncRewards(){
+    if(bb.hidden && cb.hidden){rewards.hidden=true;return;}
+    rewards.hidden=document.body.classList.contains('layEdit') || Array.prototype.some.call(
+      document.querySelectorAll(blockers),function(el){return !el.hidden && el.getClientRects().length>0;});
+  }
+  var rewardObserver=new MutationObserver(function(records){
+    if(records.some(function(r){return r.target===bb || r.target===cb || r.target.matches(blockers);})) syncRewards();
+  });
+  rewardObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  syncRewards();
   try { chestT = +localStorage.getItem('sunset-vkchest') || 0; } catch (e) {}
   cb.addEventListener('click', function () {
     show('reward', function () { chestT = Date.now(); try { localStorage.setItem('sunset-vkchest', String(chestT)); } catch (e) {} try { for (var i = 0; i < 3; i++) dropItem({ x: player.x, y: player.y, z: player.z, lvl: S.level, dropI: 0 }, 2.5, 0.2 + i * 0.15); spawnGoldDrop(player.x, player.z, 40 + 15 * S.level); toast('🎁 Сундук открыт!', '#9ad8ff'); } catch (e) {} }, noAd);
