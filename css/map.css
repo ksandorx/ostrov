@@ -24,3 +24,21 @@
 #campaignMap .campaignWorld::after{background:linear-gradient(270deg,rgba(15,9,20,.78),rgba(17,14,24,.46) 34%,transparent 65%)}
 #campaignMap .campaignWorld.northOpen::before{opacity:.08}
 #campaignMap .campaignWorld.eastOpen::after{opacity:.12}
+
+@media(max-width:850px),(max-height:520px){
+ #campaignMap{padding:4px;overflow:hidden;grid-template-columns:minmax(0,1fr)}
+ #campaignMap .campaignCard{width:100%;height:calc(100dvh - 8px);padding:6px;max-width:100%;min-width:0}
+ #campaignMap .campaignSurface{padding:0;min-height:0;user-select:none;touch-action:none}
+ #campaignMap .campaignNodes{position:absolute;inset:0;display:block}
+ #campaignMap .campaignNode{position:absolute;left:var(--x)!important;top:var(--y)!important;transform:translate(-50%,-50%);min-width:32px;min-height:32px!important;padding:4px!important}
+ #campaignMap .campaignNode strong,#campaignMap header small,#campaignMap .campaignLead,#campaignMap .campaignLegend{display:none}
+ #campaignMap h2{font-size:18px}
+ #campaignMap footer{flex-direction:row;align-items:center;padding-top:3px}
+ #campaignMap .campaignNextHint,#campaignMap .campaignStatus{max-height:3em;overflow:auto;padding:2px 6px;font-size:11px}
+ #campaignMap .campaignZoom button,#campaignMapClose{min-width:36px;min-height:36px}
+ #campaignMap .campaignZoom{z-index:6}
+}
+@media(max-width:620px) and (orientation:portrait){
+ #campaignMap .campaignWorld{inset:0 auto 0 50%;width:180%;margin-left:-90%}
+}
+#wldMap canvas{width:min(94vw,calc(100dvh - 116px));height:auto;aspect-ratio:1}
