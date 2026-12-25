@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ru"><head><script src="./src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.4.2</title>
+<title>Остров Заката — версия 1.4.3</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Rubik:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.4.2">
+<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.4.3">
 <link rel="stylesheet" id="inventory-v260" href="./css/inventory.css">
 
 <link rel="stylesheet" id="inventory-v263" href="./css/slots.css">
@@ -177,15 +177,15 @@
   <link rel="stylesheet" id="campaignMapStyle" href="./css/map.css">
   <div id="create" hidden><div class="cbox">
     <h2>Создай героя</h2>
-    <div class="cstep" id="cStepT">Шаг 1 из 3</div>
+    <div class="cstep" id="cStepT">Шаг 1 из 2</div>
     <input type="text" id="cName" maxlength="16" placeholder="Имя героя (по желанию)" data-st="1" autocomplete="off">
     <div class="cgen" data-st="1" id="cGen"><button type="button" class="btn on" data-g="m">♂ Мужчина</button><button type="button" class="btn" data-g="f">♀ Женщина</button></div>
-    <div class="ccls" data-st="2" id="cCls"></div>
-    <div id="cCls2" data-st="2"></div>
-    <p class="cdesc" data-st="2" id="cDesc"></p>
-    <div class="cui" data-st="3" id="cDev"><span>Играю с:</span><button type="button" class="btn sm" data-dev="pc">🖥 Компьютера</button><button type="button" class="btn sm" data-dev="ph">📱 Смартфона</button></div>
-    <div class="cui" data-st="3"><span>Интерфейс:</span><button type="button" class="btn sm" data-ui="85">Мелкий</button><button type="button" class="btn sm" data-ui="100">Обычный</button><button type="button" class="btn sm" data-ui="120">Крупный</button><button type="button" class="btn sm" id="cLay">Расставить вручную</button></div>
-    <div class="cnav"><button type="button" class="btn" id="cBack">← Назад</button><button type="button" class="btn go big" id="cNext">Далее →</button><button type="button" class="btn go big" id="cGo" data-st="3">Начать приключение</button></div>
+    <div class="ccls" data-st="1" id="cCls"></div>
+    <div id="cCls2" data-st="1"></div>
+    <p class="cdesc" data-st="1" id="cDesc"></p>
+    <div class="cui" data-st="2" id="cDev"><span>Играю с:</span><button type="button" class="btn sm" data-dev="pc">🖥 Компьютера</button><button type="button" class="btn sm" data-dev="ph">📱 Смартфона</button></div>
+    <div class="cui" data-st="2"><span>Интерфейс:</span><button type="button" class="btn sm" data-ui="85">Мелкий</button><button type="button" class="btn sm" data-ui="100">Обычный</button><button type="button" class="btn sm" data-ui="120">Крупный</button><button type="button" class="btn sm" id="cLay">Расставить вручную</button></div>
+    <div class="cnav"><button type="button" class="btn" id="cBack">← Назад</button><button type="button" class="btn go big" id="cNext">Далее →</button><button type="button" class="btn go big" id="cGo" data-st="2">Начать приключение</button></div>
   </div></div>
   <div id="welcome" hidden><span id="welcomeVersion"></span><img class="welcome-title-art" src="./assets/welcome.jpg" alt="" aria-hidden="true"><div class="wbox">
     <div class="wmain" id="wMain">
@@ -260,7 +260,7 @@
 
 <div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p id="charSaveStatus" role="status"></p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
 
-<script src="./game.js?v=1.4.2"></script>
+<script src="./game.js?v=1.4.3"></script>
 </body>
 </html>
 

@@ -14243,10 +14243,23 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var w = stage.clientWidth || 1, h = stage.clientHeight || 1; VW = w; VH = h;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.fov = firstPerson ? 68 : camera.aspect < 0.9 ? 62 : 45;
-    if (camera.aspect < 0.9 && document.body.classList.contains('creating')) camera.setViewOffset(w, h, 0, Math.round(h * 0.27), w, h); else camera.clearViewOffset();
+    camera.clearViewOffset();
+    if (document.body.classList.contains('creating')) {
+      const box = document.querySelector('#create .cbox').getBoundingClientRect();
+      const bounds = stage.getBoundingClientRect();
+      const stacked = box.width > bounds.width * .85;
+      const freeW = stacked ? w : Math.max(1,box.left-bounds.left);
+      const freeH = stacked ? Math.max(1,box.top-bounds.top) : h;
+      camera.setViewOffset(w,h,(w-freeW)/2,(h-freeH)/2,w,h);
+      camera.fov = 2*Math.atan(.20*h/Math.min(freeH,freeW*1.22))*180/Math.PI;
+    }
     camera.updateProjectionMatrix();
   }
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(resize);
+    observer.observe(stage);
+    observer.observe(document.querySelector('#create .cbox'));
+  } else window.addEventListener('resize', resize);
   resize();
 
   /* ================= ОБНОВЛЕНИЕ ГЕРОЯ ================= */
@@ -15413,7 +15426,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var cr = $('create'), cg = 'm', cc = 'wanderer', c2 = '';
     function crRender() {
       $('cGen').querySelectorAll('[data-g]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-g') === cg); });
-      var h = '', k; for (k in CLS_INFO) h += '<button type="button" class="btn' + (k === cc ? ' on' : '') + (k === 'wanderer' ? ' wide' : '') + '" data-c="' + k + '">' + (k === 'wanderer' ? '✦ Странник · без класса ✦<small style="display:block;font-weight:400;font-size:.78em;opacity:.85">Свободная система: любое оружие, без ограничений</small>' : CLS_INFO[k].n) + '</button>';
+      var h = '', k; for (k in CLS_INFO) h += '<button type="button" class="btn' + (k === cc ? ' on' : '') + (k === 'wanderer' ? ' wide' : '') + '" data-c="' + k + '">' + (k === 'wanderer' ? 'Странник' : CLS_INFO[k].n) + '</button>';
       $('cCls').innerHTML = h;
       var h2 = '<div class="cl2">Второй путь (даёт 50% бонусов):</div><div class="ccls2"><button type="button" class="btn' + (!c2 ? ' on' : '') + '" data-c2="">Нет</button>';
       for (k in CLS_INFO) if (k !== 'wanderer' && k !== 'monk' && k !== cc) h2 += '<button type="button" class="btn' + (k === c2 ? ' on' : '') + '" data-c2="' + k + '">' + CLS_INFO[k].n + '</button>';
@@ -15430,13 +15443,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     $('cDev').addEventListener('click', function (e) { var b = e.target.closest('[data-dev]'); if (b) devSet(b.getAttribute('data-dev'), true); });
     var crStep = 1;
-    function crGo(n) { crStep = Math.max(1, Math.min(3, n)); cr.setAttribute('data-step', String(crStep)); var t = $('cStepT'); if (t) t.textContent = 'Шаг ' + crStep + ' из 3 · ' + ['имя и пол', 'класс', 'устройство и интерфейс'][crStep - 1]; $('cName').blur(); }
+    function crGo(n) { crStep = Math.max(1, Math.min(2, n)); cr.setAttribute('data-step', String(crStep)); var t = $('cStepT'); if (t) t.textContent = 'Шаг ' + crStep + ' из 2 · ' + ['имя, пол и класс', 'устройство и интерфейс'][crStep - 1]; $('cName').blur(); }
     $('cNext').addEventListener('click', function () { crGo(crStep + 1); });
     $('cBack').addEventListener('click', function () { if (crStep > 1) return crGo(crStep - 1);
       cr.hidden = true; document.body.classList.remove('creating');
       if (radius0) radius = radius0;
-      renderCharacterGate(); });
-    $('cName').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') crGo(2); });
+      resize(); renderCharacterGate(); });
+    $('cName').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') $('cNext').click(); });
     $('cName').addEventListener('keyup', function (e) { e.stopPropagation(); });
     function crOpen() { crGo(1); w.hidden = true; cr.hidden = false; document.body.classList.add('creating'); radius0 = radius; radius = 8; try { resize(); } catch (eR) {} if (!dev) devSet(isMobile ? 'ph' : 'pc', isMobile); else devSet(dev, false); crRender(); heroPick(cg, cc, c2); }
     $('cGen').addEventListener('click', function (e) { var b = e.target.closest('[data-g]'); if (!b) return; cg = b.getAttribute('data-g'); crRender(); heroPick(cg, cc, c2); });
@@ -15633,7 +15646,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.4.2';
+   var VERSION = '1.4.3';
   $('welcomeVersion').textContent='Версия: '+VERSION;
   var VK_GROUP = 'https://vk.ru/craftgamescg';
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
@@ -15651,6 +15664,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
   });
   var LOG = [
+    ['1.4.3 · Создание героя', 'Выбор героя', ['Имя, пол и класс на одном экране. Герой виден целиком рядом с формой или над ней.']],
     ['1.4.2 · Обучение', 'Первые приёмы', ['Раздельные бонусы персонажей. Монах выбирает две книги у Элиана. Базовые приёмы открываются постепенно.']],
     ['1.4.1 · Главное меню', 'Интерфейс', ['Номер версии перенесён в нижний левый угол стартового экрана.']],
     ['1.4.0 · Королевство', 'Монах и город за стенами замка', [
@@ -16219,10 +16233,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   if (cn) {
     cn.placeholder = 'Ник героя (обязательно)';
     var note = document.createElement('div'); note.id = 'nickNote'; note.style.cssText = 'font-size:12.5px;line-height:1.35;margin:6px 0 0;color:#ffd58a';
-    note.innerHTML = '🏆 Ник важен: это твоё имя в <b>Рейтинге сил</b>. Его увидят все игроки, а лучшие герои попадают в топ-100. С твоим ником на острове сражается Двойник.';
+    note.dataset.st = '1'; const nickHint = note.textContent = 'Ник виден всем игрокам в рейтинге и у твоего Двойника.';
     cn.parentNode.insertBefore(note, cn.nextSibling);
     function check(e) { var bad = !nickOk(cn.value); if (!bad) return; e.stopImmediatePropagation(); e.preventDefault(); note.style.color = '#ff8a7a'; note.innerHTML = 'Нужен ник: 2–16 символов, без оскорблений. Это твоё имя в Рейтинге сил.'; try { cn.focus(); } catch (x) {} }
-    cn.addEventListener('input', function () { note.style.color = '#ffd58a'; });
+    cn.addEventListener('input', function () { note.textContent = nickHint; note.style.color = '#ffd58a'; });
     ['cNext', 'cGo'].forEach(function (id) { var b = $$(id); if (b) b.addEventListener('click', function (e) { if (id === 'cNext' && cn.offsetParent === null) return; check(e); }, true); });
   }
   var go = $$('cGo');
