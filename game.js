@@ -3712,6 +3712,9 @@
       ['Ледяная стрела','Ледяной снаряд для дальнего боя']
     ];
     if(isMonk())weapons=[['Карате','Быстрые удары и повышенный шанс крита',6],['Кунг-фу','Удар задевает второго врага',7],['Капоэйра','Вращение поражает врагов вокруг',8]];
+    if(isMonk()&&!smith){
+      books=techniques.filter(t=>t[8]===0).map(t=>[t[0],starterLevels[t[0]]+' ур. без книги · '+t[5]+' Ци']);
+    }
     var options=smith?weapons:books;
     eyebrow.textContent=smith?'КУЗНИЦА · ПОМОЩЬ ДЕРЕВНИ':'МАГ · ПОМОЩЬ ДЕРЕВНИ';
     text.textContent=smith?isMonk()?'Выбирай стиль боя. Добавлю доспехи и уберу старые бинты в рюкзак.':'Выбирай оружие. Добавлю доспехи в пустые ячейки. Прежнее оружие уберу в рюкзак. Класс останется прежним.':'Выбери две книги. Изучим их сразу. Знакомые навыки усилим, а новые поставим в свободные ячейки.';
@@ -3738,7 +3741,7 @@
       info.style.cssText='display:block;color:#e3d3bd;font:13px Arial;margin-top:3px';
       info.textContent=option[1];row.appendChild(info);
       if(!smith){
-        var id=SK_CAT.findIndex(function(t){return t[0]===option[0]});
+        var id=SK_CAT.findIndex(function(t,j){return (isMonk()?j>=commonSkills:j<commonSkills)&&t[0]===option[0]});
         option[2]=id;
         if(id<0||S.skills[id]>=SK_MAX){row.disabled=true;info.textContent='Недоступно';}
         else if(S.skills[id])info.textContent+=' · +1 уровень';
@@ -5365,7 +5368,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function progressDelete(key, done) {
     pendingCloudSave = null;
     delete progressMemory[key];
-    try { localStorage.setItem(key, 'reset'); } catch (e) {}
+    try { localStorage.setItem(key, 'reset');
+              localStorage.setItem(characterMetaKey(id),'{}'); } catch (e) {}
     // Маркер удаления не позволяет старой резервной копии вернуться после сброса.
     progressBackup(key, '', function (ok) {
       if (!cloudReady) { if (done) done(ok); return; }
@@ -8833,17 +8837,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function monkRank(){return ranks.reduce((best,[level],i)=>S.level>=level?i:best,0)}
   function monkTitle(){return ranks[monkRank()][1]}
   function qiGain(amount){S.qi=Math.max(0,Math.min(100,(S.qi||0)+amount))}
+  const starterLevels={'Стальной кулак':3,'Крепкая стойка':5,'Серия ударов':8,'Лёгкий шаг':12,'Сосредоточение':15,'Медитация':20};
+  function techniqueLevel(t){return t[8]===0?starterLevels[t[0]]:ranks[t[8]][0]}
   function monkLearn(start){
     if(!isMonk())return;
     const rank=monkRank();let count=0;
     techniques.forEach((v,i)=>{
       const id=commonSkills+i;
-      if(v[8]>rank||S.skills[id])return;
+      if(S.level<techniqueLevel(v)||S.skills[id])return;
       S.skills[id]=1;count++;
     });
     if(start){
       S.qi=40;
-      [0,1,14].forEach((i,j)=>{if(S.bar[j]<0)S.bar[j]=commonSkills+i});
+
     }else if(count){toast(monkTitle()+' · новых приёмов '+count,'#ffcb71');skRing(player.x,player.y,player.z,0xffbc53,4,.65)}
     if(count||start){saveDirty=true;renderSkillBar();if(!start&&rank===6)buildHero(S.path,S.look,S.tier)}
   }
@@ -8892,12 +8898,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function monkTree(){
     const rank=monkRank(),next=ranks[rank+1];
     const known=techniques.filter((_,i)=>S.skills[commonSkills+i]).length;
-    let html='<div class="qiTree"><b>Монах · '+monkTitle()+' · Ци '+Math.floor(S.qi||0)+'/100</b><div>Изучено приёмов: '+known+' из '+techniques.length+'. Вкладки ниже — фильтры. Удар даёт 12 Ци. '+(next?'Ур. '+next[0]+' → '+next[1]:'Высший ранг')+'</div><div class="skillRow">';
+    let html='<div class="qiTree"><b>Монах · '+monkTitle()+' · Ци '+Math.floor(S.qi||0)+'/100</b><div>Изучено приёмов: '+known+' из '+techniques.length+'. '+(!S.villageJournal?.books?'Выбери две книги у Элиана. ':'')+'Удар даёт 12 Ци. '+(next?'Ур. '+next[0]+' → '+next[1]:'Высший ранг')+'</div><div class="skillRow">';
     ['Все навыки',...pathsQi].forEach((name,j)=>{html+='<button type="button" class="tab'+(qiBranch===j-1?' on':'')+'" data-qipath="'+(j-1)+'">'+name+'</button>'});
     html+='</div>';
     if(qiBranch>=0){
       const path=techniques.slice(qiBranch*7,qiBranch*7+7);
-      html+='<ol>'+path.map(t=>'<li class="'+(rank<t[8]?'qiLocked':'')+'">'+t[0]+' · ур. '+ranks[t[8]][0]+'</li>').join('')+'</ol>';
+      html+='<ol>'+path.map(t=>'<li class="'+(!S.skills[commonSkills+techniques.indexOf(t)]?'qiLocked':'')+'">'+t[0]+(S.skills[commonSkills+techniques.indexOf(t)]?' · изучено':' · ур. '+techniqueLevel(t))+'</li>').join('')+'</ol>';
     }
     return html+'</div>';
   }
@@ -10349,9 +10355,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // ===== progression =====
 // Тренировки, перерождение, баффы и артефакты. Сохранения метапрогресса отдельные.
   /* ================= МЕТА: тренировка, перерождение, слияние, комбо стихий ================= */
-  var META_KEY = GAME_MODE === 'travel' ? 'sunset-meta-travel-preview-v1' : 'sunset-meta-preview-v1', M = { stars: 0, count: 0, tr: [0, 0, 0, 0], runMax: 0 };
-  try { if (!localStorage.getItem(META_KEY)) { var liveMeta = localStorage.getItem(GAME_MODE === 'travel' ? 'sunset-meta-travel' : 'sunset-meta'); if (liveMeta) localStorage.setItem(META_KEY, liveMeta); } } catch (previewMetaError) {}
+  function characterMetaKey(id){
+    const base=GAME_MODE==='travel'?'sunset-meta-travel-preview-v1':'sunset-meta-preview-v1';
+    return id===1?base:base+'-char-'+id;
+  }
+  var META_KEY, M;
+  function loadCharacterMeta(){
+  META_KEY=characterMetaKey(activeCharacter);
+  M = { stars: 0, count: 0, tr: [0, 0, 0, 0], runMax: 0 };
+  try { if (activeCharacter===1 && !localStorage.getItem(META_KEY)) { var liveMeta = localStorage.getItem(GAME_MODE === 'travel' ? 'sunset-meta-travel' : 'sunset-meta'); if (liveMeta) localStorage.setItem(META_KEY, liveMeta); } } catch (previewMetaError) {}
   try { var mj = JSON.parse(localStorage.getItem(META_KEY) || 'null'); if (mj) { M.stars = mj.stars || 0; M.count = mj.count || 0; M.tr = mj.tr || M.tr; M.runMax = mj.runMax || 0; M.artKeeps = Array.isArray(mj.artKeeps) ? mj.artKeeps : (mj.artKeep ? [mj.artKeep] : []); M.tor = mj.tor || 0; M.torRun = mj.torRun || 0; M.torBest = mj.torBest || 0; if (mj.auto) { S.autoM = false; S.opt = mj.auto.opt || {}; M.auto = null; } } } catch (e) {}
+  }
+  loadCharacterMeta();
   function metaKeepAuto() { M.auto = { m: !!S.autoM, opt: S.opt }; saveMeta(); }
   function metaWipe() { try { localStorage.setItem(META_KEY, JSON.stringify({ auto: { m: !!S.autoM, opt: S.opt } })); } catch (e) {} }
   function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(M)); } catch (e) {} }
@@ -13777,7 +13792,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     setInterval(function () { for (var i = 0; i < items.length; i++) { place(items[i]); items[i].bplace(); } }, 150);
   })();
   var CLS_INFO = {
-    monk:{n:'Монах',d:'Бой голыми руками. Каждый удар даёт 12 Ци. 49 приёмов, семь путей и 12 рангов. Старт: бинты, Стальной кулак, Серия ударов и Крепкая стойка.'},
+    monk:{n:'Монах',d:'Бой голыми руками. Каждый удар даёт 12 Ци. 49 приёмов, семь путей и 12 рангов. Начни с обычных ударов. Выбери два приёма у мага Элиана.'},
     wanderer: { n: 'Странник', d: 'Без класса: полная свобода. Чем выше уровень, тем больше опыта и золота (+1% за каждые 5 уровней). Старт: меч.' },
     warrior: { n: 'Воин', d: 'Ближний бой: +70 здоровья, +6 брони, удары сильнее на 20%. Старт: меч и щит.' },
     mage: { n: 'Маг', d: 'Бьёт издалека магией: +60 маны, навыки сильнее на 12%. Старт: посох.' },
@@ -15310,6 +15325,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
   });
   restoreProgressAtLaunch(function () { restoreCloudProgress(function () {
+  if(META_KEY!==characterMetaKey(activeCharacter))loadCharacterMeta();
   var startDepth = 1;
   var hadSaveAtLaunch = false;
   try { var launchSave = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); hadSaveAtLaunch = !!(launchSave && launchSave.v === 1 && launchSave.S && launchSave.S.eq); } catch (e) {}
@@ -15617,7 +15633,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.4.1';
+   var VERSION = '1.4.2';
   $('welcomeVersion').textContent='Версия: '+VERSION;
   var VK_GROUP = 'https://vk.ru/craftgamescg';
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
@@ -15635,6 +15651,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
   });
   var LOG = [
+    ['1.4.2 · Обучение', 'Первые приёмы', ['Раздельные бонусы персонажей. Монах выбирает две книги у Элиана. Базовые приёмы открываются постепенно.']],
     ['1.4.1 · Главное меню', 'Интерфейс', ['Номер версии перенесён в нижний левый угол стартового экрана.']],
     ['1.4.0 · Королевство', 'Монах и город за стенами замка', [
       'Новый класс Монах. При создании героя выберите Монаха, чтобы освоить 49 приёмов семи школ. Удары руками накапливают Ци.',
