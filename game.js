@@ -1578,7 +1578,7 @@
     return group;
   }
 
-  function buildVillageHouses(includeAll) {
+  function buildVillageHouses(includeAll,plots) {
     var atlas=track(new THREE.TextureLoader().load('./assets/hamlet.jpg'));
     if(THREE.SRGBColorSpace)atlas.colorSpace=THREE.SRGBColorSpace;
     else atlas.encoding=THREE.sRGBEncoding;
@@ -1617,7 +1617,7 @@
       piece(root,sill,beamMat,x,.91,z+.045);
     }
     const decorateHouse=villagePainter();var houseIndex=0;
-    [[-4.9,-4.9],[4.9,-4.9],[-4.9,4.9],[4.9,4.9]].forEach(function (pt, i) {
+    (plots||[[-4.9,-4.9],[4.9,-4.9],[-4.9,4.9],[4.9,4.9]]).forEach(function (pt, i) {
       var x=FIRE.x+pt[0],z=FIRE.z+pt[1];
       if(!includeAll&&P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<8.6)return;
       var h=H(x,z),house=new THREE.Group();house.position.set(x,h,z);house.rotation.y=Math.atan2(-pt[0],-pt[1]);
@@ -4322,7 +4322,22 @@
       var terrain = root.children[0];
       if (!before.detail && groundDetail) track(groundDetail);
       FIRE = P.hub;
-      buildVillageHouses(true);
+      buildVillageHouses(true,[[-10,-5],[6,-6],[-11,9],[8,10]]);
+      for(let j=0;j<4;j++){
+        const area={x:-19+j*11,z:-15,radius:5};
+        scatter('pine',10,null,area);scatter('autumn',5,null,area);
+      }
+      const paint=villagePainter();
+      for(const [x,z] of [[-4,-3],[7,-4],[-5,5],[8,6]]){
+        paint(root,x,H(x,z),z,(o,b)=>{
+          b(0x513322,0,1.3,0,.14,2.6,.14);
+          b(0x513322,0,2.58,0,.82,.16,.17);
+          b(0x352834,-.31,2.16,0,.36,.61,.36);
+          b(0xffcb6d,-.31,2.16,0,.38,.42,.38);
+          b(0x38252a,-.31,2.52,0,.48,.12,.48);
+          for(let i=0;i<6;i++)o(i%2?0x607432:0x394d23,rand()-.5,.2,rand()-.5,.36,.32,.38);
+        });
+      }
       [-1, 1].forEach(function (side) {
         var area = { x: side * 23, z: 0, radius: 7 };
         scatter('pine', 8, null, area);
@@ -13711,6 +13726,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function expeditionState() {
     if (!S.expedition) S.expedition = { anchors: {1:true}, back:1, shops:{} };
     var state = S.expedition;
+    if(!state.anchors)state.anchors={1:true};
+    if(!state.shops)state.shops={};
+    if(!state.routeSeen)state.routeSeen={};
     if (!state.routes) {
       state.routes = {}; state.routeSeen = {};
       // Старые сохранения не фиксировали победу над каждым контрольным боссом.
@@ -14963,7 +14981,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   joinToast.querySelector('.jtClose').onclick=hideJoin;document.getElementById('jtDisable').onchange=function(){if(!this.checked)return;try{localStorage.setItem('sunset-join-notify','0');var pref=document.getElementById('uiJoinNotify');if(pref)pref.checked=false;}catch(e){}hideJoin();};
   var box=document.createElement('div');box.id='ocBox';box.hidden=true;box.innerHTML='<section class="ocCard" role="dialog" aria-modal="true" aria-label="Чат игроков"><header><strong>Чат игроков</strong><button class="btn sm" id="ocClose" aria-label="Закрыть">✕</button></header><nav id="ocTabs"><button class="btn sm on" id="ocOnline">Игроки онлайн</button><button class="btn sm" id="ocChat">Чат</button><button class="btn sm" id="ocRestore" hidden>Вернуть скрытые</button></nav><div id="ocStatus" role="status">Подключение к общему чату…</div><div id="ocList"></div><form id="ocForm" hidden><input id="ocText" maxlength="280" autocomplete="off" placeholder="Сообщение, до 280 символов" aria-label="Сообщение"><button class="btn go" id="ocSend" type="submit">Отправить</button></form><div id="ocNotice">Вы подключены автоматически. Ник, площадка, версия, уровень и глубина видны участникам. Сообщения хранятся до 24 часов; скрытие действует только на этом устройстве.</div></section>';document.body.appendChild(box);
   box.firstElementChild.id = 'coopChatCard';
-  if (window.winAdd) window.winAdd('coopChatCard', 'Чат игроков', function () { el('ocClose').click(); });
+  if (window.winAdd) window.winAdd('coopChatCard', 'Чат игроков', close);
   function el(id){return document.getElementById(id);}
   var chatMax = 280, chatDraft = el('ocText');
   var editor = document.createElement('textarea');
@@ -15153,12 +15171,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   presence.onclick = function(){ openSocial(presence); };
   btn.onclick = function(){ openSocial(btn); };
-  el('ocClose').onclick = close;
+  el('ocClose').onclick = function(e){e.stopPropagation();close()};
   document.addEventListener('visibilitychange', resumePresence);
   window.addEventListener('online', resumePresence);
   async function beat(){if(!joined||!S.hname||document.hidden||Date.now()-lastBeat<60000)return;lastBeat=Date.now();try{await post(payload('beat'));}catch(e){if(!box.hidden)failure(e);}}
   async function autoJoin(){if(joined||joining||document.hidden||!S.hname||Date.now()<nextJoinAttempt)return;joining=true;showPresence();try{var first=await get('t='+Date.now());knownPlayers=new Set(first.online.map(function(r){return r.id;}).filter(Boolean));snapshot=first;noticeMessages(first.messages||[]);var hello=await post(payload('beat'));if(hello&&hello.id)ownId=hello.id;joined=true;lastBeat=Date.now();if(!box.hidden)render();refresh(true);}catch(e){failures++;showPresence();nextJoinAttempt=Date.now()+30000;if(!box.hidden)failure(e);}finally{joining=false;}}
-  function close(){box.hidden=true;S.paused=wasPaused;focusFrom.focus();}
+  function close(){
+    if(box.hidden)return;
+    box.hidden=true;S.paused=wasPaused;
+    if(focusFrom?.isConnected)focusFrom.focus({preventScroll:true});
+  }
 
   msgToast.onclick=function(){tab='chat';btn.click();markRead();};
   box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){var controls=Array.from(box.querySelectorAll('button,input,textarea')).filter(function(x){return !x.disabled&&x.getClientRects().length;});var first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
@@ -16364,8 +16386,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     buttons[3].textContent='Только по приглашению';
     buttons[5].textContent='Обновить список';
     buttons[0].textContent='Назад';
-    actions.children[0].textContent='⚔ Удар · Q';
-    actions.children[1].textContent='Собрать · E';
+    actions.children[0].innerHTML='<span style="font-size:27px">⚔</span><br>Удар';actions.children[0].title='Удар · Q';
+    actions.children[1].textContent='Собрать';actions.children[1].title='Собрать · E';
     var invite=document.createElement('button'),solo=document.createElement('button');
     invite.className=solo.className='btn sm';solo.textContent='Один';
     top.append(invite,solo);
@@ -16388,15 +16410,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     solo.onclick=opts[1].onclick=alone;
     opts[0].onclick=()=>openCoop(true);
     opts[2].onclick=()=>openCoop(false);
+    // Matchmaking starts only from the multiplayer menu.
     function waitOnline(){
-      clearTimeout(retry);if(!started||mode!=='public'||!panel.hidden||socket)return;
-      if(S.paused||!saveReady||!$('welcome').hidden||!$('create').hidden){retry=setTimeout(waitOnline,1500);return}
-      openCoop(true,true);
+      if(started && mode==='public' && panel.hidden && !socket){
+        badge.textContent='Играть вместе';badge.hidden=false;
+      }
     }
-    document.addEventListener('sunset-play-started',function(){
-      if(started)return;
-      started=true;retry=setTimeout(waitOnline,1200);
-    });
+    document.addEventListener('sunset-play-started',function(){started=true;waitOnline()});
     function failed(message){
       var auto=background;
       disconnect();status.textContent=message;
@@ -16461,15 +16481,22 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     // У комнаты собственная сцена и ресурсы, отдельно от одиночного мира.
     function createWorld() {
-      var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false });
+      var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !isMobile });
       renderer.setPixelRatio(1);
       var scene3 = new THREE.Scene();
       var camera3 = new THREE.PerspectiveCamera(45, 1, 0.25, 100);
       camera3.position.set(10, 14, 14);
       camera3.lookAt(0, 2, 0);
-      scene3.add(new THREE.HemisphereLight(0xffefd6, 0x536d78, 0.9));
-      var sun = new THREE.DirectionalLight(0xffe6b9, 0.65);
-      sun.position.set(-7, 12, 4);
+      scene3.add(new THREE.HemisphereLight(0xffeddb, 0x9390a4, 1.12));
+      var sun = new THREE.DirectionalLight(0xffdfae, .88);
+      sun.position.set(-12, 14, 8);
+      renderer.outputEncoding=THREE.sRGBEncoding;
+      if(!isMobile){
+        renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+        sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+        Object.assign(sun.shadow.camera,{left:-21,right:21,top:21,bottom:-21,near:.1,far:60});
+        sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.04;sun.shadow.bias=-.0003;
+      }
       scene3.add(sun);
       return { renderer: renderer, scene: scene3, camera: camera3, actors: new Map(),
         enemies: new Map(), rewards: new Map(),
@@ -16493,7 +16520,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function setLandscape() {
       world.village = buildCoopVillage();
       world.biome = BIOMES[0];
-      world.scene.background = new THREE.Color(world.biome.pal.b).multiplyScalar(0.65);
+      world.scene.background = new THREE.Color(0xf7c69d);
+      world.scene.fog=new THREE.Fog(0xf6c29d,15,39);
+      world.village.terrain.receiveShadow=true;
       world.scene.add(world.village.root);
     }
     function land(object) {
@@ -16602,7 +16631,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
       if (world.width !== w || world.height !== h) {
         world.width = w; world.height = h;
-        var pixelScale = Math.min(1, (isMobile ? 760 : 1150) / Math.max(w, h));
+        var pixelScale = Math.min(devicePixelRatio, (isMobile ? 1120 : 1920) / Math.max(w, h));
         world.renderer.setSize(Math.max(1,Math.round(w*pixelScale)), Math.max(1,Math.round(h*pixelScale)), false);
         world.camera.aspect = w / h;
         world.camera.updateProjectionMatrix();
@@ -16659,7 +16688,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var me = world.actors.get(ownId);
       if (me) {
         world.focus.lerp(me.group.position, 0.18);
-        world.camera.position.set(world.focus.x + 10, world.focus.y + 13, world.focus.z + 14);
+        const zoom=world.camera.aspect<.8?1.32:1;
+        world.camera.position.set(world.focus.x + 4*zoom, world.focus.y + 7.6*zoom, world.focus.z + 10*zoom);
         world.camera.lookAt(world.focus.x, world.focus.y + 0.7, world.focus.z);
       }
       world.enemies.forEach(function (object) { object.userData.healthBar.quaternion.copy(world.camera.quaternion); });
@@ -16796,12 +16826,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (data.type === 'state' && data.code === activeCode) {
           roster = data.players;
           if(background){
-            if(roster.length<2||S.paused||!$('welcome').hidden||document.body.classList.contains('layEdit')||document.querySelector('.modal:not([hidden])')){
-              badge.textContent='Открытая · '+roster.length+'/4';return;
-            }
-            startField();if(!world)return;
+            badge.textContent=(roster.length>1?'Войти · ':'Открытая · ')+roster.length+'/4';
+            return;
           }
-          var line=roster.map((p,i)=>(p.id===ownId?'Вы':p.name||'Игрок '+(i+1))+(p.device==='phone'?' · Телефон':p.device==='pc'?' · ПК':'')+' ♥ '+p.hp).join('   ·   ');
+          var line=roster.map((p,i)=>(p.id===ownId?'Вы':p.name||'Игрок '+(i+1))+' ♥ '+p.hp).join('   ·   ');
           if(lastTeam!==line){party.textContent=lastTeam=line;}
           teamMap.hidden = roster.length < 2;
           if (!teamMap.hidden) drawTeamMap();

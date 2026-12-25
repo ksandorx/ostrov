@@ -1064,3 +1064,12 @@ body :is(.dock .orb,.dock .xp,.hud .title,.hud .stats,#targetbar,#wldMini) { poi
 .partyActions{bottom:max(4px,env(safe-area-inset-bottom));display:flex;gap:6px;white-space:nowrap}
 .partyActions button{min-height:46px;padding:10px}
 #partyBadge{position:fixed;right:9px;top:10%;z-index:12;font-size:12px;padding:5px 8px;pointer-events:auto}
+
+#partyScreen.inRoom header,.inRoom .partyMembers{background:linear-gradient(#38261eef,#160e0cef);border-color:#b48046;color:#ffdfaa;box-shadow:0 3px 14px #200f0955}
+#partyScreen.inRoom header{border-radius:16px;padding:5px;width:min(94%,610px)}
+#partyScreen.inRoom header button{border-radius:11px;padding:5px 9px}
+.inRoom .partyMembers{border-radius:18px;padding:5px 14px;top:64px}
+.inRoom .partyActions{left:auto;right:4%;bottom:4%;transform:none;background:none;border:0;align-items:center;flex-direction:row-reverse}
+.inRoom .partyActions button{border-radius:32px;background:linear-gradient(#63391e,#24100c);border:1px solid #e6ad64;color:#ffe1b4;box-shadow:0 3px 8px #17080177}
+.inRoom .partyActions button:first-child{width:80px;height:80px;border-radius:50%;border:2px solid #ffc471;line-height:1.2}
+@media(max-height:760px){#ocBox .ocCard{margin-top:32px;max-height:calc(100% - 34px)}}
