@@ -1065,7 +1065,17 @@ body :is(.dock .orb,.dock .xp,.hud .title,.hud .stats,#targetbar,#wldMini) { poi
 .partyActions button{min-height:46px;padding:10px}
 #partyBadge{position:fixed;right:9px;top:10%;z-index:12;font-size:12px;padding:5px 8px;pointer-events:auto}
 
-#welcomeVersion{position:absolute;z-index:3;top:max(20px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));padding:8px 12px;color:#ffe0ac;background:#1a100ee0;border:1px solid #aa7749;border-radius:10px;font:600 13px/1.35 var(--font-body);pointer-events:none}
+#welcomeVersion{
+  position:absolute;z-index:3;left:calc(18px + env(safe-area-inset-left,0px));
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  color:#efd3a1;font:600 13px/1.3 var(--font-body);font-variant-numeric:tabular-nums;
+  letter-spacing:.03em;text-shadow:0 1px 3px #000;pointer-events:none;
+}
+body:has(#welcome:not([hidden])) #verTag{display:none}
+@media(max-width:700px),(max-height:520px){
+  #welcomeVersion{left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(5px + env(safe-area-inset-bottom,0px));font-size:11px}
+  #welcome .start-main-actions{bottom:max(26px,calc(24px + env(safe-area-inset-bottom,0px)))}
+}
 #lvPop{width:min(280px,88vw);box-sizing:border-box;padding:14px}
 #lvPop header,#lvPop footer{display:flex;align-items:center;justify-content:space-between}
 #lvPop label{font-size:16px;font-weight:bold}

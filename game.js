@@ -6516,18 +6516,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     near.sort(function(a,b){if(a.g===player.target)return -1;if(b.g===player.target)return 1;if(!!a.g.isHut!==!!b.g.isHut)return a.g.isHut?-1:1;return a.d-b.d;});
     for (var j = 0; j < enemyHpEls.length; j++) { var el = enemyHpEls[j], row = near[j]; if (!row) { el.style.display = 'none'; continue; } el.style.display = 'block'; el.classList.toggle('sel',row.g===player.target); el.classList.toggle('hut',!!row.g.isHut); el.fill.style.width = Math.max(0,Math.min(100,row.g.hp/row.g.maxHp*100)).toFixed(1)+'%'; el.title=row.g.name; placeTag(el,row.g.x,row.g.y+(row.g.isHut?3.7:2.15)*row.g.baseScale,row.g.z,maxD+1); }
   }
+  function updateHudText(el,value){
+    if(el.textContent!==value)el.textContent=value;
+  }
   function updateHud(dt) {
     hpFill.style.height = (S.hp / S.maxHp * 100).toFixed(1) + '%'; mpFill.style.height = (S.mp / S.maxMp * 100).toFixed(1) + '%';
-    hpTxt.title = Math.ceil(S.hp)+" / "+S.maxHp; hpTxt.textContent = isMobile || VW<1150 || S.maxHp>=10000 ? shortNum(String(Math.ceil(S.hp))) : Math.ceil(S.hp) + ' / ' + S.maxHp;
-    mpTxt.title = Math.ceil(S.mp)+" / "+S.maxMp; mpTxt.textContent = isMobile || VW<1150 || S.maxMp>=10000 ? shortNum(String(Math.floor(S.mp))) : Math.floor(S.mp) + ' / ' + S.maxMp;
-    xpFill.style.width = (S.xp / xpNeed() * 100).toFixed(1) + '%'; lvlTxt.textContent = className() + ' · ур. ' + S.level + ' · ' + S.xp + ' / ' + xpNeed();
+    if(hpTxt.title!==(Math.ceil(S.hp)+" / "+S.maxHp))hpTxt.title=Math.ceil(S.hp)+" / "+S.maxHp; updateHudText(hpTxt,isMobile || VW<1150 || S.maxHp>=10000 ? shortNum(String(Math.ceil(S.hp))) : Math.ceil(S.hp) + ' / ' + S.maxHp);
+    if(mpTxt.title!==(Math.ceil(S.mp)+" / "+S.maxMp))mpTxt.title=Math.ceil(S.mp)+" / "+S.maxMp; updateHudText(mpTxt,isMobile || VW<1150 || S.maxMp>=10000 ? shortNum(String(Math.floor(S.mp))) : Math.floor(S.mp) + ' / ' + S.maxMp);
+    xpFill.style.width = (S.xp / xpNeed() * 100).toFixed(1) + '%'; updateHudText(lvlTxt,className() + ' · ур. ' + S.level + ' · ' + S.xp + ' / ' + xpNeed());
     var edgeBar=$('edgeXP');
     if(edgeBar){edgeBar.firstChild.style.width=xpFill.style.width;if(edgeBar.lastChild.textContent!==lvlTxt.textContent)edgeBar.lastChild.textContent=lvlTxt.textContent;}
 
     updateSkillBar();
     var t = player.target || input.hover;
     if (!t || t.dead) { var nearest = 9; t = null; for (var hi = 0; hi < goblins.length; hi++) { var foe = goblins[hi]; if (foe.dead) continue; var dist = Math.hypot(foe.x - player.x, foe.z - player.z); if (dist < nearest) { nearest = dist; t = foe; } } }
-    if (t && !t.dead) { tbar.hidden = false; tname.textContent = t.name; tfill.style.width = Math.max(0, t.hp / t.maxHp * 100).toFixed(1) + '%'; } else tbar.hidden = true;
+    if (t && !t.dead) { if(tbar.hidden)tbar.hidden=false; updateHudText(tname,t.name); tfill.style.width = Math.max(0, t.hp / t.maxHp * 100).toFixed(1) + '%'; } else if(!tbar.hidden)tbar.hidden = true;
     updateEnemyHp();
     if (hurtT > 0) { hurtT -= dt; if (hurtT <= 0) hurtEl.style.opacity = 0; }
     var routeTarget = P.largeRegion ? nextGoal() : null;
@@ -6600,7 +6603,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var pg = new THREE.Group(), pm = new THREE.Group(); pg.add(pm);
   var wayfarerRequested = false;
   function wantsWayfarer(path) {
-    return !path && S.gen !== 'f' && (S.cls === 'wanderer' || (!S.cls && saveReady));
+    return isMonk() || !path && S.gen !== 'f' && (S.cls === 'wanderer' || (!S.cls && saveReady));
   }
   function usingWayfarer() { return !!knightModel && knightModel.parent === pm; }
   function knightPlay(name, oneShot) {
@@ -6614,6 +6617,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; knightLock = actionWindow;
     } else { action.timeScale = name.indexOf('km_walk_') === 0 ? 1.2 : 1; action.setLoop(THREE.LoopRepeat, Infinity); action.clampWhenFinished = false; }
   }
+  var wayfarerFailed=false;
   function loadKnightModel() {
     if (!THREE.GLTFLoader || wayfarerRequested) return;
     wayfarerRequested = true;
@@ -6723,23 +6727,70 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       knightModel.traverse(function (o) { if (o.isMesh && o.material) { var mats = Array.isArray(o.material) ? o.material : [o.material]; mats.forEach(function (m) { if (m.map) {
             lightCharacter(m);          } }); } });
       gltf.animations.forEach(function (clip) { knightClips[clip.name] = clip; });
-      if (wantsWayfarer(S.path) && !S.evo) buildHero(S.path, S.look, S.tier);
-    }, undefined, function (err) { console.error('Wayfarer GLB', err); });
+      if (wantsWayfarer(S.path) && (!S.evo || isMonk())) buildHero(S.path, S.look, S.tier);
+    }, undefined, function (err) { wayfarerFailed=true;pm.visible=true;console.error('Wayfarer GLB', err); });
   }
   var platePalette=[0xd2c3ad,0x9bd5bb,0x88beff,0xffbc66,0xd59eff,0xffe5a1];
+  function monkDetails(frame) {
+    var spine=frame.getObjectByName('spine'), pieces=[];
+    var jade=new THREE.MeshStandardMaterial({color:0x14685c,emissive:0x043e35,roughness:.32});
+    var gold=new THREE.MeshStandardMaterial({color:0xffbd54,metalness:.35,roughness:.34});
+    var bead=new THREE.SphereGeometry(.021,10,8);
+    var necklace=new THREE.Group(); spine.add(necklace); pieces.push(necklace);
+    var stones=new THREE.InstancedMesh(bead,jade,12), spacers=new THREE.InstancedMesh(bead,gold,5);
+    var stone=0,spacer=0;
+    necklace.add(stones,spacers);
+    for(var i=-8;i<=8;i++){
+      var a=i*Math.PI/16,b=new THREE.Mesh(bead,i%4?jade:gold);
+      b.position.set(.163*Math.sin(a),.325-.178*Math.cos(a),.045+.164*Math.cos(a));
+      if(!i)b.scale.set(1.35,1.6,1.35);
+      b.updateMatrix();
+      if(i%4)stones.setMatrixAt(stone++,b.matrix);else spacers.setMatrixAt(spacer++,b.matrix);
+    }
+    var canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+    var ctx=canvas.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,'#dcfff7');g.addColorStop(.32,'rgba(44,255,209,.56)');g.addColorStop(1,'rgba(2,168,143,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
+    var aura=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+    ['hand_l','hand_r'].forEach(function(name){
+      var hand=frame.getObjectByName(name),spark=new THREE.Sprite(aura);
+      spark.scale.set(.36,.36,1);hand.add(spark);pieces.push(spark);
+    });
+    frame.userData.monkParts=pieces;
+    frame.userData.qiAura=aura;
+  }
   function syncWayfarerGear() {
+    var martial=isMonk();
+    if(martial && knightModel.userData.martial===true){
+      knightModel.userData.qiAura.opacity=player.swing>0?1:.53;
+      return;
+    }
+    if(martial&&!knightModel.userData.monkParts)monkDetails(knightModel);
+    if(knightModel.userData.monkParts){
+      knightModel.userData.monkParts.forEach(function(o){o.visible=martial});
+      knightModel.userData.qiAura.opacity=player.swing>0?1:.53;
+    }
     if(knightModel&&S.eq){
       var armor=S.eq.armor,rank=armor?armor.rar||0:-1;
-      if(knightModel.userData.plateRank!==rank){
+      if(knightModel.userData.plateRank!==rank || knightModel.userData.martial!==martial){
+        knightModel.userData.martial=martial;
         knightModel.userData.plateRank=rank;
         knightModel.traverse(function(part){
-          if(!part.isMesh||!/^Plate|^Cloak/.test(part.name))return;
+          if(!part.isMesh||!/^(Plate|Cloak|Cloth)$/.test(part.name))return;
           var mat=part.material;
           if(!part.userData.baseDye)part.userData.baseDye=mat.color.clone();
           mat.color.copy(part.userData.baseDye);
-          if(rank>=0)mat.color.multiply(C(platePalette[Math.min(rank,5)]));
+          if(martial){
+            if(part.name==='Cloak')mat.color.setRGB(3.2,.72,.16);
+            if(part.name==='Cloth')mat.color.setRGB(.42,1.25,1.18);
+            if(part.name==='Plate')mat.color.setRGB(1.65,.96,.45);
+          }else if(rank>=0&&part.name!=='Cloth')mat.color.multiply(C(platePalette[Math.min(rank,5)]));
         });
       }
+    }
+    if(martial){
+      [knightBow,knightSword,knightDagger,knightOffDagger,knightOffSword,knightOffShield,knightOffBook,knightOffScepter,knightStaff,knightScepter].forEach(function(o){if(o)o.visible=false});
+      return;
     }
     var casting = knightCurrent === 'cast_a_spell';
     if (knightBow) knightBow.visible = S.wt === 3;
@@ -6914,8 +6965,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function buildHero(path, look, tier) {
     var useModel = wantsWayfarer(path);
+    pm.visible = !(isMonk() && !knightModel && THREE.GLTFLoader && !wayfarerFailed);
     if (useModel && !wayfarerRequested) {
-      try { loadKnightModel(); } catch (err) { console.warn('Wayfarer GLB', err); }
+      try { loadKnightModel(); } catch (err) { wayfarerFailed=true;pm.visible=true;console.warn('Wayfarer GLB', err); }
     }
     if (usingWayfarer() && !useModel) {
       pm.remove(knightModel);
@@ -8799,7 +8851,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   const qiMeter=document.createElement('div');
   qiMeter.id='qiMeter';qiMeter.hidden=true;
   function monkTick(dt){
-    qiMeter.hidden=!isMonk();
+    if(qiMeter.hidden===isMonk())qiMeter.hidden=!isMonk();
     if(!isMonk())return;
     const value=Math.floor(S.qi||0);
     if(qiMeter.textContent!=='Ци '+value){qiMeter.textContent='Ци '+value;qiMeter.style.setProperty('--chi',value+'%')}
@@ -8839,7 +8891,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function monkTree(){
     const rank=monkRank(),next=ranks[rank+1];
-    let html='<div class="qiTree"><b>Монах · '+monkTitle()+' · Ци '+Math.floor(S.qi||0)+'/100</b><div>Попадание рукой даёт 12 Ци. '+(next?'Ур. '+next[0]+' → '+next[1]:'Высший ранг')+'</div><div class="skillRow">';
+    const known=techniques.filter((_,i)=>S.skills[commonSkills+i]).length;
+    let html='<div class="qiTree"><b>Монах · '+monkTitle()+' · Ци '+Math.floor(S.qi||0)+'/100</b><div>Изучено приёмов: '+known+' из '+techniques.length+'. Вкладки ниже — фильтры. Удар даёт 12 Ци. '+(next?'Ур. '+next[0]+' → '+next[1]:'Высший ранг')+'</div><div class="skillRow">';
     ['Все навыки',...pathsQi].forEach((name,j)=>{html+='<button type="button" class="tab'+(qiBranch===j-1?' on':'')+'" data-qipath="'+(j-1)+'">'+name+'</button>'});
     html+='</div>';
     if(qiBranch>=0){
@@ -14148,7 +14201,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function placeCamera() {
     var inFirstPerson = firstPerson && $('welcome').hidden && $('create').hidden;
-    pm.visible = !inFirstPerson;
+    pm.visible = !inFirstPerson && !(isMonk() && !knightModel && THREE.GLTFLoader && !wayfarerFailed);
     if (inFirstPerson) {
       var eyeY = player.y + jumpY + 1.65 * heroScale();
       camera.position.set(player.x, eyeY, player.z);
@@ -14292,7 +14345,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     pg.rotation.y = angLerp(pg.rotation.y, player.face, Math.min(1, dt * 16));
     if (usingWayfarer()) {
       if (knightLock > 0) knightLock = Math.max(0, knightLock - dt);
-      if (player.swing > 0 && knightSwingLast <= 0 && !(knightCurrent === 'cast_a_spell' && knightLock > 0.30)) knightPlay(mage && S.wt !== 3 && knightClips.cast_a_spell ? 'cast_a_spell' : (S.wt === 3 && knightClips.km_attack_thrust ? 'km_attack_thrust' : 'km_attack_slash_sword'), true);
+      if (player.swing > 0 && knightSwingLast <= 0 && !(knightCurrent === 'cast_a_spell' && knightLock > 0.30)) knightPlay(isMonk() ? 'km_attack_thrust' : mage && S.wt !== 3 && knightClips.cast_a_spell ? 'cast_a_spell' : (S.wt === 3 && knightClips.km_attack_thrust ? 'km_attack_thrust' : 'km_attack_slash_sword'), true);
       else if (knightLock <= 0) knightPlay(player.moving ? 'km_walk_forward_sword' : 'idle_sword', false);
       knightSwingLast = player.swing; knightMixer.update(dt);
       syncWayfarerGear();
@@ -14935,7 +14988,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     updateHud(dt); perfEnd();
     /* радар убран */
 
-    fpsAcc += dt; fpsN++; statT += dt;
+    fpsAcc += rawDt; fpsN++; statT += rawDt;
     if (statT > 0.5) {
       sFps.textContent = Math.round(fpsN / fpsAcc);
       var curFps = fpsN / fpsAcc;
@@ -15564,8 +15617,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.4.0';
-  $('welcomeVersion').textContent='Версия '+VERSION;
+   var VERSION = '1.4.1';
+  $('welcomeVersion').textContent='Версия: '+VERSION;
   var VK_GROUP = 'https://vk.ru/craftgamescg';
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -15582,6 +15635,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
   });
   var LOG = [
+    ['1.4.1 · Главное меню', 'Интерфейс', ['Номер версии перенесён в нижний левый угол стартового экрана.']],
     ['1.4.0 · Королевство', 'Монах и город за стенами замка', [
       'Новый класс Монах. При создании героя выберите Монаха, чтобы освоить 49 приёмов семи школ. Удары руками накапливают Ци.',
       'В окне навыков появились новые иконки и фильтры по школе, типу и редкости.',
