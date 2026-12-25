@@ -1,3 +1,5 @@
+import {enterRaid} from './kingdom.mjs';
+import {WatchRoad} from './watch-road.mjs';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -71,6 +73,10 @@ const server = createServer(async (req, res) => {
   if (!lanHost || !['GET', 'HEAD'].includes(req.method)) { res.writeHead(404).end(); return; }
   try {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if(lanHost==='127.0.0.1'&&path==='/coop-config.json'){
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      res.end(JSON.stringify({url:'ws://127.0.0.1:'+server.address().port+'/coop'}));return;
+    }
     const file = resolve(site, '.' + (path === '/' ? '/index.html' : path));
     if (!file.startsWith(site + sep) || !(await stat(file)).isFile()) throw new Error();
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });
@@ -118,6 +124,23 @@ function nextWave(room, now) {
   });
   room.nextWaveAt = 0;
 }
+const species=new Set(['slime','rabbit','wolf','owl','fox','turtle','dragon']);
+function readPets(input){
+  if(!Array.isArray(input))return [];
+  return input.slice(0,3).filter(p=>p && species.has(p.kind)).map(p=>({
+    kind:p.kind,color:Number.isInteger(p.color)&&p.color>=0&&p.color<=11?p.color:0,
+    size:Number.isFinite(p.size)?Math.max(.15,Math.min(2.7,p.size)):1
+  }));
+}
+function followPets(p){
+  const angle=p.facing||0, cos=Math.cos(angle), sin=Math.sin(angle);
+  p.pets.forEach((pet,i)=>{
+    const side=[1.55,-2,3.2][i],back=[3,3.8,4.1][i];
+    const x=bound(p.x+(cos*side-sin*back)/30),y=bound(p.y-(sin*side+cos*back)/21);
+    if(pet.x===undefined||distance(p,pet)>12){pet.x=x;pet.y=y}
+    else moveVillage(pet,{x,y},.85);
+  });
+}
 function simulate(room, now) {
   if (!room.mobs.length && now >= room.nextWaveAt) nextWave(room, now);
   const players = [...room.players.values()];
@@ -142,14 +165,55 @@ function simulate(room, now) {
     }
   }
 }
+// Village presence is separate from four-person combat parties.
+const villages = new Set();
+const hubLimit = 8;
+function enterVillage(ws,msg) {
+  let group = [...villages].find(g=>g.size<hubLimit);
+  if(!group) villages.add(group=new Map());
+  const slots = new Set([...group.values()].map(p=>p.slot));
+  let slot=0;
+  while(slots.has(slot))slot++;
+  const name=String(msg.name||'').replace(/[<>\x00-\x1f]/g,'').trim().slice(0,16)||'Странник';
+  const p={id:ws.id,slot,name,device:msg.device==='phone'?'phone':'pc',
+    x:4.2+(slot%4-1.5)*1.3,z:-5.5-2*Math.floor(slot/4),face:Math.PI,pets:readPets(msg.pets)};
+  group.road??=new WatchRoad();group.road.join(p.id);
+  group.set(ws,p);
+  ws.village=group;
+  send(ws,{type:'welcome',...p,limit:hubLimit});
+}
+function villageMessage(ws,msg,now){
+  const group=ws.village,p=group.get(ws);
+  if(msg.type==='position' && [msg.x,msg.z,msg.face].every(Number.isFinite)){
+    p.road=msg.road===true;
+    if(p.road){p.x=Math.max(-179,Math.min(179,msg.x));p.z=Math.max(-179,Math.min(179,msg.z))}
+    else{p.x=Math.max(-12,Math.min(10,msg.x));p.z=Math.max(-24,Math.min(6,msg.z))}
+    p.face=msg.face%(Math.PI*2);
+  }
+  if(msg.type==='strike')group.road.strike(p,msg.id,now,msg);
+  if(msg.type==='defend')group.road.defend(p,msg.action,now);
+  if(msg.type==='pets')p.pets=readPets(msg.pets);
+  if(msg.type==='say' && typeof msg.text==='string' && now-(ws.chatAt||0)>800){
+    const text=msg.text.replace(/[\x00-\x1f]/g,' ').trim().slice(0,160);
+    if(!text)return;
+    ws.chatAt=now;
+    for(const peer of group.keys())send(peer,{type:'say',name:p.name,text});
+  }
+}
 function leave(ws) {
+  if(ws.village){
+    ws.village.road.leave(ws.id);ws.village.delete(ws);
+    if(!ws.village.size)villages.delete(ws.village);
+    ws.village=null;
+  }
   if (!ws.room) return;
   const room = ws.room;
   room.players.delete(ws);
   if (!room.players.size) rooms.delete(room.code);
   ws.room = null;
 }
-sockets.on('connection', ws => {
+sockets.on('connection', (ws,req) => {
+  if(req.url.split('?')[1]==='kingdom')return enterRaid(ws);
   ws.id = randomBytes(8).toString('hex');
   ws.on('error', () => leave(ws));
   ws.on('close', () => leave(ws));
@@ -158,6 +222,12 @@ sockets.on('connection', ws => {
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
     const now = Date.now();
+    if(ws.village){
+      if(msg.type==='position' && now-(ws.lastPos||0)<65)return;
+      if(msg.type==='position')ws.lastPos=now;
+      villageMessage(ws,msg,now);return;
+    }
+    if(!ws.room && msg.type==='village'){enterVillage(ws,msg);return}
     if (now - (ws.lastMessage || 0) < 35) return;
     ws.lastMessage = now;
     if (msg.type === 'list') {
@@ -170,7 +240,10 @@ sockets.on('connection', ws => {
       let room = msg.type === 'join' ? rooms.get(msg.code) : undefined;
       if (msg.type === 'quick') {
         room = [...rooms.values()].filter(r => r.public && r.players.size < 4)
-          .sort((a, b) => b.players.size - a.players.size)[0];
+          .sort((a,b)=>{
+            const match=r=>Number(!!msg.name && [...r.players.values()].some(p=>p.name===msg.name && p.device!==msg.device));
+            return match(b)-match(a)||b.players.size-a.players.size;
+          })[0];
       }
       if (!room && msg.type !== 'join') {
         let code;
@@ -183,7 +256,7 @@ sockets.on('connection', ws => {
       }
       const stat = n => Number.isSafeInteger(n) && n > 0 ? Math.min(n, 10000000) : 1;
       const index = [0, 1, 2, 3].find(i => ![...room.players.values()].some(p => p.index === i));
-      room.players.set(ws, { id: ws.id, index, level: stat(msg.level), depth: stat(msg.depth),
+      room.players.set(ws, { id: ws.id, index, device:msg.device==="phone"?"phone":msg.device==="pc"?"pc":"", pets:readPets(msg.pets), waiting:msg.waiting===true, name:typeof msg.name==='string'?msg.name.replace(/[<>\x00-\x1f]/g,'').trim().slice(0,16):'', level: stat(msg.level), depth: stat(msg.depth),
         x: 0.45 + 0.10 * (index % 2), y: 0.46 + 0.08 * Math.floor(index / 2),
         hp: 100, gold: 0, loot: [], attackAt: 0, moveAt: now });
       if (!room.wave) Object.assign(room, { level: weakestHero(room).level, depth: weakestHero(room).depth });
@@ -194,9 +267,11 @@ sockets.on('connection', ws => {
     }
     const room = ws.room;
     const player = room && room.players.get(ws);
+    if(player && msg.type==='pets'){player.pets=readPets(msg.pets);return}
     if (!player || !player.hp) return;
     if (msg.type === 'move' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
       const goal = { x: bound(msg.x), y: bound(msg.y) };
+      player.facing=Math.atan2((goal.x-player.x)*30,(goal.y-player.y)*21);
       moveVillage(player, goal, Math.min(150, now - player.moveAt) * 0.0075);
       player.moveAt = now;
     } else if (msg.type === 'attack' && now >= player.attackAt) {
@@ -217,10 +292,20 @@ sockets.on('connection', ws => {
   });
 });
 const frames = setInterval(() => {
+  for(const group of villages){
+    const state={type:'village',players:[...group.values()]};
+    const enemies=state.players.some(p=>p.road)?group.road.tick(state.players,Date.now()):[];
+    for(const [peer,p] of group)send(peer,p.road?{...state,enemies,...group.road.personal(p)}:state);
+  }
   for (const room of rooms.values()) {
-    simulate(room, Date.now());
-    const players = [...room.players.values()].map(({ id, x, y, hp }) => ({ id, x, y, hp }));
-    const state = { type: 'state', code: room.code, players, level: room.level, depth: room.depth,
+    if(room.players.size>1)for(const member of room.players.values())member.waiting=false;
+    if(![...room.players.values()].every(p=>p.waiting))simulate(room, Date.now());
+    const players = [...room.players.values()].map(p=>{
+      followPets(p);
+      const {id,x,y,hp,name,pets,device}=p;
+      return {id,x,y,hp,name,pets,device};
+    });
+    const state = { type: 'state', public:room.public, code: room.code, players, level: room.level, depth: room.depth,
       wave: room.wave, mobs: room.mobs };
     for (const [ws, player] of room.players) send(ws, { ...state, loot: player.loot, gold: player.gold });
   }

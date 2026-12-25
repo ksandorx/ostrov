@@ -1065,6 +1065,25 @@ body :is(.dock .orb,.dock .xp,.hud .title,.hud .stats,#targetbar,#wldMini) { poi
 .partyActions button{min-height:46px;padding:10px}
 #partyBadge{position:fixed;right:9px;top:10%;z-index:12;font-size:12px;padding:5px 8px;pointer-events:auto}
 
+#welcomeVersion{position:absolute;z-index:3;top:max(20px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));padding:8px 12px;color:#ffe0ac;background:#1a100ee0;border:1px solid #aa7749;border-radius:10px;font:600 13px/1.35 var(--font-body);pointer-events:none}
+#lvPop{width:min(280px,88vw);box-sizing:border-box;padding:14px}
+#lvPop header,#lvPop footer{display:flex;align-items:center;justify-content:space-between}
+#lvPop label{font-size:16px;font-weight:bold}
+#lvPop small,#lvPop footer{color:#e2c99e;font-size:12px}
+#lvRange{display:block;width:100%;margin:4px 0 0;accent-color:#ffad64;height:36px;cursor:pointer;touch-action:pan-y}
+#lvInput{min-width:0;width:6em;flex:1;background:#100b08;color:#fff4db;border:1px solid #926940;border-radius:7px;padding:8px;font-size:16px}
+#lvPop #lvGo{min-height:40px;padding:6px 16px}
+body #lvPop{z-index:190;background:#1a110dfc}
+@media(max-width:760px),(max-height:490px){
+  html body #lvPop{bottom:max(14px,calc(50dvh - 92px))!important;right:max(8px,calc(50vw - 140px))!important}
+}
+
+/* No movement, attacks or hotkeys over the active window. */
+body:not(.layEdit):has(:is(.panel,.modal,#lookWin,#nBt,#tutBrief,#storyIntro,#routeUnlockNotice,#welcome,#create,#nhub,#hudQuick,#lvPop,#menu,#autoPop,#apPop,#townCard,#partyScreen,#charPanel,#petPanel,#skillPanel,#questGuide,#campaignMap,#arenaMod,#bfPop,#artPop,#cubeMod,#ocBox,#rankBox,#metaBox,#dataBox,#perfBox,#gfxBox,#termsBox,#memoBox,#newsBox,#starterPetBox,#characterGate,#nickBox,#supBox,#tormBox,#villageTalk):not([hidden]))
+:is(#lvlcard,#screenTip,#nbar,#hudGear[aria-expanded="false"],.lay-dup,#jumpHero,#avoidHit,#mobileAttack,#joy,.moveAction,#cameraView,#miniQuest,#miniAuto,#miniFull,#skBottom,#skLeft,#skRight,#skTop,#b-loot,#b-char,#partyBadge) {
+ visibility:hidden!important;pointer-events:none!important;
+}
+
 #partyScreen.inRoom header,.inRoom .partyMembers{background:linear-gradient(#38261eef,#160e0cef);border-color:#b48046;color:#ffdfaa;box-shadow:0 3px 14px #200f0955}
 #partyScreen.inRoom header{border-radius:16px;padding:5px;width:min(94%,610px)}
 #partyScreen.inRoom header button{border-radius:11px;padding:5px 9px}
@@ -1073,3 +1092,20 @@ body :is(.dock .orb,.dock .xp,.hud .title,.hud .stats,#targetbar,#wldMini) { poi
 .inRoom .partyActions button{border-radius:32px;background:linear-gradient(#63391e,#24100c);border:1px solid #e6ad64;color:#ffe1b4;box-shadow:0 3px 8px #17080177}
 .inRoom .partyActions button:first-child{width:80px;height:80px;border-radius:50%;border:2px solid #ffc471;line-height:1.2}
 @media(max-height:760px){#ocBox .ocCard{margin-top:32px;max-height:calc(100% - 34px)}}
+
+#skillPanel #skTabs{display:grid;gap:5px;max-width:100%}
+#skillPanel .skleft,#skillPanel #skTabs{min-width:0}
+#skillPanel .skillRow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0;border-bottom:1px solid #deb77826}
+#skillPanel .skillRow strong{font-size:12px;color:#edc188;width:66px}
+#skillPanel .skillRow .tab{font-size:12px;padding:5px 8px;border-radius:6px;color:#f5e8cd}
+#skillPanel .skillRow .tab.on{background:#ffab65;color:#241509}
+#skillPanel .skillRow small{opacity:.75}
+#skillPanel .skillRow button:disabled{opacity:.45}
+img.skillArt{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;border-radius:inherit}
+@media(max-width:620px){#skillPanel .skillRow .tab{padding:7px 6px}}
+#mobileAttack:has(#qiMeter:not([hidden])) svg{display:none}
+#mobileAttack #qiMeter{pointer-events:none;width:78%;text-align:center;line-height:18px;border-radius:8px;background:linear-gradient(90deg,#a45920 var(--chi),#271825 var(--chi));color:#fff1b4;font:bold 12px/18px system-ui;text-shadow:0 1px 2px #241305;border:1px solid #ffc779}
+.qiTree{background:linear-gradient(120deg,#41261b,#191721);padding:10px;border:1px solid #916033;border-radius:9px;font-size:13px;line-height:1.55;color:#fceacf}
+.qiTree b{color:#ffcb78}
+.qiTree ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));padding:0;list-style:none;margin:5px 0}
+.qiTree .qiLocked{color:#c6a999}
