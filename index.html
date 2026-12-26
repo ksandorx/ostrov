@@ -1,19 +1,21 @@
 <!doctype html>
 <html lang="ru"><head><script src="./src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.5.3</title>
+<title>Остров Заката — версия 1.5.4</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Rubik:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.5.3">
+<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.5.4">
 <link rel="stylesheet" id="inventory-v260" href="./css/inventory.css">
 
 <link rel="stylesheet" id="inventory-v263" href="./css/slots.css">
 <link rel="stylesheet" id="inventory-presence-1256" href="./css/auto.css">
 <div id="stage">
   <div id="edgeXP" role="group" aria-label="Показатели героя">
-    <div class="life" role="meter" aria-label="Здоровье"><i id="hpFill"></i><span id="hpTxt"></span></div>
-    <div class="mana" role="meter" aria-label="Мана"><i id="mpFill"></i><span id="mpTxt"></span></div>
+    <div id="vitals">
+      <div class="life" role="meter" aria-label="Здоровье"><i id="hpFill"></i><span id="hpTxt"></span></div>
+      <div class="mana" role="meter" aria-label="Мана"><i id="mpFill"></i><span id="mpTxt"></span></div>
+    </div>
     <div class="progress" role="progressbar" aria-label="Опыт"><i id="xpFill"></i><span id="lvl"></span></div>
   </div>
   <canvas id="gl" aria-label="Интерактивная 3D-игра: шахта, уходящая всё глубже, гоблины и порталы"></canvas>
@@ -25,8 +27,13 @@
   <div class="hud">
     <div class="top">
       <div class="title">
-        <h1 id="ttl">Остров Заката</h1>
-        <button id="qtog" class="qtog" type="button" aria-label="Свернуть окно" aria-expanded="true">&#9662; <span id="qmini"></span></button>
+        <div class="locationLine">
+          <h1 id="ttl">Остров Заката</h1>
+          <button id="qtog" class="qtog" type="button" aria-controls="questBox" aria-label="Скрыть статистику локации" aria-expanded="true">&#9662;</button>
+        </div>
+        <button id="hudGoal" type="button" title="Открыть задания" aria-controls="questGuide">
+          <span id="nextSlot" aria-live="polite">—</span>
+        </button>
         <div class="quest" id="questBox" aria-live="polite">
           <span>Глубина</span><b id="depthN">1</b>
           <span>Враги</span><b id="enemyLv">ур. 1–4</b>
@@ -34,13 +41,13 @@
           <span>Зачищено мест</span><b id="campsN">0 / 7</b>
           <span id="findsLabel" hidden>Найдено улик</span><b id="findsN" hidden>0 / 3</b>
           <span>Золото</span><b id="goldN" class="coin">0</b>
-          <details class="questGoal goalrow"><summary>Цель</summary><b id="nextSlot">—</b></details>
+          <div id="qmini"></div>
         </div>
       </div>
       <div class="tr">
         <canvas id="mini" width="4" height="4" hidden aria-hidden="true"></canvas>
         <div class="player"><button id="m-tog" type="button" aria-pressed="true" aria-label="Пауза музыки">&#10074;&#10074;</button><button id="m-next" type="button" aria-label="Следующий трек">&#9197;</button><button id="m-copy" type="button" aria-label="Скопировать данные игры" title="Скопировать данные игры">&#10064;</button><span class="trackline" id="trackName">♪ —</span></div>
-        <div class="stats" aria-hidden="true">FPS <span id="s-fps">–</span></div>
+        <div id="hudFps" class="stats" hidden>FPS <span id="s-fps">–</span></div>
         <button id="ocCount" type="button" class="waiting" aria-label="Игроки онлайн" aria-haspopup="dialog" aria-controls="ocBox" hidden>–</button>
       </div>
     </div>
@@ -285,12 +292,93 @@
 <link rel="stylesheet" id="clarity-1246" href="./css/clarity.css">
 
 <link rel="stylesheet" href="./css/characters.css">
-<link rel="stylesheet" href="./css/skills.css?v=1.5.3">
-<link rel="stylesheet" href="./css/windows.css?v=1.5.3">
+<link rel="stylesheet" href="./css/skills.css?v=1.5.4">
+<link rel="stylesheet" href="./css/windows.css?v=1.5.4">
 
 <div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p id="charSaveStatus" role="status"></p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
 
-<script src="./game.js?v=1.5.3"></script>
+<dialog id="meterEditor" aria-labelledby="meterTitle">
+  <section class="meterCard">
+    <h2 id="meterTitle">Здоровье и мана<small id="meterProfile"></small></h2>
+    <div class="meterGroup" role="group" aria-label="Форма">
+      <button type="button" class="btn" data-shape="bars">Полоски</button>
+      <button type="button" class="btn" data-shape="orbs">Шары</button>
+    </div>
+    <div class="meterGroup" role="group" aria-label="Положение">
+      <button type="button" class="btn" data-place="bottom">Снизу</button>
+      <button type="button" class="btn" data-place="top">Сверху</button>
+      <button type="button" class="btn" data-place="free">Вручную</button>
+    </div>
+    <div class="meterColors">
+      <label>Цвет HP<input type="color" id="meterHP"></label>
+      <label>Цвет MP<input type="color" id="meterMP"></label>
+    </div>
+    <label class="meterRange">Размер <input type="range" min="80" max="150" step="5" id="meterSize"><output for="meterSize"></output></label>
+    <label class="meterRange">Прозрачность <input type="range" min="0" max="80" step="5" id="meterFade"><output for="meterFade"></output></label>
+    <div class="meterActions">
+      <button type="button" class="btn" id="meterDefault">Сбросить</button>
+      <button type="button" class="btn" id="meterCancel">Отмена</button>
+      <button type="button" class="btn go" id="meterSave">Сохранить</button>
+    </div>
+  </section>
+  <div class="meterMove" hidden>
+    <span id="meterTip" role="status">Перетащи HP и MP</span>
+    <button class="btn go" type="button" id="meterDone">Готово</button>
+  </div>
+</dialog>
+<aside id="letterDrop" hidden aria-label="Находка в сундуке">
+  <button type="button" id="readLetter" aria-haspopup="dialog" aria-controls="authorLetter">
+    <svg viewBox="0 0 64 52" width="52" height="44" aria-hidden="true">
+      <rect x="3" y="7" width="58" height="39" rx="3" fill="#e1ae65" stroke="#ffe6aa"/>
+      <path d="M4 45 30 23Q32 21 34 23L60 45" fill="#f2cc88" stroke="#ad733b"/>
+      <path d="M4 8H60L35 30Q32 32 29 30Z" fill="#ffe1a0" stroke="#b57b42"/>
+      <circle cx="32" cy="29" r="9" fill="#8d281c" stroke="#ffb962"/>
+      <circle cx="32" cy="28" r="7" fill="#b13a20" stroke="#d96532"/>
+      <path d="M32 22 33.5 26.5 38 28 33.5 29.5 32 34 30.5 29.5 26 28 30.5 26.5Z" fill="#ffda87"/>
+    </svg>
+    <span><b>Письмо от автора</b><small>Прочесть ›</small></span>
+  </button>
+  <button type="button" id="hideLetter" aria-label="Скрыть письмо">✕</button>
+</aside>
+<dialog id="authorLetter" aria-labelledby="letterTitle">
+  <form method="dialog"><button aria-label="Закрыть письмо" autofocus>✕</button></form>
+  <svg class="letterSky" viewBox="0 0 480 126" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="letterDusk" x2="0" y2="1">
+        <stop stop-color="#863f38"/><stop offset=".54" stop-color="#ed884a"/><stop offset="1" stop-color="#ffe2a0"/>
+      </linearGradient>
+      <path id="letterFir" d="M0 0-5 15-2 14-9 25-5 24-13 37H-2V44H2V37H13L5 24 9 25 2 14 5 15Z"/>
+    </defs>
+    <path d="M0 0H480V126H0Z" fill="url(#letterDusk)"/>
+    <circle cx="240" cy="80" r="55" fill="#ffc16e" opacity=".22"/>
+    <circle cx="240" cy="80" r="38" fill="#ffdf91" opacity=".32"/>
+    <circle cx="240" cy="80" r="29" fill="#fff1b1"/>
+    <path d="M0 58 45 41 91 69 131 53 198 88 261 88 305 58 330 66 385 24 453 61 480 38V102H0Z" fill="#aa5545" opacity=".55"/>
+    <path d="M0 85 61 57 118 83 152 77 219 93 258 92 317 80 350 57 399 76 480 48V113H0Z" fill="#8f4841"/>
+    <path d="M0 94H480V126H0Z" fill="#df8051"/>
+    <path d="M146 94H334L259 97H209ZM212 99H277L228 102ZM202 105H257L244 108ZM234 111H267L222 114ZM189 119H252L241 123Z" fill="#ffde8a"/>
+    <g fill="#4a2830">
+      <path d="M0 71 38 60 117 86 144 88 204 107 0 117ZM275 99 330 74 395 64 446 51 480 64V110Z"/>
+      <path d="M328 82V54H325L333 37 340 54H337V60H344V36H340L350 13 359 36H355V51H365V44H362L369 30 376 44H374V76Z"/>
+      <use href="#letterFir" x="40" y="23"/><use href="#letterFir" x="58" y="36"/><use href="#letterFir" x="98" y="47"/>
+      <use href="#letterFir" x="402" y="35"/><use href="#letterFir" x="422" y="23"/>
+    </g>
+    <path d="M348 39H351V46H348ZM368 49H370V54H368Z" fill="#ffd47f"/>
+    <path d="M0 126V66L103 96 162 106 209 126ZM480 126H273L337 103 395 94 480 65Z" fill="#321d25"/>
+    <g fill="#321d25"><use href="#letterFir" transform="translate(14 5) scale(2.2)"/><use href="#letterFir" transform="translate(77 42) scale(1.4)"/><use href="#letterFir" transform="translate(457 13) scale(2)"/><use href="#letterFir" transform="translate(435 48) scale(1.3)"/></g>
+    <path d="M146 36q8 0 12 6 3-8 12-10M176 24q6 0 9 4 2-5 9-7M183 48q4-1 7 3 2-5 7-5" fill="none" stroke="#4a2830" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <div class="letterPage">
+    <div class="letterFrom" id="letterTitle">Письмо от автора</div>
+    <h2 id="letterGreeting"></h2>
+    <p>Я тоже играю на острове. Если мы разминулись в чате, напиши мне в группе «Разработка игр CG» в ВК.</p>
+    <p>Что запомнилось? Что хочется изменить? Если что-то сломалось, приложи скриншот и укажи ник героя.</p>
+    <a id="letterGroup" target="_blank" rel="noopener noreferrer">Открыть группу в ВК <span aria-hidden="true">↗</span></a>
+    <small id="letterAddress"></small>
+    <div class="letterHint">Перечитать письмо можно в чате по кнопке «Автору».</div>
+  </div>
+</dialog>
+<script src="./game.js?v=1.5.4"></script>
 </body>
 </html>
 

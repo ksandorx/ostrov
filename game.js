@@ -4,6 +4,7 @@
 // Сцена, камера, начальные настройки и звук. Этот файл идёт первым.
   var RELEASE = true, DEVON = false; try { DEVON = localStorage.getItem('sunset-dev') === '1'; } catch (e) {}
   var stage = document.getElementById('stage');
+  const VK_GROUP = 'https://vk.ru/craftgamescg';
   var canvas = document.getElementById('gl');
   var $ = function (id) { return document.getElementById(id); };
   var renderer;
@@ -3061,7 +3062,7 @@
       route.x+=route.dx*route.travel;route.z+=route.dz*route.travel;route.dx*=-1;route.dz*=-1;
     }
     var dx=route.dx,dz=route.dz,advanceCart=villageConvoy(cart,route);
-    var line=document.createElement('div');line.className='ctag';line.textContent='Ты вернулся!';line.style.color='#ffe2ad';
+    var line=document.createElement('div');line.className='ctag miraGreeting';line.textContent='Ты вернулся!';line.style.color='#ffe2ad';
     track({dispose:function(){line.remove();}});
     child.position.set(FIRE.x-2,H(FIRE.x-2,FIRE.z),FIRE.z);
     worldRoot.userData.coastTick=function(dt){
@@ -3128,7 +3129,8 @@
           if(age>2.2&&line.textContent==='Ты вернулся!')line.textContent='Ой… Ты ещё не помнишь.';
           tmpV.set(p.x,p.y+1.45,p.z).project(camera);
           line.style.display=tmpV.z>1||tmpV.z< -1?'none':'';
-          line.style.left=(50+50*tmpV.x)+'%';line.style.top='calc('+(50-50*tmpV.y)+'% - 34px)';
+          line.style.left='clamp(86px,'+(50+50*tmpV.x)+'%,100% - 86px)';
+          line.style.top='calc('+(50-50*tmpV.y)+'% - 56px)';
         }
       }
     };
@@ -3758,7 +3760,7 @@
     if(LV.clearedN>=LV.n&&LV.n>0)return;
     if(q.skipTraining)return;
     if(LV.trail)return ['Мира',trailGoal()];
-    if(!q.mira)return ['Мира','Нажми на Миру'];
+    if(!q.mira)return ['Мира','Поговори с Мирой'];
     if(!q.elder)return ['Староста','Покажи ключ старосте у костра'];
     if(!q.armory&&!q.deferKit)return ['Бран','Выбери оружие у Брана в кузнице'];
     if(!q.books&&!q.deferBooks)return ['Элиан','Выбери две книги у мага Элиана'];
@@ -7024,15 +7026,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (P.largeRegion) $('findsN').textContent = (S.grayFinds || []).filter(Boolean).length + ' / 3';
     var nx = nextGoal();
     var crystalIndex=crystalIndexAtDepth(LV.depth), villagePrologue = S.prologueStage === 1 && LV.depth === 1, frontierMission = LV.frontierMission && !crystalFound(crystalIndex), outpostMission = LV.outpostMission && !S.firstOutpost, crystalTitle=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex].name:'', crystalNo=crystalIndex>=0?CRYSTAL_ORDINALS[crystalIndex].toLowerCase():'';
-    $('qmini').textContent = LV.castle ? 'Королевская аудиенция' : frontierMission ? 'Сюжет · '+crystalTitle : outpostMission ? 'Сюжет · Перевал Стражей' : villagePrologue ? 'Пролог · оборона деревни' : 'Глубина ' + LV.depth + ' · ' + LV.clearedN + '/' + LV.n;
-    $('nextSlot').textContent = LV.castle ? (S.prologueStage < 4 ? 'Поговори с королём' : S.firstCrystal ? 'Первый кристалл найден' : 'Портал открыт · Серый рубеж') : frontierMission ? (LV.cleared ? 'Подбери '+crystalNo+' кристалл у алтаря' : LV.bossSpawned ? 'Победи предводителя' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови предводителя' : 'Очисти лагеря · ' + (LV.clearedN + 1) + '/' + LV.n) : outpostMission ? (LV.cleared ? 'Подними знамя аванпоста' : LV.bossSpawned ? 'Победи главаря перевала' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови главаря' : 'Очисти перевал · ' + (LV.clearedN + 1) + '/' + LV.n) : villagePrologue ? (LV.cleared ? 'Деревня спасена' : LV.bossSpawned ? 'Победи вожака у алтаря' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови вожака' : 'Отбей деревню · лагерь ' + (LV.clearedN + 1) + '/' + LV.n) : LV.cleared ? 'В портал!' : LV.bossSpawned ? 'Убить босса' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови босса' : nx ? '№' + (nx.idx + 1) + ' ' + nx.name : 'Найди лагерь';
-    if(firstSteps())$('nextSlot').textContent=firstSteps()[1];
-    if(LV.depth===1&&S.prologueStage>=4&&!S.barrierActivated)$('nextSlot').textContent=crystalCount()===6?'Подними барьер на карте':'Открой карту · продолжи поиски кристаллов';
-    if(LV.depth===1&&S.prologueStage===3)$('nextSlot').textContent='Вернись к королю через карту';
-    if(LV.depth===1&&S.prologueStage===2)$('nextSlot').textContent='К замку · открой «Задания»';
-    if(S.firstCrystal&&!S.barrierActivated&&S.villageJournal?.mira&&!S.villageJournal.memory)$('nextSlot').textContent='Покажи кристалл Эдгару';
-    if (frontierMission && LV.largeRegion && !LV.cleared && !LV.bossSpawned && LV.clearedN < LV.n && nx) $('nextSlot').textContent = 'Иди к лагерю: ' + nx.name + ' · ' + (LV.clearedN + 1) + '/' + LV.n;
-    if (S.barrierActivated) { $('qmini').textContent = S.chapter2Stage>=5?'Сюжет · Глава II завершена':'Сюжет · След снятой печати'; $('nextSlot').textContent = chapter2Objective(); }
+    let chapter = LV.castle ? 'Королевская аудиенция' : frontierMission ? 'Сюжет · '+crystalTitle : outpostMission ? 'Сюжет · Перевал Стражей' : villagePrologue ? 'Пролог · оборона деревни' : 'Глубина ' + LV.depth + ' · ' + LV.clearedN + '/' + LV.n;
+    let goal = LV.castle ? (S.prologueStage < 4 ? 'Поговори с королём' : S.firstCrystal ? 'Первый кристалл найден' : 'Портал открыт · Серый рубеж') : frontierMission ? (LV.cleared ? 'Подбери '+crystalNo+' кристалл у алтаря' : LV.bossSpawned ? 'Победи предводителя' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови предводителя' : 'Очисти лагеря · ' + (LV.clearedN + 1) + '/' + LV.n) : outpostMission ? (LV.cleared ? 'Подними знамя аванпоста' : LV.bossSpawned ? 'Победи главаря перевала' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови главаря' : 'Очисти перевал · ' + (LV.clearedN + 1) + '/' + LV.n) : villagePrologue ? (LV.cleared ? 'Деревня спасена' : LV.bossSpawned ? 'Победи вожака у алтаря' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови вожака' : 'Отбей деревню · лагерь ' + (LV.clearedN + 1) + '/' + LV.n) : LV.cleared ? 'В портал!' : LV.bossSpawned ? 'Убить босса' : LV.clearedN >= LV.n ? 'Зажги алтарь · призови босса' : nx ? '№' + (nx.idx + 1) + ' ' + nx.name : 'Найди лагерь';
+    const step=firstSteps();
+    if(step)goal=step[1];
+    if(LV.depth===1&&S.prologueStage>=4&&!S.barrierActivated)goal=crystalCount()===6?'Подними барьер на карте':'Открой карту · продолжи поиски кристаллов';
+    if(LV.depth===1&&S.prologueStage===3)goal='Вернись к королю через карту';
+    if(LV.depth===1&&S.prologueStage===2)goal='К замку · открой «Задания»';
+    if(S.firstCrystal&&!S.barrierActivated&&S.villageJournal?.mira&&!S.villageJournal.memory)goal='Покажи кристалл Эдгару';
+    if (frontierMission && LV.largeRegion && !LV.cleared && !LV.bossSpawned && LV.clearedN < LV.n && nx) goal = 'Иди к лагерю: ' + nx.name + ' · ' + (LV.clearedN + 1) + '/' + LV.n;
+    if (S.barrierActivated) { chapter = S.chapter2Stage>=5?'Сюжет · Глава II завершена':'Сюжет · След снятой печати'; goal = chapter2Objective(); }
+    updateHudText($('qmini'),chapter);
+    updateHudText($('nextSlot'),goal);
   }
   function refreshAll() { refreshQuest(); renderOpen(); }
   function openPanel(id) {
@@ -7168,11 +7173,188 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function updateHudText(el,value){
     if(el.textContent!==value)el.textContent=value;
   }
-  let hudPercent=false;
+  let hudPercent=false, meterOrbs=false;
+  function setupMeters(openButton) {
+    let key=layoutKey()+'-vitals';
+    const drafts=new Map();
+    const defaults={shape:'bars',place:'bottom',hp:'#652f39',mp:'#503751',size:100,fade:30};
+    const board=$('vitals'), parts=Array.from(board.children), editor=$('meterEditor');
+    const card=editor.querySelector('.meterCard'), tools=editor.querySelector('.meterMove');
+    const fields={hp:$('meterHP'),mp:$('meterMP'),size:$('meterSize'),fade:$('meterFade')};
+    const buttons=editor.querySelectorAll('[data-shape],[data-place]');
+    function readProfile(){
+      const settings={...defaults};
+      try {
+        const raw=JSON.parse(localStorage.getItem(key) ?? localStorage.getItem('sunset-vitals-v1'));
+        if(raw && /^#[0-9a-f]{6}$/i.test(raw.hp) && /^#[0-9a-f]{6}$/i.test(raw.mp)){
+          settings.hp=raw.hp; settings.mp=raw.mp;
+          if(raw.shape==='orbs') settings.shape='orbs';
+          for(const k of ['size','fade']) if(Number.isFinite(raw[k])) settings[k]=clamp(raw[k],+fields[k].min,+fields[k].max);
+          if(raw.place==='top') settings.place='top';
+          if(raw.place==='free' && Array.isArray(raw.points) && raw.points.length===4 &&
+              raw.points.every(v=>Number.isFinite(v) && v>=0 && v<=100)){
+            settings.place='free'; settings.points=raw.points;
+          }
+        }
+      } catch(e) {}
+      return settings;
+    }
+    let saved=readProfile(), draft, drag=null;
+    // Доли доступного пути учитывают размер самого индикатора и поворот экрана.
+    function place(o) {
+      const bottom=o.place==='bottom', y=bottom?97:3;
+      const points=o.place==='free'?o.points:meterOrbs?(bottom?[17,y,83,y]:[36,y,64,y]):bottom?[0,100,100,100]:[0,0,100,0];
+      parts.forEach((node,i)=>{
+        node.style.setProperty('--x',points[i*2]+'%');
+        node.style.setProperty('--y',points[i*2+1]+'%');
+      });
+    }
+    function apply(o) {
+      meterOrbs=o.shape==='orbs';
+      board.dataset.shape=o.shape;
+      board.dataset.place=o.place;
+      const scale=o.size/100,h=Math.round(18*scale);
+      const vars={hp:o.hp,mp:o.mp,'meter-scale':scale,'meter-h':h+'px','meter-font':Math.round(12*clamp(scale,.9,1.3))+'px',
+        'meter-opacity':1-o.fade/100,'track-opacity':.88-o.fade/130};
+      for(const k in vars) board.style.setProperty('--'+k,vars[k]);
+      document.documentElement.style.setProperty('--stat-height','calc(var(--xp-height) + '+(!meterOrbs&&o.place==='bottom'?h:0)+'px)');
+      document.documentElement.style.setProperty('--meter-top',(!meterOrbs&&o.place==='top'?h+2:0)+'px');
+      place(o);
+    }
+    function sync() {
+      apply(draft);
+      const device=phoneLayout?'Телефон · '+(key.includes('-portrait-')?'вертикально':'горизонтально'):'ПК';
+      updateHudText($('meterProfile'),device+(key.endsWith('-full-vitals')?' · весь экран':' · окно'));
+      for(const k in fields){
+        fields[k].value=draft[k];
+        if(fields[k].type==='range') fields[k].nextElementSibling.value=draft[k]+'%';
+      }
+      buttons.forEach(b=>{
+        const selected=b.dataset.shape ? b.dataset.shape===draft.shape : b.dataset.place===draft.place;
+        b.setAttribute('aria-pressed',String(selected));
+      });
+    }
+    function moving(on) {
+      drag=null;
+      editor.classList.toggle('moving',on);
+      tools.hidden=!on; card.hidden=on;
+      parts.forEach(node=>node.tabIndex=on?0:-1);
+      if(on){
+        $('meterTip').textContent='Перетащи HP и MP';
+        parts[0].focus({preventScroll:true});
+      }else editor.querySelector('[data-place="free"]').focus({preventScroll:true});
+    }
+    function overlap() {
+      const [a,b]=parts.map(node=>node.getBoundingClientRect());
+      return a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom;
+    }
+    // В другом формате окна сохранённые позиции могут совпасть. Разводим
+    // показатели на экране, сохраняя исходные координаты для возврата.
+    function fitSaved() {
+      if(saved.place!=='free'||editor.open||!board.clientWidth)return;
+      place(saved);
+      if(overlap())place({place:'free',points:[0,saved.points[1],100,saved.points[3]]});
+    }
+    new ResizeObserver(fitSaved).observe(board);
+    // Поворот телефона в редакторе не должен переносить правки в другую раскладку.
+    syncMeterProfile=layout=>{
+      if(editor.open)drafts.set(key,draft);
+      key=layout+'-vitals';
+      saved=readProfile();
+      if(editor.open){
+        if(!tools.hidden)moving(false);
+        draft=drafts.get(key) || {...saved,points:saved.points?.slice()};
+        sync();
+      }else{
+        apply(saved);
+        fitSaved();
+      }
+    };
+    function movePoint(i,x,y){
+      draft.points[i]=clamp(x,0,100); draft.points[i+1]=clamp(y,0,100);
+      place(draft);
+    }
+    parts.forEach((node,index)=>{
+      const i=index*2;
+      node.addEventListener('pointerdown',e=>{
+        if(tools.hidden||!e.isPrimary||e.button!==0)return;
+        e.preventDefault();
+        node.setPointerCapture(e.pointerId);
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:draft.points.slice(),
+          w:Math.max(1,board.clientWidth-node.offsetWidth),h:Math.max(1,board.clientHeight-node.offsetHeight)};
+      });
+      node.addEventListener('pointermove',e=>{
+        if(drag?.id!==e.pointerId)return;
+        movePoint(i,drag.start[i]+100*(e.clientX-drag.x)/drag.w,drag.start[i+1]+100*(e.clientY-drag.y)/drag.h);
+      });
+      node.addEventListener('lostpointercapture',()=>{
+        if(!drag)return;
+        if(overlap()){draft.points=drag.start;place(draft)}
+        drag=null;
+      });
+      node.addEventListener('keydown',e=>{
+        if(tools.hidden||!e.key.startsWith('Arrow'))return;
+        e.preventDefault();
+        const x=draft.points[i],y=draft.points[i+1],step=e.shiftKey?5:1;
+        movePoint(i,x+step*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),y+step*((e.key==='ArrowDown')-(e.key==='ArrowUp')));
+        if(overlap())movePoint(i,x,y);
+      });
+    });
+    for (const [k,field] of Object.entries(fields)){
+      field.oninput=()=>{draft[k]=field.type==='color'?field.value:+field.value;sync()};
+    }
+    buttons.forEach(b=>b.onclick=()=>{
+      if(b.dataset.shape)draft.shape=b.dataset.shape;
+      else {
+        if(b.dataset.place==='free'&&draft.place!=='free'){
+          const y=draft.place==='top'?15:85;
+          draft.points=[12,y,88,y];
+        }
+        draft.place=b.dataset.place;
+      }
+      sync();
+      if(b.dataset.place==='free')moving(true);
+    });
+    $('meterDone').onclick=()=>moving(false);
+    $('meterDefault').onclick=()=>{draft={...defaults};sync()};
+    $('meterSave').onclick=()=>{
+      if(draft.place==='free'&&overlap()){
+        moving(true);$('meterTip').textContent='Раздвинь HP и MP';return;
+      }
+      saved=draft;
+      drafts.set(key,saved);
+      try { for(const [id,value] of drafts)localStorage.setItem(id,JSON.stringify(value)); } catch(e) {}
+      editor.close();
+    };
+    $('meterCancel').onclick=()=>editor.close();
+    editor.addEventListener('keydown',e=>{
+      e.stopPropagation();
+      if(e.key==='Escape'&&!tools.hidden){e.preventDefault();moving(false)}
+    });
+    editor.addEventListener('close',()=>{
+      drafts.clear();
+      $('edgeXP').prepend(board);
+      menuEl.hidden=false;
+      apply(saved);
+      fitSaved();
+      openButton.focus({preventScroll:true});
+    });
+    openButton.onclick=()=>{
+      draft={...saved,points:saved.points?.slice()};
+      if(draft.place==='free'){
+        draft.points=parts.flatMap(node=>['--x','--y'].map(prop=>parseFloat(node.style.getPropertyValue(prop))));
+      }
+      editor.append(board);
+      menuEl.hidden=true;
+      editor.showModal();
+      sync();
+    };
+    apply(saved);
+  }
   function updateMeter(fill,txt,value,max,round,label=''){
     const k=max>0?clamp(value/max,0,1):0,now=round(clamp(value,0,max));
     const scale=Math.round(k*100000)/100000;
-    if(fill._scale!==scale){ fill._scale=scale; fill.style.transform='scaleX('+scale+')'; }
+    if(fill._scale!==scale){ fill._scale=scale; fill.style.setProperty('--fill',scale); }
     const bar=fill.parentElement,exact=now+' / '+max;
     if(bar.title!==exact){
       bar.title=exact;
@@ -7180,7 +7362,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       bar.setAttribute('aria-valuemax',max);
     }
     const pct=k>0&&k<1?clamp(Math.round(k*100),1,99):k*100;
-    const pair=VW<520 && exact.length>15 ? shortNum(String(now))+' / '+shortNum(String(max)) : exact;
+    const orb=meterOrbs && fill!==xpFill;
+    if(fill!==xpFill){
+      const secondLine=orb&&!hudPercent?shortNum(String(max)):'';
+      if(txt.dataset.max!==secondLine)txt.dataset.max=secondLine;
+    }
+    const pair=orb ? shortNum(String(now)) :
+      (VW<520 || fill!==xpFill) && exact.length>15 ? shortNum(String(now))+' / '+shortNum(String(max)) : exact;
     updateHudText(txt,label+(hudPercent?pct+'%':pair));
   }
   function updateHud(dt) {
@@ -11072,7 +11260,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     hit.userData.dropRef = d; tag.addEventListener('click', function (ev) { ev.stopPropagation(); if (S.paused || transitioning) return; sfxInit(); player.target = null; player.pending = d; player.dest = { x: d.x, z: d.z }; });
     drops.push(d); return d;
   }
-  function openChest(d) {
+  function openChest(d, quiet) {
     if(!drops.includes(d)||d.fall>0)return;
     if(d.guide){
       if(!LV.trail||S.villageJournal.trail!=='chest'||Math.hypot(player.x-d.x,player.z-d.z)>3){
@@ -11098,6 +11286,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (S.slotMax < 40 && Math.random() < 0.12) spawnDrop(d.x, d.z, skillSlotBook());
     S.tele.chests[r]++;
     lootToast(CH_N[r] + ' открыт: ' + n + ' предм.', RCOL[SK_RCI[r]]); removeDrop(d);
+    if (!quiet) islandLetter.found(d);
   }
   function placeChests() {
     var n = isMobile ? 5 : 7, tries = 0, placed = 0;
@@ -11164,7 +11353,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function tryPickup(d, quiet) {
     if (!d || d.fall>0 || drops.indexOf(d) < 0) return false;
     if(quiet&&(d.guide||d.tut||LV.trail&&d.item.id!=null&&d.item.id===S.villageJournal?.trailBlade?.id))return false;
-    if (d.chest) { openChest(d); if (!quiet) refreshAll(); return !drops.includes(d); }
+    if (d.chest) { openChest(d, quiet); if (!quiet) refreshAll(); return !drops.includes(d); }
     if (d.gold) {
       var gn = d.item.gold; S.gold += gn; saveDirty = true; sfx('gold');
       if (lootNotices) floatText(d.x, d.y + 1.2, d.z, '+' + gn + ' з.', '#f2cd6a', 16);
@@ -16841,7 +17030,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     return '<div class="note" style="margin:8px 0"><b>Авто всё навсегда · разовый платёж.</b><br>' + purchase +
       ' <button type="button" class="btn sm" data-ap="access">Проверить доступ</button><div aria-live="polite">' +
       (autoAccessPending ? 'Подключаемся…' : autoAccessStatus) +
-      '</div>Если уже оплатил, сообщи ссылку на профиль ВК, номер заказа или чека и дату оплаты. <a href="https://vk.ru/craftgamescg" target="_blank" rel="noopener noreferrer">Поддержка игры</a></div>';
+      '</div>Если уже оплатил, сообщи ссылку на профиль ВК, номер заказа или чека и дату оплаты. <a href="' + VK_GROUP + '" target="_blank" rel="noopener noreferrer">Поддержка игры</a></div>';
   }
   function apRender() {
     var h = '<div class="aphead" style="position:sticky;top:-8px;z-index:2;background:rgba(24,16,12,.97);padding:4px 0"><button type="button" class="btn' + (AP.on ? ' go' : '') + '" data-ap="run">Авто-прохождение: ' + (AP.on ? 'ВКЛ' : 'ВЫКЛ') + '</button> <button type="button" class="btn go" data-ap="all">▶ Всё сразу</button></div><div class="note" style="margin:6px 0">Автобой: <b id="autoTimeReadout">' + autoTimeText() + '</b> · пробные 30 минут расходуются только во время работы авто. <button type="button" class="btn sm" data-ap="reward">📺 +15 минут</button><br>После пробного времени игра остаётся бесплатной и проходимой вручную.</div><div class="note" style="margin:4px 0">Шаги выполняются сверху вниз: пока шаг не завершён, к следующему не переходит.</div>';
@@ -16950,7 +17139,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     document.head.appendChild(st);
 
     var bar = document.createElement('div'); bar.id = 'nbar';
-    bar.innerHTML = '<button class="btn nb" id="nb-hero" type="button">⚔ Герой<span class="badge" id="nb-evo" hidden>!</span></button>' +
+    bar.innerHTML = '<button class="btn nb hudIcon" id="nb-hero" type="button" aria-label="Герой" title="Герой" aria-controls="nhub">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13V9a8 8 0 0 1 16 0v4l-2 1v5l-4 2v-7l5-3-7 1-7-1 5 3v7l-4-2v-5Z"/><path d="M12 2v6m-2-6 2 3 2-3"/></svg>' +
+      '<span class="badge" id="nb-evo" hidden>!</span></button>' +
       '<button class="btn nb" id="nb-loot" type="button">Собрать</button>' +
        '<button class="btn nb" id="nb-back" type="button" hidden>↩ Назад</button>' +
       '<button class="btn nb" id="nb-menu" type="button">☰ Меню</button>';
@@ -17159,15 +17350,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       clearProgressBackup(function (error) { hardReload(error || 'Сохранение стёрто.'); });
     });
   })();
-  var layEnter = null, uiSetScale, layPreset = null;
+  var layEnter = null, uiSetScale, layPreset = null, syncMeterProfile;
+  const phoneLayout=matchMedia('(pointer: coarse)').matches;
+  const layoutBase='sunset-layout-v3-'+(phoneLayout?'phone':'pc');
+  const fullMedia=matchMedia('(display-mode: fullscreen)');
+  function layoutKey(){
+    const full=document.fullscreenElement||document.webkitFullscreenElement||fullMedia.matches||document.body.classList.contains('battleView');
+    return layoutBase+(phoneLayout?(innerHeight>=innerWidth?'-portrait':'-landscape'):'')+(full?'-full':'-window');
+  }
   (function () {
-    var phoneLayout=matchMedia('(pointer: coarse)').matches;
-    var layoutBase='sunset-layout-v3-'+(phoneLayout?'phone':'pc');
-    var fullMedia=matchMedia('(display-mode: fullscreen)');
-    function layoutKey(){
-      var full=document.fullscreenElement||document.webkitFullscreenElement||fullMedia.matches||document.body.classList.contains('battleView');
-      return layoutBase+(phoneLayout?(innerHeight>=innerWidth?'-portrait':'-landscape'):'')+(full?'-full':'-window');
-    }
     function loadProfile(key,fallback){
       try{
         var raw=localStorage.getItem(key);
@@ -17329,7 +17520,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var id = 'hudQuick-' + item[0];
       T.push([id, item[2], function () { return $(id); }]);
     });
-    ['cameraView','miniQuest','miniAuto','miniFull','jumpHero','avoidHit','nb-social', 'mobileAttack', 'm-tog', 'm-next', 'm-copy', 'ocCount', 'qtog'].forEach(function (id) {
+    ['miniQuest','miniAuto','miniFull','jumpHero','avoidHit','nb-social', 'mobileAttack', 'm-tog', 'm-next', 'm-copy', 'ocCount', 'qtog'].forEach(function (id) {
       T.push([id, id, function () { return $(id); }]);
     });
     function el(id) { for (var i = 0; i < T.length; i++) if (T[i][0] === id) return T[i][2](); return null; }
@@ -17417,6 +17608,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       b.setAttribute('aria-label', label);
       if(d.src==='b-full')b.dataset.screenShortcut='1';
       b.textContent = d.src==='petTame' ? '🐾' : auto ? 'А' : d.src === 'b-full' ? '⛶' : src.textContent;
+      if(src?.classList.contains('hudIcon')){
+        b.classList.add('hudIcon');
+        b.replaceChildren(src.querySelector('svg').cloneNode(true));
+      }
+      if(src?.classList.contains('moveAction'))b.classList.add('touchMoveCopy');
       if(d.src.indexOf('hudQuick-')===0 && src.firstElementChild) b.textContent=src.firstElementChild.textContent;
       if (d.src === 'hudQuick-rank' || d.src === 'b-rank') b.textContent = '🏆';
       b.addEventListener('click', function () {
@@ -17600,6 +17796,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       LK=next; DK=LK+'-copies';L={};
       try{L=JSON.parse(loadProfile(LK,oldL))||{};}catch(e){}
       DUPS=copies(DK,oldD);DUPS.forEach(makeDup);
+      syncMeterProfile?.(LK);
       registerSavedElements(); applyAll();
     }
     document.addEventListener('battleviewchange', switchLayout);
@@ -17683,7 +17880,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     document.addEventListener('pointerdown',function(ev){
       cancelLayoutHold();
       if(editing || !ev.isPrimary || ev.button!==0 || !S ||
-         ev.target.closest('input,textarea,select,[contenteditable],.laybar,#welcome,#create,#floaters,.wkbar') || bar.contains(ev.target))return;
+         ev.target.closest('input,textarea,select,[contenteditable],.laybar,#welcome,#create,#floaters,.wkbar,#meterEditor,#authorLetter,#letterDrop') || bar.contains(ev.target))return;
       var node=ev.target,entry;
       var candidate=node.closest(inspectable);
       if(candidate&&candidate!==canvas&&!T.some(t=>t[2]()===candidate)&&!candidate.closest('.hud .title,.dock .orb,.hud .tr .stats')){
@@ -18236,23 +18433,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function moveJoy(x, y) { joyKnob.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
   {
     var attackButton = document.createElement('button'); attackButton.id = 'mobileAttack'; attackButton.type = 'button'; attackButton.innerHTML='<svg aria-hidden="true" width="31" height="31" viewBox="0 0 32 32"><path fill="#fff2cf" d="M29 3l-2 8-14 13-5-5L21 5z"/><path fill="#c6a575" d="M29 3L11 21l2 3 14-13z"/><path stroke="#ffbf50" stroke-width="3" stroke-linecap="round" d="M6 16l10 10M10 22l-6 6"/></svg><span>Атака</span>'; attackButton.setAttribute('aria-label', 'Атаковать ближайшую цель'); attackButton.title = 'Атаковать ближайшую цель';
-    attackButton.style.cssText = 'position:fixed;right:16px;bottom:150px;z-index:35;width:86px;height:68px;border-radius:20px;border:2px solid #e5aa66;background:#442417ed;color:#fff4db;font:bold 17px sans-serif;box-shadow:0 3px 14px #000a;touch-action:manipulation';
     document.body.appendChild(attackButton);
     const minimal=document.createElement('style');
     minimal.textContent=`
-      body #mobileAttack{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;width:68px!important;height:68px!important;min-width:0!important;padding:0!important;border-radius:50%!important;font:600 12px Arial!important;background:radial-gradient(circle at 45% 28%,#804628,#32180e 78%)!important;box-shadow:inset 0 0 0 3px #30180b,0 3px 12px #1008!important}
       body #mobileAttack[hidden],body:has(#welcome:not([hidden])) #mobileAttack,body:has(.panel:not([hidden])) #mobileAttack{display:none!important}
       @media(pointer:fine),(hover:hover){body .moveAction{display:none!important}}
-      @media(pointer:coarse){body #mobileAttack{bottom:calc(165px + env(safe-area-inset-bottom))!important}}
-      body #cameraView,body #hudGear{bottom:calc(var(--stat-height) + 6px)!important}
+      body #hudGear{bottom:calc(var(--stat-height) + 6px)!important}
       @media(pointer:coarse) and (max-width:560px) and (min-height:461px){
-        body #mobileAttack{right:25px!important;bottom:calc(220px + env(safe-area-inset-bottom))!important}
         body #jumpHero,body #avoidHit{bottom:calc(166px + env(safe-area-inset-bottom))!important}
         body #jumpHero{right:20px}body #avoidHit{right:66px}
         body #hudGear{bottom:94px!important;right:10px!important}
-        body #cameraView{bottom:94px!important;left:10px!important;right:auto!important}
       }
-      @media(pointer:coarse) and (max-height:460px){body #mobileAttack{bottom:122px!important;width:58px!important;height:58px!important}}
+      @media(pointer:coarse) and (max-height:460px){
+        body .moveAction{bottom:calc(var(--stat-height) + 56px)}
+      }
       body #stage .skill[hidden],body #stage .skstrip:not(:has(.skill:not([hidden]))){display:none!important}
       #miniTools{position:fixed;top:max(14px,env(safe-area-inset-top));right:80px;display:flex;gap:6px;z-index:39;pointer-events:auto}
       #miniTools button{font:700 19px/1 Arial;width:38px;height:38px;padding:0;border:1px solid #d6a461;border-radius:9px;color:#ffe7bd;background:#28180feb;box-shadow:0 2px 6px #0005}
@@ -18267,17 +18461,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;b.title=title;b.setAttribute('aria-label',title);
       b.onclick=e=>{e.stopPropagation();action()};tools.append(b);return b;
     }
-    tool('miniQuest','!','Квесты',()=>{if(questGuideEl.hidden)openQuestGuide();else closeQuestGuide()});
+    tool('miniQuest','!','Квесты',toggleQuestGuide);
     tool('miniAuto','A','Авто всё',()=>$('b-apset').click());
-    const full=tool('miniFull','⛶','На весь экран',()=>$('b-full').click());
+    const full=tool('miniFull','','На весь экран',()=>$('b-full').click());
+    full.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></svg>';
     full.dataset.screenShortcut='1';
     function syncTools(){
       full.hidden=!!document.querySelector('.lay-dup[data-screen-shortcut]')||$('b-full').offsetWidth>0;
-      full.title=$('b-full').getAttribute('aria-label');full.setAttribute('aria-label',full.title);
+      full.title=$('b-full').getAttribute('aria-label')||'На весь экран';full.setAttribute('aria-label',full.title);
+      full.setAttribute('aria-pressed',String(!!(document.fullscreenElement||document.webkitFullscreenElement||document.body.classList.contains('battleView'))));
     }
     $('stage').append(tools);
     window.addEventListener('resize',()=>requestAnimationFrame(syncTools));
     document.addEventListener('fullscreenchange',()=>requestAnimationFrame(syncTools));
+    document.addEventListener('webkitfullscreenchange',()=>requestAnimationFrame(syncTools));
+    document.addEventListener('battleviewchange',()=>requestAnimationFrame(syncTools));
     setTimeout(syncTools,550);
     var heldAttack=false;
     attackButton.style.touchAction='none';
@@ -18487,31 +18685,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   $('b-loot').addEventListener('click', collectNearby);
   var firstPerson = false, firstPitch = 0, thirdOrbit = null;
-  var viewButton = document.createElement('button');
-  viewButton.id = 'cameraView';
-  viewButton.type = 'button';
-  viewButton.className = 'btn';
   var perspective=camera, isoCamera=new THREE.OrthographicCamera(-1,1,1,-1,.1,1200), iso=false;
-  function cameraLabel(){
-    viewButton.textContent=iso?'Изо':firstPerson?'1Л':'3Л';
-    viewButton.title=(iso?'Изометрия':firstPerson?'От первого лица':'От третьего лица')+' · сменить камеру';
-    viewButton.setAttribute('aria-label',viewButton.title);
-  }
-  cameraLabel();
-  viewButton.setAttribute('aria-pressed', 'false');
-  stage.appendChild(viewButton);
-  viewButton.addEventListener('click', function () {
-    if(!firstPerson&&!iso){
-      thirdOrbit={theta:theta,phi:phi};firstPerson=true;theta=player.face+Math.PI;firstPitch=0;
-    }else if(firstPerson){
-      firstPerson=false;iso=true;theta=Math.PI/4;camera=isoCamera;
-    }else{
-      iso=false;camera=perspective;theta=thirdOrbit.theta;phi=thirdOrbit.phi;
-    }
-    cameraLabel();
+  function setCameraMode(mode){
+    if(!firstPerson&&!iso)thirdOrbit={theta,phi};
+    firstPerson=mode==='first';
+    iso=mode==='iso';
+    camera=iso?isoCamera:perspective;
+    if(firstPerson){theta=player.face+Math.PI;firstPitch=0;}
+    else if(iso)theta=Math.PI/4;
+    else if(thirdOrbit){theta=thirdOrbit.theta;phi=thirdOrbit.phi;}
     resize();
     placeCamera();
-  });
+  }
   var lookUntil = 0, travelTime = 0, travelHeading = 0;
   function followTravel(dx,dz,dt) {
     if (iso || !autoHit || firstPerson || S.dead || S.paused || input.camKey || performance.now()<lookUntil || Math.hypot(dx,dz)<dt*.5) {
@@ -19315,7 +19500,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Главный цикл. Избегайте сетевых запросов и тяжёлых операций на каждом кадре.
   /* ================= ГЛАВНЫЙ ЦИКЛ ================= */
   var clock = new THREE.Clock(), fpsAcc = 0, fpsN = 0, statT = 0, miniT = 0, wFrame = 0, slow = 0, saveT = 0;
-  var sFps = $('s-fps');
+  var sFps = $('s-fps'), hudFps = $('hudFps'), menuFps;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var coopSceneActive = false;
   var autoScale=0;
@@ -19413,8 +19598,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
     fpsAcc += rawDt; fpsN++; statT += rawDt;
     if (statT > 0.5) {
-      sFps.textContent = Math.round(fpsN / fpsAcc);
       var curFps = fpsN / fpsAcc;
+      const fpsText=String(Math.round(curFps));
+      if(!hudFps.hidden)updateHudText(sFps,fpsText);
+      if(menuFps&&!menuEl.hidden)updateHudText(menuFps,fpsText);
       // Only dynamic resolution adapts. Ignore loading, hidden tabs and menus.
       if(!GFX.res && !document.hidden && !S.paused && !transitioning && rawDt<.35 && t>4 && curFps<30 && pr>.75){
         if(++slow>=4){
@@ -19427,7 +19614,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 
   var qBox = $('questBox'), qTog = $('qtog'), qFold = false;
   qFold = true; try { var qs = localStorage.getItem('sunset-qfold3'); if (qs !== null) qFold = qs === '1'; } catch (er) {}
-  function applyFold() { qBox.classList.toggle('folded', qFold); qTog.setAttribute('aria-expanded', String(!qFold)); qTog.firstChild.nodeValue = qFold ? '\u25B8 ' : '\u25BE '; try { localStorage.setItem('sunset-qfold3', qFold ? '1' : '0'); } catch (er) {} }
+  function applyFold() {
+    qBox.classList.toggle('folded', qFold);
+    qTog.setAttribute('aria-expanded', String(!qFold));
+    qTog.setAttribute('aria-label', qFold?'Показать статистику локации':'Скрыть статистику локации');
+    qTog.textContent=qFold?'▸':'▾';
+    try { localStorage.setItem('sunset-qfold3', qFold ? '1' : '0'); } catch (er) {}
+  }
   qTog.addEventListener('click', function () { qFold = !qFold; applyFold(); });
   applyFold();
   var confirmEl = $('confirm'), prePause = false;
@@ -19600,6 +19793,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   $('mCampaign').addEventListener('click',function(){menuEl.hidden=true;openCampaignMap();});
   var questGuideEl=$('questGuide'), questGuidePrevPause=false, questGuideDest=0;
+  function toggleQuestGuide(){if(questGuideEl.hidden)openQuestGuide();else closeQuestGuide();}
+  $('hudGoal').addEventListener('click',toggleQuestGuide);
   function closeQuestGuide(){questGuideEl.hidden=true;S.paused=questGuidePrevPause;}
   function openQuestGuide(){
     if(!LV||S.dead)return;
@@ -20130,9 +20325,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.5.3';
+   var VERSION = '1.5.4';
   $('welcomeVersion').textContent='Версия: '+VERSION;
-  var VK_GROUP = 'https://vk.ru/craftgamescg';
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
     return '<a href="' + VK_GROUP + '" target="_blank" rel="noopener noreferrer" style="color:#ffdc91;pointer-events:auto">' + text + '</a>';
@@ -20148,6 +20342,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
   });
   var LOG = [
+    ['1.5.4 · Вместе через чат', 'Игровое поле и комнаты', [
+      'Открой чат и нажми на дверь со стрелкой вправо. Выбери открытую комнату, создай свою или введи код друга. Стрелка влево вернёт тебя в одиночную игру.',
+      'В комнате доступен общий чат. Пока ты печатаешь, клавиши движения и атаки не управляют героем. Бой продолжается.',
+      'Текущая цель видна слева вверху. В настройках экрана можно включить FPS и версию, выбрать полоски или шары здоровья и маны, изменить их цвет, размер, прозрачность и положение.',
+      'Чтобы оставить отзыв, открой письмо по кнопке «Автору» в чате. В нём есть ссылка на группу игры в ВК.'
+    ]],
     ['1.5.3 · Удобный инвентарь', 'Игра в окне', [
       'В окне ВК герой, рюкзак и действия с вещью видны рядом. В узком окне для них есть отдельные вкладки.',
       'При выходе из полноэкранного режима окна подстраиваются под доступное место. Сохранённая раскладка большого экрана остаётся на месте.'
@@ -20346,7 +20546,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var st = document.createElement('style');
   st.textContent = '#verTag{position:fixed;left:6px;bottom:4px;z-index:30;font:600 11px var(--font-body);color:#f4e6cf;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000}#newsBox{position:fixed;inset:0;z-index:211;display:grid;place-items:center;padding:12px;background:rgba(5,3,6,.7)}#newsBox[hidden]{display:none}#newsBox .cbox{width:min(94vw,460px);max-height:84vh;overflow:auto;background:#17110d;border:1px solid #8a6a3a;border-radius:14px;padding:16px 18px;color:#f4e6cf}#newsBox h2{margin:0 0 8px;font-size:20px}#newsBox h3{margin:12px 0 4px;font-size:14px;color:#ffd58a}#newsBox h3 span{font-weight:400;color:#9c8a70;font-size:12px;margin-left:6px}#newsBox ul{margin:0;padding-left:18px;font-size:13px;line-height:1.4}#newsBox li{margin:3px 0}';
   document.head.appendChild(st);
-  var tag = document.createElement('div'); tag.id = 'verTag'; tag.textContent = VERSION; document.body.appendChild(tag);
+  var tag = document.createElement('div'); tag.id = 'verTag'; tag.hidden=true; tag.textContent = VERSION; document.body.appendChild(tag);
   var box = document.createElement('div'); box.id = 'newsBox'; box.hidden = true;
   var h = '<div class="cbox"><h2>Что нового</h2><p>Анонсы обновлений и обсуждение игры — ' + groupLink('в группе «Разработка игр CG»') + '.</p>';
   LOG.forEach(function (e) { h += '<h3>' + e[0] + '<span>' + e[1] + '</span></h3><ul>' + e[2].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; });
@@ -20387,10 +20587,75 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   if (mnb) { var mr = document.createElement('div'); mr.className = 'crow'; mr.style.marginTop = '8px'; mr.innerHTML = '<button class="btn sm go" type="button" id="mMemo">📖 Памятка игрока</button>'; mnb.parentNode.parentNode.insertBefore(mr, mnb.parentNode); document.getElementById('mMemo').addEventListener('click', function () { var me = document.getElementById('menu'); if (me) me.hidden = true; try { S.paused = prePause; } catch (e) {} mopen(); }); }
 })();
 
+// Письмо не занимает ячейку, не меняет добычу и доступно даже без связи с чатом.
+const islandLetter = (function () {
+  const key = 'sunset-author-letter-v1';
+  const drop = $('letterDrop'), letter = $('authorLetter');
+  let seen = false, timer = 0, wasPaused = false;
+  try { seen = localStorage.getItem(key) === '1'; } catch (e) {}
+  $('letterGroup').href = VK_GROUP;
+  $('letterAddress').textContent = VK_GROUP.replace(/^https:\/\//, '');
+
+  function remember() {
+    if (seen) return;
+    seen = true;
+    try { localStorage.setItem(key, '1'); } catch (e) {}
+  }
+  function hide() {
+    clearTimeout(timer);
+    drop.hidden = true;
+  }
+  function read() {
+    if (letter.open || (!drop.hidden && !canAct())) return;
+    hide();
+    remember();
+    $('letterGreeting').textContent = S.hname ? 'Привет, ' + S.hname + '!' : 'Привет с острова!';
+    wasPaused = S.paused;
+    letter.showModal();
+    letter.scrollTop = 0;
+    S.paused = true;
+    clearWalk();
+    input.down = input.camDrag = false;
+  }
+  letter.addEventListener('close', () => { S.paused = wasPaused; });
+  letter.addEventListener('keydown', e => e.stopPropagation());
+  letter.addEventListener('click', e => {
+    if (e.target !== letter) return;
+    const r = letter.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) letter.close();
+  });
+  $('readLetter').onclick = read;
+  $('hideLetter').onclick = hide;
+
+  function found(chest) {
+    if (seen || LV.arena || LV.trail || AP.on || document.hidden || !canAct() ||
+        goblins.some(g => g.state === 'chase' && g.hp > 0)) return;
+    // Учитываем явный отказ от оповещений, в том числе при старых сохранениях.
+    try {
+      if (localStorage.getItem(noticeKey) === '0' || localStorage.getItem(lootNoticeKey) === '0') return;
+    } catch (e) {}
+    remember();
+    drop.hidden = false;
+    timer = setTimeout(hide, 14000);
+    if (reduce || NOFX || !drop.animate) return;
+    const p = new THREE.Vector3(chest.x, chest.y + .85, chest.z).project(camera);
+    if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1) return;
+    const icon = drop.querySelector('svg'), target = icon.getBoundingClientRect(), view = canvas.getBoundingClientRect();
+    const dx = view.left + (1 + p.x) * view.width / 2 - target.left - target.width / 2;
+    const dy = view.top + (1 - p.y) * view.height / 2 - target.top - target.height / 2;
+    icon.animate([
+      {transform:'translate('+dx+'px,'+dy+'px) rotate(15deg) scale(.5)', opacity:0},
+      {transform:'translate('+dx+'px,'+(dy-38)+'px) rotate(-12deg)', opacity:1, offset:.32},
+      {transform:'rotate(-7deg)'}
+    ], {duration:850, easing:'ease-out'});
+  }
+  return {found, read, hide};
+})();
+
 // ===== chat =====
 // Чат и присутствие. Не меняйте формат запросов без проверки сервера.
 /* Общий чат: автоматическое подключение; системное событие входа показывается отдельно от сообщений. */
-(function(){
+const socialChat=(function(){
   var endpoint='https://script.google.com/macros/s/AKfycbwbowChv_XdB8qk8mhDD1q1sZGd8Zga2ol7Ah9hEjBiaVVAh44331FLe_qLSYlDdnjxzA/exec';
   var token='',joined=false,joining=false,tab='online',busy=false,reading=false,wasPaused=false,lastBeat=0,nextRead=0,nextJoinAttempt=0,blocked=[],hiddenMessages=[],pending=null,knownPlayers=null;
   function hex(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,function(x){return ('0'+x.toString(16)).slice(-2);}).join('');}
@@ -20426,7 +20691,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       #ocText { min-height:52px;max-height:105px;resize:none; }
       #ocNotice { font-size:11px; }
       #ocBox.oc-short .ocCard { gap:4px;padding:6px; }
-      #ocBox.oc-short #ocNotice { display:none; }
+      #ocBox.oc-short #ocNotice { max-height:60px;overflow:auto; }
       #ocBox.oc-short header { padding-bottom:2px; }
       #ocBox.oc-short #ocText { min-height:44px;max-height:58px; }
     }`;
@@ -20459,7 +20724,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     #ocList .ocPlayer button{float:right;min-height:32px;padding:3px 14px}
     #ocList .ocPlayer b{color:#ffbd75;font-weight:500}
     #ocList .ocHint{display:flex;gap:7px;align-items:center;justify-content:space-between;padding:4px 6px;border-bottom:1px solid #86654070}
-    #ocBox #ocDetails{border:none;background:none;color:#ffbb74;min-height:30px;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+    #ocBox #ocDetails{flex:none;white-space:nowrap;border:none;background:none;color:#ffbb74;min-height:30px;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
     #ocBox #ocText{resize:none;min-height:38px;max-height:105px;height:38px;padding:7px 10px;line-height:22px;font-size:15px}
     #ocBox #ocSend{min-height:38px;padding:4px 13px}
     #ocBox #ocStatus:empty{display:none}
@@ -20473,15 +20738,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       #ocBox header button,#ocBox #ocTabs button{padding:3px 6px;font-size:12px}
       #ocBox #ocText{font-size:16px}
       #ocList .ocBy .ocMore{min-height:30px}
-      #ocBox #ocNotice:not([hidden]){display:block;max-height:60px;overflow:auto}
+      #ocBox #ocNotice:not([hidden]){display:block;max-height:min(25dvh,155px);overflow:auto}
     }
   `;
   const header=box.querySelector('header'),info=document.createElement('button');
   info.className='btn sm';info.type='button';info.textContent='i';info.title='О чате';
   info.setAttribute('aria-label','О чате');info.setAttribute('aria-expanded','false');
   el('ocNotice').hidden=true;
+  el('ocNotice').prepend('Стрелка в дверь открывает выбор комнаты, стрелка из двери возвращает к одиночной игре. Чат общий для всех игроков. ',document.createElement('br'));
   info.onclick=()=>{el('ocNotice').hidden=!el('ocNotice').hidden;info.setAttribute('aria-expanded',String(!el('ocNotice').hidden))};
   header.insertBefore(el('ocTabs'),el('ocClose'));header.insertBefore(info,el('ocClose'));
+  const author = document.createElement('button');
+  author.id = 'ocAuthor';
+  author.type = 'button';
+  author.className = 'btn sm';
+  author.textContent = 'Автору';
+  author.title = 'Отзывы и предложения в группе игры в ВК';
+  author.setAttribute('aria-haspopup','dialog');
+  author.setAttribute('aria-controls','authorLetter');
+  author.onclick = islandLetter.read;
+  header.insertBefore(author, info);
+  header.after(el('ocRestore'));
+  el('ocOnline').title='Игроки за последние 3 минуты';
   if (window.winAdd) window.winAdd('coopChatCard', 'Чат игроков', close);
   function el(id){return document.getElementById(id);}
   var chatMax = 280, chatDraft = el('ocText');
@@ -20508,12 +20786,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
   });
   updateChatCounter();
-  var btn=document.createElement('button');btn.className='btn nb';btn.id='nb-social';btn.textContent='Чат';btn.title='Общий чат игроков';btn.type='button';el('nbar').insertBefore(btn,el('nb-menu'));
-  var blinkStyle=document.createElement('style');blinkStyle.textContent='@keyframes ocUnreadPulse{0%,100%{background:#ff9c59;color:#241609;box-shadow:0 0 0 0 #ffad63aa}50%{background:#ffe0a6;color:#241609;box-shadow:0 0 0 7px #ffad6300}}#nb-social.ocUnread{animation:ocUnreadPulse 1.4s ease-in-out infinite;border-color:#ffe0a6;font-weight:800}@media(prefers-reduced-motion:reduce){#nb-social.ocUnread{animation:none;background:#ffb56f;color:#241609;outline:3px solid #ffe0a6}}';document.head.appendChild(blinkStyle);
+  var btn=document.createElement('button');
+  btn.className='btn nb hudIcon';btn.id='nb-social';btn.title='Общий чат игроков';btn.type='button';
+  btn.setAttribute('aria-label','Чат');btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-controls','ocBox');
+  btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a4.5 4.5 0 0 1 4.5 4.5v5a4.5 4.5 0 0 1-4.5 4.5h-6L5 21v-4a4.5 4.5 0 0 1-2.5-4V8A4.5 4.5 0 0 1 7 3.5Z"/><path d="M7.5 10.5h.2m4.2 0h.2m4.2 0h.2" stroke-width="2.5"/></svg>';
+  const unreadBadge=document.createElement('span');
+  unreadBadge.className='badge';unreadBadge.hidden=true;unreadBadge.setAttribute('aria-hidden','true');
+  btn.appendChild(unreadBadge);
+  el('nbar').insertBefore(btn,el('nb-menu'));
   var msgStyle=document.createElement('style');msgStyle.textContent='#ocToast{position:fixed;z-index:270;top:max(120px,calc(env(safe-area-inset-top,0px) + 115px));right:max(12px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - 24px));padding:10px 12px;border:1px solid #d5a35b;border-radius:10px;background:#241912f5;color:#ffe0b5;box-shadow:0 6px 22px #0009;text-align:left;cursor:pointer;font:14px/1.35 var(--font-body,sans-serif)}#ocToast[hidden]{display:none}#ocToast strong,#ocToast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ocToast span{color:#f5e5cf;margin-top:3px}@media(max-width:600px){#ocToast{top:max(74px,calc(env(safe-area-inset-top,0px) + 70px))}}';document.head.appendChild(msgStyle);
   var msgToast=document.createElement('button');msgToast.id='ocToast';msgToast.type='button';msgToast.hidden=true;msgToast.innerHTML='<strong></strong><span></span>';document.body.appendChild(msgToast);
   var seenMessages=null,unread=0,msgTimer=0;
-  function markRead(){unread=0;btn.textContent='Чат';btn.classList.remove('ocUnread');btn.removeAttribute('aria-label');msgToast.hidden=true;if(msgTimer)clearTimeout(msgTimer);msgTimer=0;}
+  function markRead(){
+    unread=0;unreadBadge.hidden=true;btn.classList.remove('ocUnread');btn.setAttribute('aria-label','Чат');
+    msgToast.hidden=true;if(msgTimer)clearTimeout(msgTimer);msgTimer=0;
+  }
   function playerClass(row){
     const cls=row.id===ownId?S.cls:row.cls;
     return Object.hasOwn(CLS_INFO,cls)?CLS_INFO[cls].n:'Класс неизвестен';
@@ -20580,7 +20867,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     seenMessages=ids;
     if(!fresh.length)return;
     if(!box.hidden&&tab==='chat'){markRead();return;}
-    unread+=fresh.length;btn.textContent='Чат · '+unread;btn.classList.add('ocUnread');btn.setAttribute('aria-label','Чат: '+unread+' новых сообщений');
+    unread+=fresh.length;
+    unreadBadge.textContent=unread>99?'99+':String(unread);unreadBadge.hidden=false;
+    btn.classList.add('ocUnread');btn.setAttribute('aria-label','Чат, непрочитанных сообщений '+unread);
     const call=fresh.slice().reverse().find(isCall),last=call||fresh[fresh.length-1];
     if(!call&&callId&&!msgToast.hidden)return;
     callId=call?call.id:'';
@@ -20610,7 +20899,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function render(){
     clearOwnMute();
     var list=el('ocList'),bottom=list.scrollHeight-list.scrollTop-list.clientHeight<50,oldTop=list.scrollTop;list.textContent='';
-    el('ocOnline').textContent='Недавно в игре · '+snapshot.online.length;el('ocForm').hidden=tab!=='chat'||!joined;el('ocRestore').hidden=tab!=='chat'||!hiddenMessages.length;
+    el('ocOnline').textContent='Игроки · '+snapshot.online.length;el('ocForm').hidden=tab!=='chat'||!joined;el('ocRestore').hidden=tab!=='chat'||!hiddenMessages.length;
     el('ocOnline').classList.toggle('on',tab==='online');el('ocChat').classList.toggle('on',tab==='chat');
     var rows=tab==='online'?snapshot.online:snapshot.messages.filter(function(m){return Date.now()-(+m.at||0)<86400000&&blocked.indexOf(m.player)<0&&hiddenMessages.indexOf(String(m.id))<0;});
     if(tab==='online'){var note=document.createElement('small');note.className='ocHint';
@@ -20729,6 +21018,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function openSocial(from) {
     if (box.hidden) {
+      islandLetter.hide();
       expandedId='';
       focusFrom = from;
       wasPaused = S.paused;
@@ -20793,6 +21083,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }finally{busy=false;el('ocSend').disabled=false;}
   };
   setInterval(pollPresence, 2000);
+  return {open:openSocial,close,box};
 })();
 
 
@@ -21199,11 +21490,47 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var displayControls = mk('div', 'mgrid');
   ['mGfx', 'mFull'].forEach(function (id) { take(displayControls, id); });
   graphics.appendChild(displayControls);
+  const cameraRow=mk('label','cameraRow','Камера');
+  const cameraMode=mk('select','btn sm');
+  cameraMode.id='cameraMode';
+  cameraMode.add(new Option('От третьего лица','third'));
+  cameraMode.add(new Option('От первого лица','first'));
+  cameraMode.add(new Option('Изометрия','iso'));
+  cameraMode.onchange=()=>setCameraMode(cameraMode.value);
+  cameraRow.appendChild(cameraMode);
+  graphics.appendChild(cameraRow);
+  const meterOpen = mk('button','btn sm','Здоровье и мана · настроить');
+  meterOpen.id='meterOpen';
+  meterOpen.type='button';
+  meterOpen.setAttribute('aria-haspopup','dialog');
+  graphics.appendChild(meterOpen);
+  setupMeters(meterOpen);
   const meterChoice = g('uiPercent')?.closest('label');
   if (meterChoice) {
     meterChoice.style.minHeight='36px';
     graphics.appendChild(meterChoice);
   }
+  // Видимость общая для устройства, координаты по-прежнему хранятся по раскладкам.
+  function hudCheckbox(parent,id,text,apply){
+    const label=mk('label','hudChoice'), input=mk('input');
+    input.id=id;input.type='checkbox';
+    const key='sunset-hud-'+id;
+    try {input.checked=localStorage.getItem(key)==='1';}catch(e){}
+    input.onchange=()=>{
+      apply(input.checked);
+      try {localStorage.setItem(key,input.checked?'1':'0');}catch(e){}
+    };
+    apply(input.checked);
+    label.append(input,document.createTextNode(text));
+    parent.append(label);
+    return label;
+  }
+  const diagnostics=mk('fieldset','hudChecks');
+  diagnostics.append(mk('legend','','Показывать на игровом поле'));
+  menuFps=mk('span','','–');
+  hudCheckbox(diagnostics,'showFps','FPS',on=>{hudFps.hidden=!on;}).append(menuFps);
+  hudCheckbox(diagnostics,'showVersion','Версия',on=>{g('verTag').hidden=!on;}).append(mk('span','',window.GAME_VERSION));
+  graphics.append(diagnostics);
   take(graphics,'noticeWindowSetting',1);take(graphics,'lootNoticeSetting',1);
   take(graphics,'mSkillPanels');
   take(autoEntryRow,'mCharacters');
@@ -21221,6 +21548,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   playerRow.append(prev,play,next);audio.append(tracks,playerRow);Music.sync();
   take(inputSettings, 'camSens', 1); take(inputSettings, 'mLay');
   take(inputSettings, 'layBtn', 1); take(inputSettings, 'kbToggle', 1);
+  if(phoneLayout)hudCheckbox(inputSettings,'showMoves','Кнопки прыжка и уклонения',on=>document.body.classList.toggle('touchMoves',on));
   var mobility=mk('label','crow','Shift · манёвр ');
   var styleChoice=mk('select','btn sm'); styleChoice.id='evadeStyle';
   ['Скольжение','Рывок','Перекат'].forEach(function(n,i){styleChoice.add(new Option(n,i));});
@@ -21794,7 +22122,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var qb = $('questBox'), sp = qb.querySelectorAll('span'), nl = 0; for (var k2 in TV.lr) nl++;
       sp[0].textContent = 'Режим'; $('depthN').textContent = 'Путешествие';
       $('enemyLv').textContent = 'ур. ' + lv; sp[3].textContent = 'Логов очищено'; $('campsN').textContent = String(nl);
-      var ln = window.__wld.lairNear(); $('nextSlot').textContent = ln ? 'Логово «' + ln.name + '» · ' + Math.round(Math.hypot(ln.lx - player.x, ln.lz - player.z)) + ' м' : 'Иди дальше, ищи логова';
+      var ln = window.__wld.lairNear(); updateHudText($('nextSlot'),ln ? 'Логово «' + ln.name + '» · ' + Math.round(Math.hypot(ln.lx - player.x, ln.lz - player.z)) + ' м' : 'Иди дальше, ищи логова');
     } catch (e) {}
   }
 
@@ -21981,7 +22309,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     actions.children[0].onclick = function () { chooseNearest('attack', mobs); };
     actions.children[1].onclick = function () { chooseNearest('collect', loot); };
-    var configRequest, quickEntry, background=false, mode='public', retry, timeout, nextAction, keys={}, lastTeam='', started=false;
+    var configRequest, quickEntry, mode='public', timeout, nextAction, keys={}, lastTeam='';
+    var returnToChat=false, previousPause=false;
     try{if(localStorage.getItem('ostrov-room-mode')==='solo')mode='solo'}catch(e){}
     actions.className='partyActions';playfield.className='partyField';
     panel.id='partyScreen';
@@ -21992,6 +22321,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     fields[0].hidden=buttons[1].hidden=true;
     sheet.innerHTML='<h2>Играть вместе</h2><p>До четырёх героев в Пограничной деревне. Вместе отбивайте волны врагов. У каждого своя добыча. Золото действует в этой комнате.</p><button class="btn go">Найти открытую группу</button> <button class="btn">Играть одному</button> <button class="btn">Обновить</button>';
     var opts=sheet.querySelectorAll('button');
+    opts[2].textContent='Повторить подключение';
     sheet.append(lobby);
     fields[1].maxLength=6;
     buttons[2].textContent='Создать открытую';
@@ -22000,51 +22330,85 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     buttons[0].textContent='Назад';
     actions.children[0].innerHTML='<span style="font-size:27px">⚔</span><br>Удар';actions.children[0].title='Удар · Q';
     actions.children[1].textContent='Собрать';actions.children[1].title='Собрать · E';
-    var invite=document.createElement('button'),solo=document.createElement('button');
-    invite.className=solo.className='btn sm';solo.textContent='Один';
+    function door(button,exit,caption,label) {
+      button.type='button';
+      button.classList.add('roomDoor');
+      button.classList.toggle('roomExit',exit);
+      button.title=label||caption;
+      button.setAttribute('aria-label',button.title);
+      const path=exit?'M11 3h10v18H11 M16 12H3m5-5-5 5 5 5':'M11 3h10v18H11 M3 12h13m-5-5 5 5-5 5';
+      button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+      if(caption){
+        const text=document.createElement('span');
+        text.textContent=caption;
+        button.append(text);
+      }
+    }
+    var roomButton=document.createElement('button');
+    roomButton.id='ocRoom';roomButton.className='btn sm';
+    $('ocAuthor').before(roomButton);
+    function updateRoomButton(){
+      if(activeCode)door(roomButton,true,'','Выйти из комнаты и вернуться к одиночной игре');
+      else door(roomButton,false,'','Играть вместе — выбрать или создать комнату');
+      $('ocText').placeholder=activeCode?'В общий чат…':'Напиши сообщение…';
+    }
+    updateRoomButton();
+    door(buttons[4],false,'Войти','Войти в комнату по коду');
+    var invite=document.createElement('button'),solo=document.createElement('button'),roomChat=document.createElement('button');
+    invite.className=solo.className=roomChat.className='btn sm';
+    invite.title='Скопировать код комнаты';
+    solo.id='partyExit';
+    door(solo,true,'','Выйти из комнаты и вернуться к одиночной игре');
+    roomChat.id='partyChat';roomChat.type='button';roomChat.title='Общий чат игроков';
+    roomChat.setAttribute('aria-label',roomChat.title);
+    roomChat.setAttribute('aria-controls','ocBox');roomChat.setAttribute('aria-haspopup','dialog');
+    roomChat.append($('nb-social').querySelector('svg').cloneNode(true));
+    roomChat.onclick=function(){
+      keys={};goal=target=null;
+      socialChat.open(roomChat);
+    };
+    top.prepend(roomChat);
     top.append(invite,solo);
     invite.onclick=async function(){
       if(!activeCode)return;
       try{await navigator.clipboard.writeText(activeCode);invite.textContent='Скопировано';setTimeout(()=>{if(activeCode)invite.textContent='Код '+activeCode},1500)}
       catch(e){window.prompt('Код для друга',activeCode)}
     };
-    var badge=document.createElement('button');
-    badge.className='btn sm';badge.id='partyBadge';badge.hidden=true;
-    document.body.append(badge);
     function preference(value){
       mode=value;
       try{localStorage.setItem('ostrov-room-mode',mode==='public'?'public':'solo')}catch(e){}
     }
-    function alone(){
-      preference('solo');background=false;disconnect();panel.hidden=true;badge.hidden=true;
-      open.textContent='Играть вместе';
+    function leaveRooms(back){
+      socialChat.close();
+      disconnect();panel.hidden=true;
+      S.paused=previousPause;
+      if(back && returnToChat){
+        socialChat.open($('nb-social'));
+        roomButton.focus({preventScroll:true});
+      }
+      returnToChat=false;
     }
+    function alone(){preference('solo');leaveRooms(false);}
+    roomButton.onclick=function(){if(activeCode)alone();else openCoop(false);};
     solo.onclick=opts[1].onclick=alone;
     opts[0].onclick=()=>openCoop(true);
     opts[2].onclick=()=>openCoop(false);
-    // Matchmaking starts only from the multiplayer menu.
-    function waitOnline(){
-      if(started && mode==='public' && panel.hidden && !socket){
-        badge.textContent='Играть вместе';badge.hidden=false;
-      }
-    }
-    document.addEventListener('sunset-play-started',function(){started=true;waitOnline()});
     function failed(message){
-      var auto=background;
+      if(!socialChat.box.hidden){returnToChat=true;socialChat.close();}
       disconnect();status.textContent=message;
-      if(auto && mode==='public'){
-        badge.textContent='Сеть недоступна · повторить';badge.hidden=false;
-        retry=setTimeout(waitOnline,20000);
-      }
+      buttons[0].focus({preventScroll:true});
     }
     function startField(){
       if(world)return;
-      background=false;panel.hidden=false;badge.hidden=true;sheet.hidden=true;
-      buttons[0].textContent='Комнаты';invite.hidden=solo.hidden=false;
+      sheet.hidden=buttons[0].hidden=true;
+      invite.hidden=solo.hidden=roomChat.hidden=false;
       invite.textContent='Код '+activeCode;
       panel.classList.add('inRoom');canvas.hidden=false;
       try{saveGame();world=createWorld();setLandscape()}
       catch(e){failed('Не удалось открыть локацию. Можно вернуться к одиночной игре.');return}
+      returnToChat=false;
+      updateRoomButton();
+      roomChat.focus({preventScroll:true});
       coopSceneActive=true;world.frame=requestAnimationFrame(draw);
     }
     fields[0].value = window.dawnProfile ? 'ws://127.0.0.1:18771/coop' : window.OSTROV_COOP_URL || (location.protocol === 'http:' ? 'ws://' + location.host + '/coop' : '');
@@ -22089,7 +22453,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     function roomAction(type, code, isPublic) {
       var pets=petSnapshot();sentPets=JSON.stringify(pets);
-      send({ device:matchMedia('(pointer: coarse)').matches?'phone':'pc', pets:pets, type: type, code: code, public: isPublic, name:String(S.hname||'Странник').slice(0,16), waiting:background,
+      send({ device:matchMedia('(pointer: coarse)').matches?'phone':'pc', pets:pets, type: type, code: code, public: isPublic, name:String(S.hname||'Странник').slice(0,16), waiting:false,
         cls:S.cls, gen:S.gen, appearance:validLook(S.appearance),
         level: S ? S.level : 1,
         depth: LV ? LV.depth : 1 });
@@ -22356,12 +22720,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       world.renderer.render(world.scene, world.camera);
     }
     function disconnect() {
-      clearTimeout(retry);clearTimeout(timeout);keys={};lastTeam='';
-      party.textContent='';sheet.hidden=false;invite.hidden=solo.hidden=true;
-      panel.classList.remove('inRoom');buttons[0].textContent='Назад';
+      clearTimeout(timeout);keys={};lastTeam='';
+      party.textContent=list.textContent='';sheet.hidden=buttons[0].hidden=opts[2].hidden=false;
+      invite.hidden=solo.hidden=roomChat.hidden=true;
+      panel.classList.remove('inRoom');
       if (socket) socket.close();
       socket = null;
       activeCode = ownId = goal = null;
+      updateRoomButton();
       target = null;
       roster = [];
       mobs = [];
@@ -22384,11 +22750,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       coopSceneActive = false;
     }
-    function openCoop(quick,auto,action) {
-      disconnect();background=!!auto;nextAction=action;badge.hidden=!auto;if(auto)badge.textContent="Поиск группы…";if(quick)preference("public");
+    function openCoop(quick,action) {
+      // Reconnecting for a room choice must preserve the original pause and back destination.
+      if(panel.hidden){
+        returnToChat=!socialChat.box.hidden;
+        socialChat.close();
+        if(!menuEl.hidden)showMenu(false);
+        previousPause=S.paused;
+        S.paused=true;
+        panel.hidden=false;
+      }
+      disconnect();nextAction=action;if(quick)preference("public");
       quickEntry = quick;
-      if(!auto&&!menuEl.hidden)showMenu(false);
-      panel.hidden = !!auto;
+      buttons[0].focus({preventScroll:true});
       if (fields[0].value) { buttons[1].click(); return; }
       if (configRequest) return;
       status.textContent = 'Ищем адрес сервера…';
@@ -22400,24 +22774,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           var address = new URL(config.url);
           if (address.protocol !== 'wss:') throw new Error();
           if (!fields[0].value) fields[0].value = address.href;
-          if ((!panel.hidden||background) && !socket) buttons[1].click();
+          if (!panel.hidden && !socket) buttons[1].click();
         }).catch(function () {
-          if (!socket && (background||!panel.hidden)) failed('Сервер недоступен. Повторите подключение.');
+          if (!socket && !panel.hidden) failed('Сервер недоступен. Повторите подключение.');
         }).then(function () { configRequest = null; });
     }
-    badge.onclick=open.onclick = function () {
-      if(background&&activeCode&&roster.length>=2){startField();return}
-      openCoop(false);
-    };
-    roomMenu.onclick = function () { openCoop(false); };
+    open.onclick=roomMenu.onclick = function () { openCoop(false); };
     buttons[0].onclick = function () {
       if(activeCode){openCoop(false);return}
-      background=false;disconnect();panel.hidden=true;waitOnline();
+      leaveRooms(true);
     };
     window.addEventListener('blur',()=>{keys={}});
     window.addEventListener('keyup',e=>{delete keys[e.code]},true);
     window.addEventListener('keydown', function (event) {
-      if (panel.hidden) return;
+      if (panel.hidden || !socialChat.box.hidden) return;
       if(world && /^(Key[WASDQE]|Arrow(Up|Down|Left|Right))$/.test(event.code)){
         event.preventDefault();keys[event.code]=true;
         if(event.code==='KeyQ')chooseNearest('attack',mobs);
@@ -22440,7 +22810,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       status.textContent = 'Подключение…';
       current.onopen = function () {
         if (socket !== current) return;
-        clearTimeout(timeout);lobby.hidden = false;
+        clearTimeout(timeout);lobby.hidden = false;opts[2].hidden=true;
         status.textContent = quickEntry ? 'Ищем открытую комнату…' : 'Создай комнату или войди к другу.';
         if(nextAction){var a=nextAction;nextAction=null;roomAction(a.type,a.code,a.public)} else if (quickEntry) {
           quickEntry = false;
@@ -22460,9 +22830,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           },1000);
           ownId = data.id;
           lobby.hidden = true;
-          if(!background)startField();
-          else{badge.textContent='Открытая · 1/4';open.textContent='Комнаты · открытая'}
+          startField();
+          if(!world)return;
           timer = setInterval(function () {
+            if(!socialChat.box.hidden){keys={};goal=target=null;return;}
             var p = roster.find(function (item) { return item.id === ownId; });
             if (!p || p.hp === 0) { goal = target = null; return; }
             if(!world)return;
@@ -22487,10 +22858,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         }
         if (data.type === 'state' && data.code === activeCode) {
           roster = data.players;
-          if(background){
-            badge.textContent=(roster.length>1?'Войти · ':'Открытая · ')+roster.length+'/4';
-            return;
-          }
           var line=roster.map((p,i)=>(p.id===ownId?'Вы':p.name||'Игрок '+(i+1))+(Object.hasOwn(CLS_INFO,p.cls)?' · '+CLS_INFO[p.cls].n:'')+' ♥ '+p.hp).join('   ·   ');
           if(lastTeam!==line){party.textContent=lastTeam=line;}
           teamMap.hidden = roster.length < 2;
@@ -22501,7 +22868,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           var me = roster.find(function (p) { return p.id === ownId; });
           actions.children[0].disabled = !mobs.length || !me || !me.hp;
           actions.children[1].disabled = !loot.length || !me || !me.hp;
-          var label=(data.public===false||mode==='invite'?'По коду':'Открытая')+' '+roster.length+'/4 · Волна '+(data.wave||'…')+' · '+data.gold+' з.'+(me&&!me.hp?' · Возрождение…':'');
+          var isPublic=data.public??(mode!=='invite');
+          var label=(isPublic?'Открытая':'По коду')+' '+roster.length+'/4 · Волна '+(data.wave||'…')+' · '+data.gold+' з.'+(me&&!me.hp?' · Возрождение…':'');
           if (status.textContent !== label) status.textContent = label;
         }
         if(data.type==='error'){status.textContent=data.message;lobby.hidden=false;}
@@ -22510,16 +22878,17 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           data.rooms.forEach(function (room) {
             var button = document.createElement('button');
             button.className = 'btn';
-            button.textContent = 'Комната ' + room.code + ' · ' + room.count + '/4';
-            button.onclick = function () { preference('public');openCoop(false,false,{type:'join',code:room.code}); };
+            const caption='Комната ' + room.code + ' · ' + room.count + '/4';
+            door(button,false,caption,'Войти в комнату '+room.code+' · '+room.count+'/4');
+            button.onclick = function () { preference('public');openCoop(false,{type:'join',code:room.code}); };
             list.appendChild(button);
           });
         }
       };
     };
-    buttons[2].onclick = function () { preference('public');openCoop(false,false,{type:'create',public:true}); };
-    buttons[3].onclick = function () { preference('invite');openCoop(false,false,{type:'create',public:false}); };
-    buttons[4].onclick = function () { var code=fields[1].value.trim().toLowerCase();if(!/^[a-f0-9]{6}$/.test(code)){status.textContent='Введите 6 символов кода';return}preference('invite');openCoop(false,false,{type:'join',code:code}); };
+    buttons[2].onclick = function () { preference('public');openCoop(false,{type:'create',public:true}); };
+    buttons[3].onclick = function () { preference('invite');openCoop(false,{type:'create',public:false}); };
+    buttons[4].onclick = function () { var code=fields[1].value.trim().toLowerCase();if(!/^[a-f0-9]{6}$/.test(code)){status.textContent='Введите 6 символов кода';return}preference('invite');openCoop(false,{type:'join',code:code}); };
     buttons[5].onclick = function () { send({ type: 'list' }); };
     canvas.addEventListener('pointerdown', function (e) {
       if (!world) return;
