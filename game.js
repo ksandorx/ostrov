@@ -6762,7 +6762,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     return h + '</div>';
   }
   function selActsHTML() {
-    var it = selItem(); if (!it) return '<span class="note" style="margin:0">Выберите вещь, чтобы увидеть действия.</span>';
+    var it = selItem(); if (!it) return '<span class="note" style="margin:0">Выбери вещь для сравнения.</span>';
     var id = S.sel;
     if (it.slotBook) return (S.slotMax < 40 ? btn('learnbook', id.slice(2), 'Открыть ячейку навыка', 'go', it.lock) : '') + btn('lockbag', id.slice(2), it.lock ? '🔒 Закреплено' : '🔓 Закрепить', it.lock ? 'go' : '') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.', '', it.lock);
     if (it.book) return btn('learnbook', id.slice(2), S.skills[it.sid] ? ((it.rar || 0) > skRar(it.sid) ? 'Поднять ступень' : 'Усилить · +1 ур.') : 'Изучить', 'go') + btn('lockbag', id.slice(2), it.lock ? '🔒 Закреплено' : 'Закрепить') + btn('tostash', id.slice(2), 'В сундук') + btn('sell', id.slice(2), 'Продать · ' + sellPrice(it) + ' з.', '', it.lock);
@@ -6866,16 +6866,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     dest.dataset.ready='1';dest.setAttribute('aria-label',className());
   }
   function renderChar() {
-    $('heroTitle').textContent = 'Инвентарь'; $('heroName').textContent = (S.hname ? S.hname + ' · ' : '') + className() + ' · уровень ' + S.level; $('goldHero').textContent = S.gold; $('bagCount').textContent = S.bag.length + ' / ' + S.bagMax;
+    $('heroTitle').textContent = 'Инвентарь'; $('heroName').textContent = S.hname || 'Герой'; $('goldHero').textContent = S.gold; $('bagCount').textContent = S.bag.length + ' / ' + S.bagMax;
     var lr = '';
     if (S.tier > 0) lr = '<div class="looks">Внешность:' + LOOKS[S.path].map(function (l, i) { return '<button class="swatch' + (S.look === i ? ' on' : '') + '" type="button" data-act="look" data-v="' + i + '"><i style="background:' + css(l.main) + '"></i>' + l.n + '</button>'; }).join('') + '</div>';
     var nextEvo = S.tier < 3 ? 'Следующая эволюция на уровне ' + (S.tier + 1) * 5 + '.' : 'Высшая ступень эволюции.';
     $('lookRow').innerHTML = lr + '<p class="note" style="margin-top:6px">' + nextEvo + '</p>';
     var it = selItem(); if (!it) S.sel = '';
-    $('heroDetail').innerHTML = it ? detailHTML(it, S.sel) : '<p class="note dhint">Число под вещью — рейтинг с учётом заточки и свойств. ▲ означает улучшение в том же слоте. Нажми для сравнения.</p>';
+    $('heroDetail').innerHTML = it ? detailHTML(it, S.sel) : '<p class="note dhint"><b>Сравнение снаряжения</b><br>Число на предмете — его рейтинг. Зелёная стрелка показывает, что вещь сильнее надетой.</p>';
     function eqSlot(s) {
       var q = S.eq[s];
-      return '<div class="slotbox ' + s + '" title="' + SLOTN[s] + '">' + (q ? cellHTML(q, 'e:' + s, false) : '<div class="cell empty">' + icon(slotOf(s), '#6f5438') + '</div>') + '<small>' + SLOTN[s] + '</small></div>';
+      return '<div class="slotbox ' + s + '" title="' + SLOTN[s] + '">' + (q ? cellHTML(q, 'e:' + s, false) : '<div class="cell empty">' + icon(slotOf(s), '#6f5438') + '</div>') + '<small>' + (s === 'shoulders' ? 'Плечи' : SLOTN[s]) + '</small></div>';
     }
     var currentGearKey = JSON.stringify([S.gen,S.cls,S.path,S.look,S.appearance,S.eq]) + (S.sel.indexOf('e:') === 0 ? S.sel : '');
     if (gearRenderKey !== currentGearKey) {
@@ -7035,7 +7035,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (S.barrierActivated) { $('qmini').textContent = S.chapter2Stage>=5?'Сюжет · Глава II завершена':'Сюжет · След снятой печати'; $('nextSlot').textContent = chapter2Objective(); }
   }
   function refreshAll() { refreshQuest(); renderOpen(); }
-  function openPanel(id) { $('charPanel').hidden = id !== 'charPanel'; $('skillPanel').hidden = id !== 'skillPanel'; $('petPanel').hidden = id !== 'petPanel'; renderOpen(); }
+  function openPanel(id) {
+    if (id === 'charPanel' && $('charPanel').hidden) {
+      selectInventoryPage('bag');
+    }
+    $('charPanel').hidden = id !== 'charPanel';
+    $('skillPanel').hidden = id !== 'skillPanel';
+    $('petPanel').hidden = id !== 'petPanel';
+    renderOpen();
+  }
   function closePanels() { gearDraft = null; $('charPanel').hidden = true; $('skillPanel').hidden = true; $('petPanel').hidden = true; newGameArmed = false; }
   function togglePanel(id) { if ($(id).hidden) { openPanel(id); } else closePanels(); }
   var homeCd = 0;
@@ -7113,6 +7121,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       lastTapId = id; lastTapT = now;
       S.sel = id; renderOpen();
+      if (!sellMode && selItem()) {
+        var panel = $('charPanel');
+        if (panel.querySelector('.phone-inventory').offsetWidth) {
+          selectInventoryPage('compare');
+        } else panel.querySelector('.colD').scrollTop = 0;
+      }
     }
   });
   function previewTip(id) {
@@ -17843,7 +17857,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var e = it.el, og = it.orig || {};
       ['width', 'max-width', 'max-height'].forEach(function (pn) { var v = og[pn]; if (v) e.style.setProperty(pn, v); else e.style.removeProperty(pn); });
     }
-    function winKey(it) { return it.id === 'charPanel' && matchMedia('(max-width:600px)').matches ? 'charPanel:phone' : it.id; }
+    // Retain original keys for the desktop profile, including old saves.
+    function windowProfile() {
+      if (innerWidth < 740) return 'phone';
+      return innerWidth >= 1180 && innerHeight >= 740 ? '' : 'compact';
+    }
+    function winKey(it) {
+      var profile = windowProfile();
+      return profile ? it.id + ':' + profile : it.id;
+    }
     function applyWindowFont(it, scale) {
       if (it.fonts) it.fonts.forEach(function (entry) {
         if (entry[1]) entry[0].style.setProperty('font-size', entry[1], entry[2]);
@@ -17863,12 +17885,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var o = W[winKey(it)]; var e = it.el;
       if (it.id !== 'charPanel' && (it.fonts || (o && o.f))) applyWindowFont(it, (o && o.f) || 1);
       e.style.opacity = o && o.o != null ? String(o.o / 100) : '';
+      it.fitKey = ''; it.fittedTranslate = null; it.dx = it.dy = 0;
       if (!o) { e.style.translate = ''; e.style.scale = ''; if (it.id === 'charPanel') e.style.removeProperty('--invfont'); restoreSize(it); return; }
       restoreSize(it);
-      if (o.w) { e.style.setProperty('width', o.w + 'px', 'important'); e.style.setProperty('max-width', 'none', 'important'); }
-      if (o.h) e.style.setProperty('max-height', o.h + 'px', 'important');
       e.style.translate = (o.x || 0) + 'px ' + (o.y || 0) + 'px'; e.style.scale = o.s && o.s !== 1 ? String(o.s) : '';
-      e.style.transformOrigin = 'top right'; if (it.id === 'charPanel') e.style.setProperty('--invfont', String(o.f || 1));
+      e.style.transformOrigin = 'center'; if (it.id === 'charPanel') e.style.setProperty('--invfont', String(o.f || 1));
     }
     function addWin(d) {
       var e = document.getElementById(d[0]); if (!e) return;
@@ -17878,10 +17899,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var rs = document.createElement('div'); rs.className = 'wkrs'; rs.hidden = true; rs.title = 'Потяни, чтобы изменить размер окна'; document.body.appendChild(rs);
       var blks = d[3] || null, bmode = false, bsel = null;
       function bels() { var r = []; (blks || []).forEach(function (q) { var x = document.querySelector(q); if (x) r.push([q, x]); }); return r; }
+      // Pixel offsets in a wide, three-column layout do not apply to a tab.
+      function blockKey(q) {
+        var profile = windowProfile();
+        return 'blk:' + (profile ? profile + ':' : '') + q;
+      }
       function bput(q, x) {
-        var o = W['blk:' + q]; if (!o) { ['translate', 'scale', 'zoom', 'width', 'height', 'overflow'].forEach(function (pn) { x.style.removeProperty(pn); }); return; }
+        var o = W[blockKey(q)];
+        if (!o) { ['translate', 'scale', 'zoom', 'width', 'height', 'overflow'].forEach(function (pn) { x.style.removeProperty(pn); }); return; }
         var z = o.z && o.z !== 1 ? o.z : 1;
-        x.style.translate = ((o.x || 0) / z) + 'px ' + ((o.y || 0) / z) + 'px'; x.style.scale = '';
+        // Columns scroll separately. A restored block must stay in its own column.
+        var dx = ((o.x || 0) / z) + 'px';
+        if (x.closest('.invgrid')) dx = 'clamp(0px, ' + dx + ', 100cqw - 100%)';
+        x.style.translate = dx + ' ' + ((o.y || 0) / z) + 'px';
+        x.style.scale = '';
         if (z !== 1) x.style.setProperty('zoom', String(z)); else x.style.removeProperty('zoom');
         if (o.w) x.style.setProperty('width', (o.w / z) + 'px', 'important'); else x.style.removeProperty('width');
         if (o.h) { x.style.setProperty('height', (o.h / z) + 'px', 'important'); x.style.setProperty('overflow', 'auto', 'important'); } else { x.style.removeProperty('height'); x.style.removeProperty('overflow'); }
@@ -17893,11 +17924,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (blks) {
         bh = document.createElement('div'); bh.className = 'wkrs wkbh'; bh.hidden = true; bh.title = 'Потяни, чтобы изменить размер блока'; bh.style.zIndex = 301; document.body.appendChild(bh);
         bh.addEventListener('pointerdown', function (ev) {
-          if (!bsel) return; var x = document.querySelector(bsel); if (!x) return; var o = W['blk:' + bsel] || (W['blk:' + bsel] = { x: 0, y: 0, s: 1 }), rr = e.getBoundingClientRect().width / (e.offsetWidth || 1);
+          if (!bsel) return; var x = document.querySelector(bsel); if (!x) return; var o = W[blockKey(bsel)] || (W[blockKey(bsel)] = { x: 0, y: 0, s: 1 }), rr = e.getBoundingClientRect().width / (e.offsetWidth || 1);
           var rc = x.getBoundingClientRect(), kk = rr > 0.1 ? rr : 1; brz = { q: bsel, x: x, sx: ev.clientX, sy: ev.clientY, w0: o.w || rc.width / kk, h0: o.h || rc.height / kk, k: kk, pid: ev.pointerId };
           try { bh.setPointerCapture(ev.pointerId); } catch (z) {} ev.preventDefault(); ev.stopPropagation();
         });
-        bh.addEventListener('pointermove', function (ev) { if (!brz || ev.pointerId !== brz.pid) return; var o = W['blk:' + brz.q]; o.w = Math.max(40, Math.round(brz.w0 + (ev.clientX - brz.sx) / brz.k)); o.h = Math.max(30, Math.round(brz.h0 + (ev.clientY - brz.sy) / brz.k)); bput(brz.q, brz.x); bplace(); });
+        bh.addEventListener('pointermove', function (ev) { if (!brz || ev.pointerId !== brz.pid) return; var o = W[blockKey(brz.q)]; o.w = Math.max(40, Math.round(brz.w0 + (ev.clientX - brz.sx) / brz.k)); o.h = Math.max(30, Math.round(brz.h0 + (ev.clientY - brz.sy) / brz.k)); bput(brz.q, brz.x); bplace(); });
         bh.addEventListener('pointerup', function () { if (brz) { brz = null; wsave(); } });
       }
       var opacityControls = document.createElement('span');
@@ -17925,11 +17956,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var bd = null;
       e.addEventListener('pointerdown', function (ev) {
         if (!bmode) return; var x = ev.target.closest && ev.target.closest('.wkbl'); if (!x) return; ev.preventDefault(); ev.stopPropagation();
-        var q = x.getAttribute('data-wkq'), o = W['blk:' + q] || (W['blk:' + q] = { x: 0, y: 0, s: 1 }), rr = e.getBoundingClientRect().width / (e.offsetWidth || 1);
+        var q = x.getAttribute('data-wkq'), o = W[blockKey(q)] || (W[blockKey(q)] = { x: 0, y: 0, s: 1 }), rr = e.getBoundingClientRect().width / (e.offsetWidth || 1);
         bels().forEach(function (p2) { p2[1].classList.toggle('wksel', p2[1] === x); }); bsel = q;
         var pr0 = e.getBoundingClientRect(), br0 = x.getBoundingClientRect(); bd = { maxB: Math.max(pr0.bottom - 4, br0.bottom), q: q, x: x, sx: ev.clientX, sy: ev.clientY, ox: o.x || 0, oy: o.y || 0, k: rr > 0.1 ? rr : 1, pid: ev.pointerId }; try { x.setPointerCapture(ev.pointerId); } catch (z) {}
       }, true);
-      e.addEventListener('pointermove', function (ev) { if (!bd || ev.pointerId !== bd.pid) return; var o = W['blk:' + bd.q]; o.x = Math.round(bd.ox + (ev.clientX - bd.sx) / bd.k); o.y = Math.round(bd.oy + (ev.clientY - bd.sy) / bd.k); bput(bd.q, bd.x);
+      e.addEventListener('pointermove', function (ev) { if (!bd || ev.pointerId !== bd.pid) return; var o = W[blockKey(bd.q)]; o.x = Math.round(bd.ox + (ev.clientX - bd.sx) / bd.k); o.y = Math.round(bd.oy + (ev.clientY - bd.sy) / bd.k); bput(bd.q, bd.x);
         var pr = e.getBoundingClientRect(), br = bd.x.getBoundingClientRect(), ddx = 0, ddy = 0;
         if (br.width <= pr.width - 8) { if (br.left < pr.left + 4) ddx = pr.left + 4 - br.left; else if (br.right > pr.right - 4) ddx = pr.right - 4 - br.right; }
         if (br.top < pr.top + 4) ddy = pr.top + 4 - br.top; else if (br.bottom > bd.maxB) ddy = bd.maxB - br.bottom;
@@ -17937,11 +17968,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         ev.preventDefault(); }, true);
       e.addEventListener('pointerup', function () { if (bd) { bd = null; wsave(); } }, true);
       e.addEventListener('click', function (ev) { if (bmode) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-      function bzoom(f) { if (!bsel) return; var o = W['blk:' + bsel] || (W['blk:' + bsel] = { x: 0, y: 0, s: 1 }); o.z = f === 0 ? 1 : Math.max(0.4, Math.min(3, Math.round((o.z || 1) * f * 100) / 100)); var x2 = document.querySelector(bsel); if (x2) bput(bsel, x2); wsave(); bplace(); }
+      function bzoom(f) { if (!bsel) return; var o = W[blockKey(bsel)] || (W[blockKey(bsel)] = { x: 0, y: 0, s: 1 }); o.z = f === 0 ? 1 : Math.max(0.4, Math.min(3, Math.round((o.z || 1) * f * 100) / 100)); var x2 = document.querySelector(bsel); if (x2) bput(bsel, x2); wsave(); bplace(); }
       e.addEventListener('wheel', function (ev) { if (!bmode || !bsel) return; ev.preventDefault(); bzoom(ev.deltaY < 0 ? 1.06 : 1 / 1.06); }, { passive: false });
       var observer = blks ? new MutationObserver(function () { if (bmode) bmark(true); }) : null; if (observer) observer.observe(e, { childList: true, subtree: true });
-      function bhook(a) { if (a === 'b') { bmark(!bmode); bsel = null; return true; } if (a === 'br') { (blks || []).forEach(function (q) { delete W['blk:' + q]; }); bapply(); wsave(); return true; } return false; }
-      var it = { orig: { 'width': e.style.width, 'max-width': e.style.maxWidth, 'max-height': e.style.maxHeight }, id: d[0], el: e, rs: rs, bplace: bplace, bhook: bhook, bar: bar, close: d[2] }; items.push(it); put(it);
+      function bhook(a) { if (a === 'b') { bmark(!bmode); bsel = null; return true; } if (a === 'br') { (blks || []).forEach(function (q) { delete W[blockKey(q)]; }); bapply(); wsave(); return true; } return false; }
+      var it = { orig: { 'width': e.style.width, 'max-width': e.style.maxWidth, 'max-height': e.style.maxHeight }, id: d[0], el: e, rs: rs, bapply: bapply, bplace: bplace, bhook: bhook, bar: bar, close: d[2] }; items.push(it); put(it);
+      e.classList.add('managedWindow');
+      // Fit before the first paint, including dialogs opened through their backdrop.
+      var visibility = new MutationObserver(function () { place(it); });
+      var observe = { attributes:true, attributeFilter:['hidden'] };
+      visibility.observe(e, observe);
+      if (e.parentElement && e.parentElement !== document.body) visibility.observe(e.parentElement, observe);
+      if (e.closest('#campaignMap,#questGuide')) {
+        // Keep only this dialog's own tools above its modal backdrop.
+        bar.style.zIndex = rs.style.zIndex = '100086';
+      }
       var drag = null, hd = bar.querySelector('.wkd');
       bar.querySelector('[data-w="edit"]').textContent='▤';
       var tools = document.createElement('button');
@@ -17950,19 +17991,23 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       tools.onclick=function(){tools.setAttribute('aria-expanded',String(bar.classList.toggle('toolsOpen'))); place(it);};
       bar.prepend(hd,tools);
       hd.setAttribute('aria-label','Двигать окно '+d[1]);
-      hd.addEventListener('pointerdown', function (ev) { var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 }); drag = { sx: ev.clientX, sy: ev.clientY, ox: o.x, oy: o.y, pid: ev.pointerId }; try { hd.setPointerCapture(ev.pointerId); } catch (x) {} ev.preventDefault(); });
-      hd.addEventListener('pointermove', function (ev) { if (!drag || ev.pointerId !== drag.pid) return; var o = W[winKey(it)]; o.x = Math.round(drag.ox + ev.clientX - drag.sx); o.y = Math.round(drag.oy + ev.clientY - drag.sy); put(it); place(it); });
+      hd.addEventListener('pointerdown', function (ev) { var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 }); drag = { sx: ev.clientX, sy: ev.clientY, ox: it.baseX + it.dx, oy: it.baseY + it.dy, pid: ev.pointerId }; try { hd.setPointerCapture(ev.pointerId); } catch (x) {} ev.preventDefault(); });
+      hd.addEventListener('pointermove', function (ev) { if (!drag || ev.pointerId !== drag.pid) return; var o = W[winKey(it)]; o.x = Math.round(drag.ox + (ev.clientX - drag.sx) / it.zoom); o.y = Math.round(drag.oy + (ev.clientY - drag.sy) / it.zoom); put(it); place(it); });
       hd.addEventListener('pointerup', function () { if (drag) { drag = null; wsave(); } });
       var rz = null;
       rs.addEventListener('pointerdown', function (ev) {
-        var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 }), r = e.getBoundingClientRect(), sc = o.s || 1;
-        rz = { sx: ev.clientX, sy: ev.clientY, w0: (o.w || e.offsetWidth), h0: (o.h || e.offsetHeight), sc: sc, L: r.left, T: r.top, pid: ev.pointerId };
+        var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 }), r = e.getBoundingClientRect(), sc = it.scale * it.zoom;
+        rz = { sx: ev.clientX, sy: ev.clientY, w0: e.offsetWidth, h0: e.offsetHeight, sc: sc, L: r.left, T: r.top, pid: ev.pointerId };
         try { rs.setPointerCapture(ev.pointerId); } catch (x) {} ev.preventDefault();
       });
       rs.addEventListener('pointermove', function (ev) {
         if (!rz || ev.pointerId !== rz.pid) return; var o = W[winKey(it)];
         o.w = Math.max(240, Math.round(rz.w0 + (ev.clientX - rz.sx) / rz.sc)); o.h = Math.max(160, Math.round(rz.h0 + (ev.clientY - rz.sy) / rz.sc));
-        put(it); var r2 = e.getBoundingClientRect(); o.x = Math.round((o.x || 0) + rz.L - r2.left); o.y = Math.round((o.y || 0) + rz.T - r2.top); put(it); place(it);
+        put(it); place(it);
+        var r2 = e.getBoundingClientRect();
+        o.x = Math.round((o.x || 0) + it.dx + (rz.L - r2.left) / it.zoom);
+        o.y = Math.round((o.y || 0) + it.dy + (rz.T - r2.top) / it.zoom);
+        put(it); place(it);
       });
       rs.addEventListener('pointerup', function () { if (rz) { rz = null; wsave(); } });
       bar.addEventListener('click', function (ev) {
@@ -17981,7 +18026,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (a === 'r') delete W[winKey(it)];
         else if (a === 'om' || a === 'op') o.o = Math.max(25, Math.min(100, (o.o == null ? 100 : o.o) + (a === 'op' ? 10 : -10)));
         else if (a === 'fm' || a === 'fp') o.f = Math.max(0.75, Math.min(1.5, Math.round(((o.f || 1) + (a === 'fp' ? 0.1 : -0.1)) * 100) / 100));
-        else o.s = Math.max(0.3, Math.min(4, Math.round(((o.s || 1) + (a === 'p' ? 0.1 : -0.1)) * 100) / 100));
+        else o.s = Math.max(0.3, Math.min(4, Math.round(((it.scale || 1) + (a === 'p' ? 0.1 : -0.1)) * 100) / 100));
         put(it); wsave(); place(it);
       });
     }
@@ -17993,25 +18038,79 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       items.forEach(function (q) { q.el.classList.toggle('wktools', q === active); place(q); });
     });
     window.winAdd = function (id, title, close) { addWin([id, title, close || null]); };
-    function place(it) {
-      if (it.el.hidden || !it.el.offsetWidth) { it.bar.hidden = true; it.rs.hidden = true; return; }
-      it.bar.hidden = false; it.rs.hidden = !it.bar.classList.contains('toolsOpen');
-      var r = it.el.getBoundingClientRect(), bw = it.bar.offsetWidth || 120; it.rs.style.left = Math.max(0, Math.min(innerWidth - 22, r.right - 22)) + 'px'; it.rs.style.top = Math.max(0, Math.min(innerHeight - 22, r.bottom - 22)) + 'px';
-      var left = r.right - bw;
-      var nav = $('nhub'), floor = nav && !nav.hidden ? nav.getBoundingClientRect().bottom + 4 : 2;
-      var bh=it.bar.offsetHeight;
-      if (/^(charPanel|skillPanel|petPanel)$/.test(it.id)) {
-        var space=(floor+bh+3)+'px';
-        if(it.el.style.getPropertyValue('--tools-space')!==space) {
-          it.el.style.setProperty('--tools-space',space);
-          r=it.el.getBoundingClientRect();
-        }
+    // DOMRect is in screen pixels. Width, max-height and translate use the
+    // window's own (possibly zoomed) CSS pixels. Keep these out of the save.
+    function fitWindow(it, top) {
+      var e = it.el, o = W[winKey(it)] || {};
+      var zoom = e.currentCSSZoom || parseFloat(getComputedStyle(e).zoom) || 1;
+      var width = Math.max(1, innerWidth - 16), height = Math.max(1, innerHeight - top - 8);
+      var key = [innerWidth, innerHeight, top, zoom].join('/');
+      // The HUD editor can also reapply a transform after a window opens.
+      if (it.fitKey !== key || e.style.scale !== it.fittedScale) {
+        it.fitKey = key;
+        it.zoom = zoom;
+        var requested = it.fitKey && e.style.scale !== it.fittedScale ? parseFloat(e.style.scale) : o.s;
+        it.scale = Math.min(requested || 1, Math.max(1, Math.min(width / 340, height / 260) / zoom));
+        var unit = zoom * it.scale;
+        e.style.scale = it.scale === 1 ? '' : String(it.scale);
+        it.fittedScale = e.style.scale;
+        // Keep natural widths and scrolling for smaller windows.
+        var maxW = Math.max(1, Math.floor(width / unit)), maxH = Math.max(1, Math.floor(height / unit));
+        if (o.w) e.style.setProperty('width', Math.min(Math.max(310, o.w), maxW) + 'px', 'important');
+        e.style.setProperty('max-width', maxW + 'px', 'important');
+        e.style.setProperty('max-height', Math.min(Math.max(260, o.h || maxH), maxH) + 'px', 'important');
+        e.style.setProperty('--tools-space', Math.ceil(top / zoom) + 'px');
       }
-      var top = r.top-bh-2;
-      it.bar.style.top = Math.max(floor,Math.min(innerHeight-bh-2,top))+'px';
-      it.bar.style.left = Math.max(2, Math.min(innerWidth - bw - 2, left)) + 'px';
+      var r = e.getBoundingClientRect();
+      if (it.fittedTranslate !== e.style.translate) {
+        var offset = e.style.translate.split(' ');
+        it.baseX = parseFloat(offset[0]) || 0;
+        it.baseY = parseFloat(offset[1]) || 0;
+        it.fittedTranslate = e.style.translate;
+        it.dx = it.dy = 0;
+      }
+      // Recover the intended position even when the previous frame was clamped.
+      var x = r.left - it.dx * zoom, y = r.top - it.dy * zoom;
+      var dx = (Math.max(8, Math.min(x, innerWidth - 8 - r.width)) - x) / zoom;
+      var dy = (Math.max(top, Math.min(y, innerHeight - 8 - r.height)) - y) / zoom;
+      if (Math.abs(dx - it.dx) > .1 || Math.abs(dy - it.dy) > .1) {
+        it.dx = dx; it.dy = dy;
+        e.style.translate = (it.baseX + dx) + 'px ' + (it.baseY + dy) + 'px';
+        it.fittedTranslate = e.style.translate;
+        r = e.getBoundingClientRect();
+      }
+      return r;
     }
-    window.addEventListener('resize', function () { items.forEach(put); items.forEach(place); });
+    function place(it) {
+      if (it.el.hidden || !it.el.offsetWidth) {
+        if (!it.bar.hidden) it.bar.hidden = true;
+        if (!it.rs.hidden) it.rs.hidden = true;
+        return;
+      }
+      if (it.bar.hidden) it.bar.hidden = false;
+      var hideResize = !it.bar.classList.contains('toolsOpen');
+      if (it.rs.hidden !== hideResize) it.rs.hidden = hideResize;
+      var bw = it.bar.offsetWidth, bh = it.bar.offsetHeight;
+      var nav = $('nhub'), tabs = nav && !nav.hidden && nav.getBoundingClientRect();
+      var beside = tabs && tabs.right + bw + 16 <= innerWidth;
+      var floor = tabs && !beside ? tabs.bottom + 3 : 5;
+      var r = fitWindow(it, Math.ceil(Math.max(tabs ? tabs.bottom : 0, floor + bh) + 5));
+      var top = Math.max(floor, r.top - bh - 4), left = r.right - bw;
+      if (beside && top < tabs.bottom + 3) left = Math.max(left, tabs.right + 5);
+      it.bar.style.top = top + 'px';
+      it.bar.style.left = Math.max(2, Math.min(innerWidth - bw - 2, left)) + 'px';
+      it.rs.style.left = (r.right - 22) + 'px';
+      it.rs.style.top = (r.bottom - 22) + 'px';
+    }
+    var activeProfile = windowProfile();
+    window.addEventListener('resize', function () {
+      var profile = windowProfile();
+      if (profile !== activeProfile) {
+        activeProfile = profile;
+        items.forEach(function (it) { put(it); it.bapply(); });
+      }
+      items.forEach(place);
+    });
     setInterval(function () { for (var i = 0; i < items.length; i++) { place(items[i]); items[i].bplace(); } }, 150);
   })();
   var CLS_INFO = {
@@ -19453,6 +19552,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var barrierReady=crystalCount()===6, barrierDone=!!S.barrierActivated;
     html+='<button type="button" class="campaignNode '+(barrierDone?'done':'locked')+'" style="--x:8%;--y:24%" data-campaign-barrier '+(barrierReady&&!barrierDone?'':'disabled')+'><span class="campaignIcon">✧</span><strong>Кристальный барьер</strong><small>'+(barrierDone?'Королевство защищено':barrierReady?'Связать узлы и поднять барьер':'Нужно собрать 6 кристаллов')+'</small><em>'+crystalCount()+'/6 · '+(barrierDone?'Активен':barrierReady?'Готов':'Впереди')+'</em></button>';
     $('campaignNodes').innerHTML=html;
+    $('campaignNodes').querySelectorAll('button').forEach(function (b) {
+      var label = Array.from(b.querySelectorAll('strong,.campaignDepth,em'), el => el.textContent).join(' · ');
+      b.title = label;
+      b.setAttribute('aria-label', label);
+    });
     var jump=$('regionJump');
     if(!jump){
       jump=document.createElement('select');jump.id='regionJump';
@@ -19517,7 +19621,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       list=document.createElement('section');list.id='villageJournal';
       list.style.cssText='text-align:left;line-height:1.55;font-size:14px;padding:8px 0';
       $('questGuideRoute').after(list);
-      var card=list.closest('.questGuideCard');card.style.maxHeight='85dvh';card.style.overflowY='auto';
+      list.closest('.questGuideCard').style.overflowY='auto';
     }
     list.replaceChildren();
     journalRows().forEach(function(row,i){
@@ -19681,16 +19785,17 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushProgress();
   });
-  var inventoryPages = document.querySelectorAll('#charPanel [data-inv-page]');
-  Array.prototype.forEach.call(inventoryPages, function (button) {
-    button.addEventListener('click', function () {
-      var panel = document.getElementById('charPanel');
-      panel.setAttribute('data-inv-current', button.getAttribute('data-inv-page'));
-      Array.prototype.forEach.call(inventoryPages, function (tab) {
-        tab.setAttribute('aria-pressed', tab === button ? 'true' : 'false');
-      });
-      panel.scrollTop = 0;
+  function selectInventoryPage(page) {
+    var panel = $('charPanel');
+    panel.dataset.invCurrent = page;
+    panel.querySelectorAll('[data-inv-page]').forEach(function (tab) {
+      tab.setAttribute('aria-pressed', String(tab.dataset.invPage === page));
     });
+    panel.querySelector('.colD').scrollTop = 0;
+  }
+  $('charPanel').querySelector('.phone-inventory').addEventListener('click', function (ev) {
+    var tab = ev.target.closest('[data-inv-page]');
+    if (tab) selectInventoryPage(tab.dataset.invPage);
   });
   restoreProgressAtLaunch(function () { restoreCloudProgress(function () {
   if(META_KEY!==characterMetaKey(activeCharacter))loadCharacterMeta();
@@ -20025,7 +20130,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.5.2';
+   var VERSION = '1.5.3';
   $('welcomeVersion').textContent='Версия: '+VERSION;
   var VK_GROUP = 'https://vk.ru/craftgamescg';
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
@@ -20043,6 +20148,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
   });
   var LOG = [
+    ['1.5.3 · Удобный инвентарь', 'Игра в окне', [
+      'В окне ВК герой, рюкзак и действия с вещью видны рядом. В узком окне для них есть отдельные вкладки.',
+      'При выходе из полноэкранного режима окна подстраиваются под доступное место. Сохранённая раскладка большого экрана остаётся на месте.'
+    ]],
     ['1.5.2 · Лесная тропа', 'Первые шаги и интерфейс', [
       'При создании героя отдельно выбираются внешность и костюм. Мира встречает тебя на дальней поляне. У Элиана видно, что даёт каждая книга.',
       'Здоровье, мана и опыт собраны внизу экрана. Проценты можно включить в меню на вкладке «Экран».',

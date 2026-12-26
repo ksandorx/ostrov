@@ -1,0 +1,263 @@
+/* Game windows share the space below the navigation and window tools. */
+.managedWindow {
+  box-sizing:border-box;
+  min-width:0;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#926538 #1a110c;
+}
+#gfxBox, #perfBox, #dataBox > div, #dataBox textarea {
+  box-sizing:border-box;
+  min-width:0;
+  scrollbar-width:thin;
+}
+#dataBox { z-index:310 !important; }
+#dataBox > div { max-height:calc(100dvh - 28px); overflow:auto; }
+#dataBox textarea { max-height:35dvh; }
+#gfxBox > div:first-child, #perfBox > div:first-child {
+  position:sticky; top:0; z-index:1; background:#1b130f; padding:4px;
+}
+body #hudQuick {
+  bottom:calc(var(--stat-height,34px) + 56px) !important;
+  max-height:calc(100dvh - var(--stat-height,34px) - 66px);
+  overflow:auto;
+}
+@media (pointer:coarse) and (max-width:560px) and (min-height:461px) {
+  body #hudQuick { bottom:144px !important; max-height:calc(100dvh - 154px); }
+}
+@media (max-width:720px),(max-height:500px) {
+  body #nhub:not([hidden]) { display:flex; }
+}
+body #nhub:not([hidden]) { gap:4px; padding:4px; }
+body #nhub .nt { padding:6px 11px; }
+@media (max-width:1000px), (max-height:720px) {
+  body #nhub .nt { font-size:12px; padding:6px 9px; }
+  body #nhub:not([hidden]) { gap:3px; padding:3px; }
+}
+@media (max-width:540px) {
+  body #nhub:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; }
+  body #nhub .nt { padding:5px 7px; }
+}
+
+/* Keep the play HUD out from under the tabs and window controls. */
+body:not(.layEdit):has(#charPanel:not([hidden]), #skillPanel:not([hidden])) :is(#stage .hud .top,#edgeXP,#verTag) {
+  visibility:hidden;
+  pointer-events:none;
+}
+@media(min-height:560px) and (pointer:fine) {
+  body.layEdit #hudQuick { bottom:225px !important; }
+}
+
+/* Size the inventory from the panel itself, including user zoom and resizing. */
+body #charPanel.panel.inv:not([hidden]) {
+  container:inventory / inline-size;
+  display:flex;
+  flex-direction:column;
+  height:min(1020px,100dvh);
+  padding:0 9px 9px !important;
+  overflow:hidden;
+  box-sizing:border-box;
+  gap:7px;
+}
+#charPanel header {
+  flex:none;
+  position:static;
+  box-sizing:border-box;
+  height:39px;
+  margin:0 -9px;
+  padding:0 9px;
+  border-bottom-width:1px;
+  box-shadow:inset 0 -2px #533111;
+}
+#charPanel header h2 { font-size:calc(21px * var(--invfont,1)); margin:0; text-align:center; }
+#charPanel .invgrid {
+  flex:1 1 0;
+  display:grid;
+  min-height:0;
+  grid-template-areas:none;
+  grid-template-columns:clamp(215px,26%,342px) minmax(0,1fr) clamp(225px,28%,310px);
+  grid-template-rows:minmax(0,1fr);
+  gap:7px;
+  align-items:stretch;
+}
+#charPanel .invgrid > :is(.colE,.colB,.colD) {
+  display:block;
+  container-type:inline-size;
+  box-sizing:border-box;
+  width:auto;
+  min-height:0;
+  max-height:none;
+  height:auto;
+  order:0;
+  grid-area:auto;
+  position:static;
+  padding:7px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  overflow-wrap:anywhere;
+}
+#charPanel .invgrid > .colD { display:flex; flex-direction:column; gap:8px; }
+#charPanel .colD > * { flex:none; margin:0; min-width:0; }
+#charPanel #heroDetail { order:-2; }
+#charPanel #selActs { order:-1; min-height:0; gap:4px; padding:6px 0; }
+#charPanel #selActs > .note { grid-column:1/-1; }
+#charPanel #selActs .btn.go { order:-1; }
+#charPanel .colD .btn { white-space:normal; line-height:1.2; }
+#charPanel .invgrid .colD .cmpall .crow { flex-wrap:wrap; }
+#charPanel .invgrid .colD .cmpall .cn { flex-basis:45%; }
+#charPanel .invgrid .colD .cmpall .btn { margin-left:auto; }
+#charPanel .invgrid .colD .cmpall .cl { width:auto; min-width:54px; }
+#charPanel #heroDetail .detail { margin:0; padding:7px; }
+#charPanel #heroDetail .dhint { margin:0; font-size:calc(13px * var(--invfont,1)); line-height:1.35; }
+#charPanel #invQuick { padding-bottom:0; border:0; gap:4px; }
+#charPanel #invQuick .btn:last-child, #charPanel #selActs .btn:last-child:nth-child(odd) { grid-column:1 / -1; }
+#charPanel .bag:not([hidden]) { max-height:none; overflow:visible; }
+#charPanel .bagacts .invMoreBody {
+  position:static; box-sizing:border-box; width:100%; max-width:100%;
+}
+#charPanel .bagacts .invMoreBody .btn { flex:1 1 124px; min-height:30px; white-space:normal; }
+#charPanel .goldline { display:flex; flex-wrap:wrap; gap:4px; justify-content:space-between; }
+#charPanel #eqList .slotbox { grid-template-columns:minmax(0,1fr); min-width:0; }
+#charPanel #eqList .slotbox small { max-width:100%; overflow-wrap:anywhere; }
+#charPanel #eqList .jewelryBoard .slotbox .cell { max-width:100% !important; height:auto !important; aspect-ratio:1; }
+#charPanel .bagfilt { flex-wrap:wrap; }
+#charPanel .invgrid .btn { box-sizing:border-box; min-width:0; }
+
+@container inventory (max-width:1110px) {
+  #charPanel .invgrid > :is(.colE,.colB,.colD) { padding:6px; }
+  #charPanel .heroName { font-size:calc(15px * var(--invfont,1)); line-height:1.16; }
+  #charPanel .heroCard { padding:1px 3px 4px; }
+  #charPanel .goldline { font-size:calc(13px * var(--invfont,1)); margin:0 0 6px; padding:1px 0 6px; }
+  #charPanel .colB .bagacts { margin:0 0 5px; }
+  #charPanel .colB .invMore > summary { min-height:27px; padding:4px 7px; }
+  #charPanel .bag:not([hidden]) { grid-template-columns:repeat(auto-fill,minmax(39px,1fr)); gap:4px; }
+  #charPanel .bagfilt .chip { font-size:calc(11px * var(--invfont,1)); padding:4px 6px; }
+  #charPanel #eqList .gearBoard { height:calc(260px * max(1,var(--invfont,1))); }
+  #charPanel #eqList .slotbox .cell { width:39px !important; height:39px !important; }
+  #charPanel #eqList .slotbox small { letter-spacing:0; }
+  #charPanel #invAuto { padding-bottom:7px; }
+  #charPanel #invQuick .btn, #charPanel #invAuto .btn, #charPanel #selActs .btn {
+    min-height:32px; padding:4px 3px; font-size:calc(12px * var(--invfont,1)); white-space:normal;
+  }
+  #charPanel #invAuto .gaBar { grid-template-columns:1fr 1.15fr 28px; gap:3px; }
+  #charPanel #invQuick .quickTitle { font-size:12px; letter-spacing:.06em; }
+  #charPanel .statgrid { grid-template-columns:1fr; }
+  #charPanel .heroCard .hc2 { display:flex; flex-wrap:wrap; gap:4px 8px; justify-content:space-between; }
+  #charPanel #eqList .gearBoard .slotbox { width:64px !important; }
+  #charPanel #eqList .gearBoard .slotbox:is(.helm,.armor,.gloves,.boots) { left:-3px; }
+  #charPanel #eqList .gearBoard .slotbox:is(.shoulders,.weapon,.off,.pants) { right:-3px; }
+  #charPanel #eqList .slotbox small { font-size:calc(10px * var(--invfont,1)); line-height:1.04; font-family:var(--font-body,sans-serif); }
+  #charPanel #eqList .jewelryBoard small { font-size:calc(9px * var(--invfont,1)); }
+  #charPanel .colD .detail .nm { font-size:calc(16px * var(--invfont,1)); }
+  #charPanel #heroDetail .detail .dh { gap:6px; margin-bottom:5px; }
+  #charPanel #heroDetail .cell.big { width:42px; min-width:42px; height:42px; }
+  #charPanel .detail .note { line-height:1.25; }
+  #charPanel .colD > * { line-height:1.2; }
+  #charPanel #heroDetail .detail { padding:3px; }
+  #charPanel #heroDetail .detail p { margin:5px 0; }
+  #charPanel #selActs { padding:5px; }
+  #charPanel #invQuick .btn { min-height:29px; line-height:1.08; }
+  #charPanel #bagFilt:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+  #charPanel #bagFilt .chip { text-align:center; white-space:normal; overflow-wrap:anywhere; min-width:0; }
+}
+
+#charPanel #heroDetail .cmp td { padding:3px; }
+#charPanel #heroDetail .cmp td:not(:first-child) { white-space:nowrap; }
+#charPanel #heroDetail .dhint b { display:inline-block; color:#f5ce92; margin-bottom:5px; }
+#charPanel #heroName:empty, #charPanel #pickFilt:empty { display:none; }
+#charPanel #statGrid { display:grid; }
+#charPanel #lookRow { display:block; }
+#charPanel .colD .btn, #charPanel .colB .btn { overflow-wrap:anywhere; }
+#charPanel .colD > #selActs:has(.note) { border:none; padding:0 0 6px; }
+#charPanel .colD > #selActs:has(.note) .note { font-size:12px; }
+#charPanel .colD #invAuto { border-color:#694326; }
+#charPanel .invgrid > :is(.colE,.colB,.colD) > * { box-sizing:border-box; max-width:100%; }
+
+/* Narrow panels use the same accessible sections as a phone. */
+@container inventory (max-width:695px) {
+  #charPanel header { display:none; }
+  #charPanel .phone-inventory {
+    position:static; display:flex; flex:none; gap:4px; padding:7px 0 0; background:none;
+  }
+  #charPanel .phone-inventory button { flex:1; min-width:0; padding:4px 2px; min-height:36px; font-size:12px; line-height:1.15; white-space:normal; }
+  #charPanel .phone-inventory [aria-pressed="true"] { background:#623717; border-color:#ffb875; color:#ffe3b4; }
+  #charPanel .invgrid { grid-template-columns:minmax(0,1fr); }
+  #charPanel .invgrid > :is(.colE,.colB,.colD) { display:none; }
+  #charPanel:not([data-inv-current]) .invgrid > .colB,
+  #charPanel[data-inv-current="bag"] .invgrid > .colB,
+  #charPanel[data-inv-current="gear"] .invgrid > .colE,
+  #charPanel[data-inv-current="compare"] .invgrid > .colD,
+  #charPanel[data-inv-current="actions"] .invgrid > .colD { display:block; }
+  #charPanel[data-inv-current="compare"] :is(#invAuto,#invQuick),
+  #charPanel[data-inv-current="actions"] :is(#heroDetail,#selActs) { display:none; }
+  #charPanel .colD > * { margin-bottom:9px; }
+  #charPanel #eqList { max-width:345px; margin:auto; }
+  #charPanel #eqList .gearBoard { height:310px; }
+  #charPanel #eqList .slotbox .cell { width:44px !important; height:44px !important; }
+  #charPanel #invQuick .btn, #charPanel #invAuto .btn, #charPanel #selActs .btn { min-height:40px; font-size:13px; }
+}
+@container inventory (min-width:696px) {
+  #charPanel .phone-inventory { display:none; }
+  #charPanel .invgrid > .colD :is(#invAuto,#heroDetail) { display:block; }
+  #charPanel .invgrid > .colD :is(#invQuick,#selActs) { display:grid; }
+}
+/* Adapt the skill list to its actual width, even in a manually resized window. */
+#skillPanel.skp { container:atlas / size; }
+#petPanel .petgrid > * { min-width:0; }
+#petPanel { container:pets / inline-size; }
+@container pets (max-width:610px) {
+  #petPanel .petgrid { grid-template-columns:minmax(0,1fr) !important; }
+  #petPanel .petd { position:static; }
+}
+@container atlas (max-width:703px) {
+  #skillPanel.skp .skgrid { display:flex; flex-direction:column; }
+  #skillPanel.skp .skleft, #skillPanel.skp #atlasSide { flex:1; }
+  #skillPanel.skp.showAtlasDetail .skleft, #skillPanel.skp:not(.showAtlasDetail) #atlasSide { display:none; }
+  #skillPanel .skgrid .atlasMobile { display:flex; justify-content:center; min-height:36px; width:100%; color:#ffdc99; background:#422b1f; }
+  #skillPanel .atlasSchools { grid-template-columns:repeat(8,1fr); }
+}
+@container atlas (max-height:440px) {
+  #skillPanel.skp .skleft { overflow:auto; }
+  #skillPanel #skGrid { overflow:visible; flex:none; }
+  #skillPanel .atlasTier { position:static; }
+  #skillPanel .skgrid .atlasMobile { position:sticky; bottom:0; z-index:4; }
+}
+
+/* Make the whole route readable at the starting map zoom. */
+#campaignMap .campaignCard { container:route / inline-size; overflow-y:auto; }
+#campaignMap .campaignSurface { min-height:185px; }
+#campaignMap .campaignNode { justify-content:center; }
+#campaignMap .campaignNode .campaignIcon { margin:0; }
+#campaignMap .campaignNode em { display:none; }
+#campaignMap .campaignNode.current { background:#623611; border-color:#ffbd55; opacity:1; }
+#campaignMap .campaignNode.current .campaignDepth { background:#ffbe69; color:#331808; }
+#campaignMap .campaignNode.done .campaignDepth { background:#426332; }
+@media (max-height:490px) {
+  #campaignMap .campaignZoom { right:19%; bottom:4px; }
+}
+#campaignMap .campaignNode.unknown strong { display:none; }
+#campaignMap .campaignNode strong { min-width:0; }
+#campaignMap .campaignNode.unknown { opacity:.9; }
+#campaignMap .campaignNode[data-campaign-barrier] { max-width:110px; }
+#campaignMap .campaignZoom { top:auto; bottom:10px; }
+@container route (max-width:1120px) {
+  #campaignMap .campaignNode strong { display:none; }
+  #campaignMap .campaignNode { padding:4px 6px !important; min-height:32px !important; gap:3px; }
+  #campaignMap .campaignNode .campaignDepth { font-size:11px; }
+  #campaignMap .campaignNode .campaignIcon { font-size:16px !important; }
+  #campaignMap .campaignNode[data-campaign-barrier] em { display:block; margin:0; }
+  #campaignMap h2 { font-size:22px; }
+}
+@container route (min-width:735px) and (max-width:1120px) {
+  #campaignMap .campaignNode.current strong { display:block; }
+}
+@container route (max-width:625px) {
+  #campaignMap .campaignWorld { inset:0; width:auto; margin:0; }
+  #campaignMap .campaignNode:not([data-campaign-barrier]) .campaignIcon,
+  #campaignMap .campaignNode[data-campaign-barrier] em { display:none; }
+  #campaignMap .campaignNode { padding:2px !important; min-width:34px; }
+  #campaignMap .campaignNode .campaignDepth { font-size:10px; padding:2px; }
+  #campaignMap footer > span { min-width:0; }
+  #campaignMap h2 { font-size:18px; }
+}
