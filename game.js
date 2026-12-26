@@ -1680,7 +1680,7 @@
     const crew=['elder','scout'].map((role,i)=>{
       const actor=W(new THREE.Group());
       actor.name=i?'ConvoyGuard':'ConvoyMerchant';
-      dressResident(actor,role,i?'Дозор':'Лев');
+      dressResident(actor,role,i?'Дозор':'Купец');
       return actor;
     });
     const label=document.createElement('div');
@@ -1823,8 +1823,8 @@
   }
 
 
-  function villagePainter(){
-    var paint=track(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,side:THREE.DoubleSide}));
+  function villagePainter(register=track){
+    var paint=register(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,side:THREE.DoubleSide}));
     function bake(parent,x,y,z,draw){
       var pos=[],norm=[],colors=[],indices=[];
       function shape(g,c,x,y,z,w,h,d,rx,ry,rz){
@@ -1844,7 +1844,7 @@
       function box(){shape(new THREE.BoxGeometry(),...arguments);}
       function band(c,y,r,h,d){shape(new THREE.CylinderGeometry(r,r,h,24),c,0,y,0,1,1,d);}
       draw(oval,box,shape,band);
-      var geo=track(new THREE.BufferGeometry());
+      var geo=register(new THREE.BufferGeometry());
       geo.setIndex(indices);
       [pos,norm,colors].forEach(function(a,i){geo.setAttribute(['position','normal','color'][i],new THREE.Float32BufferAttribute(a,3));});
       var m=new THREE.Mesh(geo,paint);m.position.set(x,y,z);m.castShadow=!isMobile;m.receiveShadow=true;parent.add(m);return m;
@@ -1858,38 +1858,35 @@
     m.needsUpdate=true;
   }
   let residentAtlas;
-  function fitGorget(rig,smith,resources){
-    const verts=[],colors=[],faces=[],cols=52;
-    const cloth=C(smith?0x58312a:0x233d3f),edge=C(0x99774a);
-    const rows=[
-      [1.50,.217,.175,.44],[1.505,.229,.191,.69],[1.51,.231,.192,1],
-      [1.519,.231,.192,.81],[1.531,.229,.189,.51],[1.535,.231,.192,.99],
-      [1.547,.224,.188,1.08],[1.553,.216,.18,.65],[1.56,.212,.176,.78],
-      [1.573,.193,.165,1.14],[1.587,.165,.145,.92],[1.593,.145,.133,.62],
-      [1.604,.133,.133,1],[1.619,.113,.113,.73],[1.625,.104,.108,1],
-      [1.628,.097,.102,1.11],[1.627,.061,.071,.54]
-    ];
-    rows.forEach(([y,x,z,l],j)=>{
-      for(let i=0;i<cols;i++){
-        const a=i/cols*Math.PI*2,f=Math.cos(a),s=Math.sin(a),sag=1-j/(rows.length-1);
-        const fold=Math.sin(a*7+j*.42)*.003;
-        verts.push((x+fold)*s,y-sag*(.029*f*f+.012*s+.006*Math.cos(4*a+j*.24)),(z+fold)*f+.009);
-        const c=j===2?edge:cloth,k=l*(.94+.07*Math.cos(9*a+j*.42));
-        colors.push(c.r*k,c.g*k,c.b*k);
-        const u=j*cols+i,v=j*cols+(i+1)%cols;
-        if(j)faces.push(u-cols,v-cols,u,v-cols,v,u);
-      }
-    });
-    const g=new THREE.BufferGeometry(),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.89,side:THREE.DoubleSide});
-    g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(faces);g.computeVertexNormals();
-    resources.add(g);resources.add(mat);
-    const collar=new THREE.Mesh(g,mat);rig.add(collar);rig.updateMatrixWorld(true);
-    rig.getObjectByName('spine').attach(collar);
+  // UV islands may split normals on the same anatomical surface.
+  function smoothSeams(geo){
+    const normal=geo.attributes.normal,pos=geo.attributes.position;
+    const smooth=new Map(),vertices=[];
+    for(let i=0;i<pos.count;i++){
+      const v=new THREE.Vector3().fromBufferAttribute(pos,i);
+      const k=v.toArray().map(n=>Math.round(n*100000)).join(',');
+      if(!smooth.has(k))smooth.set(k,new THREE.Vector3());
+      vertices.push(smooth.get(k).add(v.fromBufferAttribute(normal,i)));
+    }
+    vertices.forEach((v,i)=>{v.normalize();normal.setXYZ(i,v.x,v.y,v.z)});
   }
-  function fitGorget(rig,smith,resources){
+  // The source neck has a rectangular cross-section. Round only the neck,
+  // blending out before the chin, ears and jaw. Keep the original face UVs.
+  function roundNeck(x,y,z){
+    const t=(1-sstep(.004,.069,y))*(1-sstep(.011,.042,z));
+    if(!t)return [x,y,z];
+    const radius=.047+.01*sstep(.005,.055,y);
+    const length=Math.hypot(x,z+.014);
+    const scale=1+t*(radius/Math.max(radius*.91,length)-1);
+    return [x*scale,y,(z+.014)*scale-.014];
+  }
+  function tuckCape(x,y,z){
+    const t=THREE.MathUtils.smoothstep(y,1.42,1.596);
+    return [x*(1-.28*t),y-.065*t,z*(1-.29*t)];
+  }
+  function fitGorget(rig,smith,resources,job){
     const verts=[],colors=[],faces=[],cols=52;
-    const cloth=C(smith?0x58312a:0x233d3f),edge=C(0x99774a);
+    const cloth=C(({'Герольд':0xae3227,'Дозор':0x394525,'Караул':0x17428d})[job]||(smith?0x58312a:0x233d3f)),edge=C(0x99774a);
     const rows=[
       [1.50,.217,.175,.44],[1.505,.229,.191,.69],[1.51,.231,.192,1],
       [1.519,.231,.192,.81],[1.531,.229,.189,.51],[1.535,.231,.192,.99],
@@ -1989,7 +1986,96 @@
     resources.add(geo);resources.add(material);
     const hair=new THREE.Mesh(geo,material);rig.add(hair);rig.updateMatrixWorld(true);head.attach(hair);
   }
-  function drapeRobe(mesh,id){
+  // Match the neck of the robe to the actual opening in the source mesh.
+  // Each added fold shares vertices with the preceding row and follows the spine.
+  function rollCollar(xyz,bones,influence,tex,idx,slim){
+    const seam=[];
+    for(let i=0;i<xyz.length;i+=3)if(xyz[i+1]>1.59&&bones[i/3*4]===1)seam.push(i/3);
+    const yTop=Math.max(...seam.map(i=>xyz[i*3+1]));
+    let prev=seam.filter(i=>Math.abs(xyz[i*3+1]-yTop)<.001);
+    const angle=i=>Math.atan2(xyz[3*i],xyz[3*i+2]);
+    prev.sort((a,b)=>angle(a)-angle(b));
+    const steps=prev.length,angles=prev.map(angle);
+    const rows=[[1.581,.117,.112],[1.592,.102,.10],[1.599,.086,.084],[1.604,.079,.077],[1.605,.072,.071],[1.602,.065,.065],[1.589,.055,.057],[1.563,.024,.027]];
+    prev.forEach((v,i)=>{
+      const a=angles[i],c=Math.cos(a);
+      xyz[3*v]=.125*Math.sin(a);
+      xyz[3*v+1]=1.573-.035*Math.max(c,0)**3;
+      xyz[3*v+2]=.119*c;
+    });
+    for(const [j,[height,w,d]] of rows.entries()){
+      const ring=angles.map(a=>{
+        const c=Math.cos(a),r=Math.sin(a),s=Math.max(c,0)**3;
+        const id=xyz.length/3,scale=slim?.88:.974;
+        xyz.push(w*r*scale,height-(.035-.0006*j)*s+.002*Math.sin(a*3),d*c*scale+.003);
+        bones.push(1,0,0,0);influence.push(1,0,0,0);tex.push(0,(j+1)/8);
+        return id;
+      });
+      for(let i=0;i<steps;i++){
+        const n=(i+1)%steps;
+        idx.push(prev[i],prev[n],ring[i],prev[n],ring[n],ring[i]);
+      }
+      prev=ring;
+    }
+  }
+  function softenYoke(geo){
+    // Smooth only the broad cloth panel, leaving the raised piping sharp.
+    const {position,normal,uv}=geo.attributes,idx=geo.index.array;
+    const sum=new Float32Array(normal.array),v=new THREE.Vector3();
+    for(let i=0;i<idx.length;i+=3)for(let j=0;j<3;j++){
+      const a=idx[i+j],b=idx[i+(j+1)%3];
+      if(position.getY(a)<1.405||uv.getX(a)||uv.getY(a))continue;
+      for(let k=0;k<3;k++)sum[3*a+k]+=normal.array[3*b+k];
+    }
+    for(let i=0;i<normal.count;i++){
+      v.fromArray(sum,3*i).normalize();normal.setXYZ(i,v.x,v.y,v.z);
+    }
+  }
+  function robeSilk(mat,accent,slim){
+    mat.emissiveMap=null;mat.emissive.setHex(0);mat.roughness=.84;
+    mat.customProgramCacheKey=()=>'heroSilk';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.hemLevel={value:slim?.263:.188};shader.uniforms.borderTint={value:new THREE.Color(accent)};
+      shader.vertexShader='varying vec3 cloth; varying vec2 stitch;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n cloth=position;stitch=uv;');
+      shader.fragmentShader='varying vec3 cloth; varying vec2 stitch; uniform vec3 borderTint; uniform float hemLevel;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        float a=atan(cloth.x,cloth.z),x=cloth.x,y=cloth.y;
+        float pleat=cos(16.*a+y)+.32*sin(27.*a+y);
+        float fibre=.018*cos(592.*y+3.*a)+.022*cos(211.*a);
+        float fold=.092*pleat*(1.-smoothstep(1.09,1.34,y));
+        vec3 braid=vec3(.99,.66,.23)*(.86+.14*cos(a*89.));
+        vec3 silk=diffuse*(.73+fold+fibre+.032*cos(62.*y+a*2.));
+        float hem=abs(y-hemLevel);
+        float edge=min(abs(hem-.032),abs(hem-.054));
+        silk=mix(silk,borderTint*.59,1.-smoothstep(.049,.053,hem));
+        silk=mix(silk,braid,1.-smoothstep(.002,.005,edge));
+        if(stitch.x>.5){
+          float v=stitch.y;
+          float band=min(abs(v-.085),min(abs(v-.117),abs(y-1.397)));
+          silk=mix(borderTint*.39,silk,smoothstep(.108,.113,v));
+          silk=mix(silk,braid,1.-smoothstep(.001,.004,band));
+        }else{
+          float side=x-(y-1.387)*.658;
+          float crossLine=x+(y-1.387)*.658;
+          float seam=mix(abs(side),min(abs(side),abs(crossLine)),smoothstep(1.383,1.418,y));
+          float flap=smoothstep(.012,.103,cloth.z)*smoothstep(1.10,1.19,y);
+          vec3 trimColor=mix(diffuse*.34,borderTint*.65,1.-smoothstep(.018,.021,seam));
+          trimColor=mix(trimColor,braid,1.-smoothstep(.001,.0035,abs(seam-.019)));
+          silk=mix(silk,trimColor,flap*(1.-smoothstep(.028,.033,seam)));
+          float sash=abs(y-1.125+.016*sin(a*2.));
+          vec3 wrap=borderTint*(.42+.069*cos(213.*sash+3.*a));
+          wrap=mix(wrap,braid,1.-smoothstep(.001,.004,abs(sash-.037)));
+          silk=mix(silk,wrap,1.-smoothstep(.047,.05,sash));
+          float rim=stitch.y;
+          silk=mix(silk,diffuse*(.55+.21*sin(rim*6.28)),smoothstep(0.,.27,rim));
+          silk=mix(silk,borderTint*.65,smoothstep(.26,.32,rim));
+          silk=mix(silk,braid,1.-smoothstep(.025,.055,abs(rim-.442)));
+          silk*=1.-.55*smoothstep(.56,.94,rim);
+        }
+        diffuseColor.rgb=silk;
+      `);
+    };
+  }
+  function drapeRobe(mesh,id,hero,job){
     const rada=id===0,merchant=id===3,king=id===4;
     const geo=mesh.geometry,p=geo.attributes.position;
     // Keep the continuous torso and skirt. Rebuild both sleeves with a shared elbow
@@ -2004,23 +2090,45 @@
       const outer=sstep(.105,.29,Math.abs(x));
       const blend=.24*outer*shoulder,tuck=sstep(1.598,1.627,y);
       let dx=x*(1+pleat-(rada?.205:.146)*shoulder-.295*tuck);
-      const dy=y-.008*outer*shoulder-.013*sstep(1.54,1.63,y)-.032*outer*sstep(1.53,1.57,y);
+      let dy=y-.008*outer*shoulder-.013*sstep(1.54,1.63,y)-.032*outer*sstep(1.53,1.57,y);
       let dz=z*(1+pleat-.147*shoulder-.35*tuck);
+      if(hero){
+        const waist=Math.exp(-((y-1.11)**2)/.056),skirt=Math.exp(-((y-.5)**2)/.152);
+        const taper=hero.slim?.20*waist+.14*skirt:.055*waist;
+        dx*=1-taper;dz*=1-.56*taper;
+        const front=Math.max(0,Math.cos(a))**3;
+        if(y>1.55&&y<1.62){
+          dy=(y>1.59?1.562:1.548)-.035*front;
+          if(y>1.59){dx*=1.24;dz*=1.15}
+          else dz*=.99;
+        }else if(y<1.55)dy-=.024*front*sstep(1.425,1.523,y);
+      }
       if(merchant){
         dx*=1+.105*sstep(.6,.95,y)*(1-sstep(1.13,1.4,y));
         dz*=1+.2*sstep(.6,.95,y)*(1-sstep(1.13,1.4,y));
       }
+      if(!hero&&y>1.61){dx*=.63;dz*=.64;dy-=.004}
       xyz.push(dx,dy,dz);
-      // The traveling merchant takes shorter steps than the guards.
-      const stride=merchant?.64*(1-sstep(.19,.89,y)):0;
-      bones.push(1,x<0?6:13,10,16);
-      influence.push(1-blend-stride,blend,stride*(.5-.5*Math.sin(a)),stride*(.5+.5*Math.sin(a)));
+      // Keep the sash at the pelvis while the shoulders twist. Let each side of
+      // the hem follow the nearer leg, with a continuous blend across the front.
+      if(hero?.martial&&y<1.18){
+        const chest=sstep(.94,1.18,y),legs=.82*(1-sstep(.45,1.02,y));
+        const left=sstep(-.68,.68,Math.sin(a));
+        const shin=y<.55?1:0;
+        bones.push(0,1,10+shin,16+shin);
+        influence.push(1-chest-legs,chest,legs*(1-left),legs*left);
+      }else{
+        const stride=merchant?.64*(1-sstep(.19,.89,y)):0;
+        bones.push(1,x<0?6:13,10,16);
+        influence.push(1-blend-stride,blend,stride*(.5-.5*Math.sin(a)),stride*(.5+.5*Math.sin(a)));
+      }
       tex.push(0,0);
     }
+    if(hero)rollCollar(xyz,bones,influence,tex,idx,hero.slim);
     for(const side of [-1,1]){
       const right=side<0,upper=right?6:13,lower=upper+1;
       const staff=right&&(id===1||king);
-      const x=right?(staff?.407:rada?.405:.384):rada?.364:.34;
+      const x=right ? (staff ? .407 : rada ? .405 : .384) : (rada&&!hero ? .364 : .34);
       const z=right?.156:.087,h=right?1.016:.944;
       const rings=[
         [h-.005,x,z,.003,.003],[h-.008,x,z,.037,.039],[h,x,z,.047,.051],[h+.014,x,z,.05,.055],
@@ -2036,7 +2144,7 @@
       ];
       const first=xyz.length/3,cols=28;
       rings.forEach(([y,cx,cz,rx,rz],j)=>{
-        const lift=.75*sstep(1.415,1.55,y),bend=1-sstep(1.22,1.32,y),wrist=1-sstep(h,h+.085,y);
+        const lift=(hero ? .91 : .75)*sstep(1.415,1.55,y),bend=1-sstep(1.22,1.32,y),wrist=1-sstep(h,h+.085,y);
         for(let i=0;i<cols;i++){
           const a=i/cols*Math.PI*2;
           const fold=(1+(.023+.014*Math.sin(y*42))*Math.cos(9*a+y*4))*(rada?.88:.955);
@@ -2047,19 +2155,24 @@
           if(j)idx.push(k-cols,n-cols,k,n-cols,n,k);
         }
       });
+      // Cap the circular seam so the sky never shows through a raised sleeve.
+      const last=first+(rings.length-1)*cols;
+      for(let i=1;i<cols-1;i++)idx.push(last,last+i,last+i+1);
     }
     for(const [name,data,size] of [['position',xyz,3],['uv',tex,2],['skinWeight',influence,4]])geo.setAttribute(name,new THREE.Float32BufferAttribute(data,size));
     geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(bones,4));
     geo.deleteAttribute('normal');geo.deleteAttribute('tangent');
     geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
+    if(hero){smoothSeams(geo);softenYoke(geo);robeSilk(mesh.material,hero.trim,hero.slim);return}
     const panelId=king?1:merchant?2:id;
-    mesh.material.customProgramCacheKey=()=>'residentVelvet'+id;
+    const dyed=({'Гильдии':'vec3(.029,.199,.16)','Купец':'vec3(.15,.07,.155)','Дом героя':'vec3(.066,.14,.245)'})[job];
+    mesh.material.customProgramCacheKey=()=>'residentVelvet'+id+(dyed||'');
     mesh.material.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec3 garment; varying vec2 sleeve;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n garment=position; sleeve=uv;');
       shader.fragmentShader='varying vec3 garment; varying vec2 sleeve;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         vec3 p=garment;
         float a=atan(p.x,p.z);
-        vec3 velvet=${['vec3(.039,.185,.135)','vec3(.079,.081,.19)','vec3(.28,.089,.056)','vec3(.25,.136,.075)','vec3(.22,.038,.06)'][id]};
+        vec3 velvet=${dyed||['vec3(.039,.185,.135)','vec3(.079,.081,.19)','vec3(.28,.089,.056)','vec3(.25,.136,.075)','vec3(.22,.038,.06)'][id]};
         float folds=sin(16.*a+p.y)*.105+cos(27.*a)*.04;
         velvet*=.89+folds+.03*sin(p.y*560.)+.035*sin(a*244.);
         float collar=p.y+.33*max(0.,p.z-.055);
@@ -2105,49 +2218,60 @@
     const g=mesh.geometry,joints=g.attributes.skinIndex,idx=g.index,faces=[];
     for(let i=0;i<(idx?idx.count:joints.count);i+=3){
       const a=idx?idx.getX(i):i,b=idx?idx.getX(i+1):i+1,c=idx?idx.getX(i+2):i+2;
-      if(keep(joints.getX(a))&&keep(joints.getX(b))&&keep(joints.getX(c)))faces.push(a,b,c);
+      if(keep(joints.getX(a),a)&&keep(joints.getX(b),b)&&keep(joints.getX(c),c))faces.push(a,b,c);
     }
     if(faces.length)g.setIndex(faces);else mesh.visible=false;
   }
-  function fitResident(m,id){
+  function mirrorHand(geo,closed){
+    const joints=geo.attributes.skinIndex;
+    if(!joints||!geo.index)return;
+    const index=geo.index,triangles=[];
+    const attr=geo.attributes,verts=new Map();
+    for(let i=0;i<joints.count;i++)if(joints.getX(i)===(closed?9:15))verts.set(i,verts.size);
+    for(let i=0;i<index.count;i+=3){
+      const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
+      if(verts.has(a)&&verts.has(b)&&verts.has(c))triangles.push(verts.get(a),verts.get(b),verts.get(c));
+    }
+    if(!triangles.length)return;
+    const count=verts.size;
+    for(const [name,src] of Object.entries(attr)){
+      const size=src.itemSize,buf=new src.array.constructor(2*count*size);
+      for(const [a,b] of verts){
+        for(let k=0;k<size;k++)buf[b*size+k]=buf[(b+count)*size+k]=src.array[a*size+k];
+        const off=(b+count)*size;
+        if(name==='position'){
+          buf[off]=-buf[off]-(closed?.066:.043);buf[off+1]+=closed?-.076:.071;buf[off+2]+=closed?-.074:.071;
+        }
+        if(name==='skinIndex')buf[off]=closed?15:9;
+        if(name==='normal'||name==='tangent')buf[off]*=-1;
+      }
+      geo.setAttribute(name,new THREE.BufferAttribute(buf,size,src.normalized));
+    }
+    const both=triangles.slice();
+    for(let i=0;i<triangles.length;i+=3)both.push(count+triangles[i],count+triangles[i+2],count+triangles[i+1]);
+    geo.setIndex(both);geo.computeBoundingSphere();
+  }
+  function fitResident(m,id,job){
     const rada=id===0,scout=id<0;
     const geo=m.geometry,pos=geo.attributes.position,uv=geo.attributes.uv,mat=m.material;
     if(m.name==='Skin'){
-      // Reuse the relaxed hand on both sides when the right hand has no prop.
+      // Mirror a closed grip for the smith's tongs, relaxed hands for unarmed villagers.
       if(id===0||id===2||id===3||id===-2){
-        const index=geo.index,triangles=[];
-        const attr=geo.attributes,verts=new Map();
-        for(let i=0;i<pos.count;i++)if(attr.skinIndex.getX(i)===15)verts.set(i,verts.size);
-        for(let i=0;i<index.count;i+=3){
-          const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
-          if(verts.has(a)&&verts.has(b)&&verts.has(c))triangles.push(verts.get(a),verts.get(b),verts.get(c));
-        }
-        const count=verts.size;
-        for(const [name,src] of Object.entries(attr)){
-          const size=src.itemSize,buf=new src.array.constructor(2*count*size);
-          for(const [a,b] of verts){
-            for(let k=0;k<size;k++)buf[b*size+k]=buf[(b+count)*size+k]=src.array[a*size+k];
-            const off=(b+count)*size;
-            if(name==='position'){
-              buf[off]=-buf[off]-(id===-2?.063:.043);buf[off+1]+=.071;buf[off+2]+=.071;
-            }
-            if(name==='skinIndex')buf[off]=9;
-            if(name==='normal'||name==='tangent')buf[off]*=-1;
-          }
-          geo.setAttribute(name,new THREE.BufferAttribute(buf,size,src.normalized));
-        }
-        const both=triangles.slice();
-        for(let i=0;i<triangles.length;i+=3)both.push(count+triangles[i],count+triangles[i+2],count+triangles[i+1]);
-        geo.setIndex(both);geo.computeBoundingSphere();
+        mirrorHand(geo,id===-2);
       }
       return;
     }
     if(scout){
       // A single tucked collar under the cloak. The original neck guard overlapped the tunic.
+      if(m.name==='Cloak'){
+        for(let i=0;i<pos.count;i++)pos.setXYZ(i,...tuckCape(pos.getX(i),pos.getY(i),pos.getZ(i)));
+        geo.computeVertexNormals();
+      }
       if(m.name==='Leather')retainResidentParts(m,b=>b!==1);
       if(m.name==='Cloth')retainResidentParts(m,b=>b!==1);
       if(m.name==='Plate'){
-        // Match the clasp to the fold of the new scarf.
+        // Hide the metal neck guard, keep the clasp on the front.
+        retainResidentParts(m,(b,i)=>b!==0||pos.getY(i)<1.56);
         for(let i=0;i<pos.count;i++)if(geo.attributes.skinIndex.getX(i)===1)
           pos.setXYZ(i,pos.getX(i),pos.getY(i)+.004,pos.getZ(i)+.012);
       }
@@ -2167,7 +2291,7 @@
     if(m.name==='Robe'){
       mat.map=residentAtlas;mat.emissiveMap=null;mat.emissive.setHex(0);
       mat.color.setHex(0xdcd6cb);mat.roughness=.92;mat.needsUpdate=true;
-      drapeRobe(m,id);return;
+      drapeRobe(m,id,null,job);return;
     }
     const portrait=id>=0&&id<=2;
     if(portrait){
@@ -2216,6 +2340,11 @@
   let villageHeadSource;
   const villageFaces={
     // style, hair, complexion, width, height, beard length
+    'Герольд':['SimpleParted',0x783c21,0xd7b99b,.955,1.04,0],
+    'Караул':['Buzzed',0x27212a,0xd7a786,1.028,.989,.86],
+    'Гильдии':['SimpleParted',0x30252b,0xf1cfaf,1.026,1.03,1.15],
+    'Купец':['Long',0x523128,0xc29976,.948,1,.75],
+    'Дом героя':['SimpleParted',0xc99343,0xf4d5ba,.98,.997,0],
     'Элиан':['Long',0x37293f,0xe4cdd0,.93,1.02,0],
     'Староста':['SimpleParted',0xc6b7a4,0xd3beaf,1.02,.99,1.24],
     'Лев':['Buzzed',0x9b4922,0xd9af95,1.04,.96,.78],
@@ -2243,6 +2372,28 @@
         m.material.color.setHex(face?skin:eye?0xffffff:hair);
         m.material.emissiveIntensity=face?.03:.008;
         m.castShadow=!isMobile;m.receiveShadow=true;
+        if(face){
+          m.geometry=part.geometry.clone();resources.add(m.geometry);
+          const p=m.geometry.attributes.position;
+          p.copyArray(softenPortrait(part.geometry).array);
+          for(let i=0;i<p.count;i++){
+            const y=p.getY(i),z=p.getZ(i);
+            const nape=(1-sstep(-.072,-.02,z))*Math.exp(-(((y-.038)/.041)**2));
+            p.setXYZ(i,...roundNeck(p.getX(i),y-.025*(1-sstep(-.075,-.016,y)),z+.017*nape));
+          }
+          m.geometry.computeVertexNormals();smoothSeams(m.geometry);
+        }
+        if(eye)heroEyes(m.material,roleIris(id));
+        if(face)portraitSkin(m.material);
+        if(name==='Eyebrows'){
+          m.geometry=part.geometry.clone();resources.add(m.geometry);
+          const p=m.geometry.attributes.position;
+          for(let i=0;i<p.count;i++){
+            if(p.getY(i)>.13)p.setY(i,browLine(p.getX(i),p.getY(i),id==='Бран'));
+          }
+          m.geometry.computeVertexNormals();m.material.color.multiplyScalar(.72);
+        }
+        if(name.startsWith('Hair_'))combHair(m.material,style==='Buzzed'&&name==='Hair_Buzzed'?'buzz':name==='Hair_Beard'?'beard':style==='Long'?'long':'short');
         if(name==='Hair_Long'){m.position.y=.043;m.scale.set(1.015,1.029,1.045)}
         if(name==='Hair_Beard'){m.scale.y=beard;m.position.y=.079*(1-beard)}
         if(id==='Эдгар'&&name==='Hair_Long'){
@@ -2266,6 +2417,7 @@
       if(!head.getObjectByName('SuperHero_Male'))return;
       for(const name of ['Face','Hair','Locks']){const o=rig.getObjectByName(name);if(o)o.visible=false}
       oldHair.forEach(o=>o.visible=false);
+      if(id!=='Эдгар')styleCrown(head,obj=>{resources.add(obj);return obj},hair,style,id);
       bone.add(head);
       if(root.userData.crown){root.userData.crown.scale.setScalar(1);root.userData.crown.position.set(0,.208,-.008)}
     });
@@ -2324,7 +2476,218 @@
   }
 
 
+  // Bake each accessory once in bind space, then let its bone animate it.
+  function miraGown(m){
+    // Use embroidered cloth in place of the old braids painted onto the shoulders.
+    const mat=m.material;
+    mat.emissiveMap=null;mat.emissive.setHex(0);mat.roughness=.88;
+    mat.customProgramCacheKey=()=>'MiraGown';
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 gown;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n gown=position;');
+      shader.fragmentShader='varying vec3 gown;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        float a=atan(gown.x,gown.z), y=gown.y, u=abs(gown.x);
+        float pleat=.86+.11*cos(a*13.+y*4.)+.06*cos(a*24.-y*6.)+.023*cos(a*173.);
+        vec3 crimson=vec3(.256,.036,.034)*pleat;
+        vec3 wine=vec3(.132,.017,.024)*pleat;
+        vec3 cream=vec3(.94,.704,.42)*pleat;
+        vec3 gold=vec3(.98,.54,.146)*(.89+.11*cos(a*99.));
+        float collar=y+.57*sqrt(u*u+.003);
+        vec3 fabric=mix(crimson,wine,smoothstep(1.394,1.405,collar));
+        fabric=mix(fabric,cream,smoothstep(1.42,1.43,collar));
+        fabric=mix(fabric,crimson,smoothstep(1.537,1.546,collar));
+        fabric=mix(fabric,gold,1.-smoothstep(.002,.006,abs(collar-1.414)));
+        // A garland of five-petal flowers on both sides of the yoke.
+        vec2 st=vec2(mod(u+.036,.072)-.036,(collar-1.48)*.84);
+        float petal=length(st)-.016-.007*cos(5.*atan(st.x,st.y));
+        fabric=mix(fabric,crimson,1.-smoothstep(-.001,.0025,petal));
+        fabric=mix(fabric,gold,1.-smoothstep(.003,.007,length(st)));
+        float leaf=length(vec2((abs(st.x)-.031)*1.6,st.y-.006*sin(150.*st.x)));
+        fabric=mix(fabric,vec3(.062,.194,.125),1.-smoothstep(.009,.013,leaf));
+        float seam=abs(u-.029);
+        fabric=mix(fabric,gold,(1.-smoothstep(.001,.0035,seam))*smoothstep(1.125,1.16,y)*(1.-smoothstep(1.39,1.405,collar)));
+        float band=abs(y-1.13);
+        fabric=mix(fabric,wine,1.-smoothstep(.039,.042,band));
+        fabric=mix(fabric,gold,1.-smoothstep(.001,.005,abs(band-.033)));
+        float hem=y-.27;
+        fabric=mix(fabric,wine,1.-smoothstep(.117,.121,hem));
+        fabric=mix(fabric,gold,1.-smoothstep(.002,.006,min(abs(hem-.032),abs(hem-.105))));
+        fabric=mix(fabric,cream,1.-smoothstep(.002,.007,abs(hem-.071-.017*cos(32.*a))));
+        diffuseColor.rgb=fabric*(.96+.025*sin(593.*y+4.*a));
+      `);
+    };
+  }
+  // Match the island's portrait style while retaining Mira's own rig, dress and gestures.
+  function fitMiraPortrait(rig,root,owner,resources){
+    const skull=rig.getObjectByName('head');
+    if(!skull)return;
+    costumeSource('residents/traveler.gltf').then(asset=>{
+      if(owner!==worldRoot||rig.parent!==root)return;
+      const keep=obj=>{resources.add(obj);return obj};
+      const portrait=new THREE.Group();
+      portrait.name='MiraPortrait';portrait.position.set(0,-.011,.001);
+      portrait.scale.set(1.425,1.222,1.215);
+      const gauss=(v,w)=>Math.exp(-((v/w)**2));
+      asset.scene.traverse(src=>{
+        if(!src.isMesh)return;
+        const face=src.name==='Superhero_Female',brow=src.name==='Eyebrows',eyes=src.name==='Eyes',hair=src.name==='Chestnut';
+        if(!face&&!brow&&!eyes&&!hair)return;
+        const m=src.clone(),mat=m.material=keep(src.material.clone());
+        lightCharacter(mat);mat.color.setHex(face?0xffd1ab:eyes?0xffffff:hair?0x84331b:0x582818);
+        mat.color.multiplyScalar(face?1.19:1.12);mat.emissiveIntensity=eyes?.13:face?.11:.017;
+        m.frustumCulled=false;m.castShadow=!isMobile;
+        const g=m.geometry=keep(src.geometry.clone()),p=g.attributes.position;
+        const base=face?softenPortrait(src.geometry):p,tint=[];
+        for(let i=0;i<p.count;i++){
+          let x=base.getX(i),y=base.getY(i),z=base.getZ(i);
+          const u=Math.abs(x),front=sstep(.009,.065,z);
+          if(hair){
+            const part=gauss(x,.018)*gauss(y-.203,.023)*sstep(.04,.075,z);
+            const end=1-sstep(-.09,.075,y);
+            p.setXYZ(i,x*(1.025-.09*end)+.009*gauss(y-.2,.043),y+.065*end+.008*gauss(y-.24,.058)-.005*part,z-.003*end+.008*part);
+            continue;
+          }
+          // Round the cheeks and shorten the lower face. Lids and eyes share one transform.
+          const eye=gauss(y-.125,.031)*gauss(u-.034,.031)*sstep(.005,.022,u)*front;
+          const nose=gauss(y-.087,.028)*gauss(u,.018)*front;
+          const cheek=gauss(y-.089,.026)*gauss(u-.046,.025)*front;
+          const lips=gauss(y-.054,.012)*gauss(u,.024)*front;
+          const smile=gauss(y-.054,.017)*gauss(u-.023,.012)*front;
+          const neck=(1-sstep(-.046,.029,y))*(1-sstep(.022,.055,z));
+          const chin=(1-sstep(.012,.103,y))*sstep(.015,.056,z);
+          const arc=gauss(u-.037,.019);
+          const h=brow&&y>.135?.148+.67*(y-.15)+.008*arc+.0075*gauss(u-.015,.013):
+            y+.014*chin+.0038*smile+eye*(.68*(y-.126)-.001)-.008*gauss(y-.13,.029)*sstep(.038,.062,u)*front;
+          const w=1+.025*gauss(y-.081,.047)-.13*nose-.28*neck-.14*gauss(y-.056,.018)*gauss(u,.04)*front;
+          p.setXYZ(i,x*w+.21*Math.sign(x)*(u-.033)*eye,h-.029*neck,z+.005*cheek-.010*nose-.003*lips+.022*neck+(brow?.001:eyes?.0008:0)+.017*(1-sstep(-.068,-.018,z))*gauss(y-.012,.048));
+          if(face)tint.push(1+.1*cheek+.03*lips,1-.17*cheek-.22*lips,1-.13*cheek-.14*lips);
+        }
+        if(face){g.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));mat.vertexColors=true;portraitSkin(mat,.83)}
+        if(eyes){heroEyes(mat,'monk');mat.color.setHex(0xebe4da)}
+        if(hair){
+          mat.customProgramCacheKey=()=>'MiraHair';
+          mat.onBeforeCompile=shader=>{
+            shader.vertexShader='varying vec3 lockP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lockP=position;');
+            shader.fragmentShader='varying vec3 lockP;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+              #include <map_fragment>
+              float part=atan(lockP.x,lockP.z+.014)+.056*sin(lockP.y*26.);
+              float flowTint=cos(part*49.)*.058+cos(part*143.)*.05+.056*cos(part*205.);
+              diffuseColor.rgb*=.91+flowTint+.09*sin(lockP.y*36.-3.*part);
+            `);
+          };
+        }
+        g.computeVertexNormals();if(face)portraitSurface(g);else smoothSeams(g);g.computeBoundingSphere();portrait.add(m);
+      });
+      if(!portrait.getObjectByName('Superhero_Female'))return;
+      const hair=villagePainter(keep);
+      hair(portrait,0,0,0,(oval,box,shape)=>{
+        const strands=[0x752c11,0x53210e,0x8c3917];
+        function strand(path,radius,shade){
+          const line=new THREE.CatmullRomCurve3(path),n=path.length>12?56:22;
+          const tube=new THREE.TubeGeometry(line,n,radius,7,false);
+          const p=tube.attributes.position,v=new THREE.Vector3();
+          for(let j=0;j<=n;j++){
+            const mid=line.getPointAt(j/n),size=1-(n===56?.39:.98)*sstep(.64,1,j/n);
+            for(let k=0;k<8;k++){const a=j*8+k;v.fromBufferAttribute(p,a).sub(mid).multiplyScalar(size).add(mid);p.setXYZ(a,v.x,v.y,v.z)}
+          }
+          shape(tube,shade,0,0,0,1,1,1);
+        }
+        for(const d of [-1,1]){
+          const braid=new THREE.CatmullRomCurve3([[.064,.106,-.081],[.087,.052,-.026],[.095,-.004,.068],[.106,-.083,.143],[.111,-.168,.163],[.12,-.205,.169]].map(([x,y,z])=>new THREE.Vector3(x*d,y,z)));
+          for(let a=0;a<3;a++){
+            const path=[];
+            for(let i=0;i<=62;i++){
+              const t=.84*i/62,theta=26*t+2*Math.PI*a/3,v=braid.getPoint(t),r=.011*(1-.49*t)*(1-sstep(.73,.88,t));
+              path.push(v.add(new THREE.Vector3(d*r*Math.sin(theta),.003*Math.cos(theta),r*.63*Math.sin(theta*2))));
+            }
+            strand(path,.0103,strands[a]);
+          }
+          const end=braid.getPoint(.825);
+          const knot=new THREE.Vector3(end.x,end.y-.008,end.z);
+          for(let i=0;i<3;i++){
+            const start=knot.clone();start.x+=d*(i-1)*.005;
+            strand([start,start.clone().add(new THREE.Vector3(d*.003,-.017,.003)),
+              start.clone().add(new THREE.Vector3(d*(.009+i*.004),-.043+i*.003,.01))],.006,strands[i]);
+          }
+          for(const s of [-1,1]){
+            oval(0x891527,end.x+s*.015,end.y+.005,end.z+.012,.014,.009,.006,0,0,s*.42);
+            oval(0xc04139,end.x+s*.011,end.y-.008,end.z+.011,.005,.014,.003,0,0,s*.52);
+          }
+          oval(0x821f24,end.x,end.y,end.z,.016,.009,.016);
+          oval(0xffca62,end.x,end.y,end.z+.017,.0065,.007,.005);
+          strand([[.045,.197,.077],[.075,.154,.081],[.087,.092,.057],[.082,.054,.072],[.091,.011,.078]].map(([x,y,z])=>new THREE.Vector3(x*d,y,z)),.0052,0x6f311a);
+          if(d===-1){
+            for(let i=0;i<3;i++)strand([[.008*i-.014,.213-.006*i,.068],[-.023,.189-.006*i,.088],[-.047,.17-.004*i,.083],[-.063,.149-.008*i,.073]].map(v=>new THREE.Vector3(...v)),.0045,strands[i]);
+          }
+          if(d===1){
+            for(let i=0;i<5;i++){const a=i*2*Math.PI/5;oval(0xffdfae,.075+.011*Math.sin(a),.177+.012*Math.cos(a),.072,.007,.008,.006)}
+            oval(0xc67621,.075,.177,.079,.0065,.007,.0065);
+          }
+        }
+      });
+      skull.add(portrait);
+      for(const name of ['Face','Locks']){const old=rig.getObjectByName(name);if(old)old.visible=false}
+    }).catch(e=>console.warn('Mira portrait',e));
+  }
+  function residentInsignia(rig,job,role,resources){
+    if(job==='Рада'||job==='Рынок')return;
+    const bake=villagePainter(obj=>{resources.add(obj);return obj});
+    const gold=0xefbc64,brass=0xb58443;
+    function wear(bone,x,y,z,draw){
+      const joint=rig.getObjectByName(bone);
+      if(!joint)return;
+      const item=bake(rig,x,y,z,draw);
+      rig.updateMatrixWorld(true);joint.attach(item);
+    }
+    if(role==='guest'){
+      wear('spine',0,1.582,.001,(oval,box,shape,band)=>{
+        shape(new THREE.CylinderGeometry(.089,.146,.086,36),0x441112,0,0,0,1,1,.95);
+        band(0xb2793d,.04,.092,.005,.94);band(gold,-.039,.147,.008,.94);
+        band(0x581829,.031,.098,.005,.94);band(brass,.024,.102,.003,.94);
+        oval(0xba8641,0,.013,.121,.017,.017,.009);
+        shape(new THREE.OctahedronGeometry(1),0x174c51,0,.013,.13,.011,.013,.007);
+      });
+      return;
+    }
+    if(['Элиан','Гильдии','Эдгар'].includes(job)){
+      const gem=job==='Элиан'?0x71bfff:job==='Эдгар'?0xca3038:0x2acead;
+      wear('hand_r',-.397,1.324,.184,(oval,box,shape,band)=>{
+        band(brass,0,.026,.097,1);band(gold,-.073,.021,.015,1);
+        for(let i=0;i<3;i++)band(gold,.053-i*.017,.031,.009,1);
+        shape(new THREE.TorusGeometry(.084,.011,7,32),gold,0,.147,0,1,1.14,1);
+        for(const d of [-1,1])shape(new THREE.OctahedronGeometry(1),brass,.05*d,.075,0,.017,.089,.022,0,0,-d*.61);
+        shape(new THREE.OctahedronGeometry(1),gem,0,.147,0,.051,.092,.049);
+        oval(gold,0,.253,0,.022,.035,.022);
+      });
+    }
+    if(job==='Герольд'){
+      wear('hand_r',-.395,1.04,.18,(oval,box,shape,band)=>{
+        band(0xffdf9c,0,.035,.388,1);
+        for(const d of [-1,1]){band(brass,d*.196,.039,.017,1);band(0xb82b22,d*.092,.036,.034,1)}
+        oval(0x992115,0,.09,.032,.032,.032,.018);
+      });
+    }
+    if(role==='scout'){
+      const trim=job==='Караул'?gold:job==='Бран'?0xae7952:0xcab789;
+      wear('spine',-.077,1.526,.198,(oval,box,shape)=>{
+        oval(trim,0,0,0,.036,.036,.02);
+        oval(0x382629,0,0,.017,.029,.029,.01);
+        shape(new THREE.OctahedronGeometry(1),trim,0,0,.026,.015,.022,.012);
+      });
+      if(job==='Караул')wear('hand_l',.407,1.052,.24,(oval,box,shape)=>{
+        oval(0x1e2947,0,0,0,.26,.328,.064);
+        shape(new THREE.TorusGeometry(.246,.013,8,36),gold,0,0,.022,1,1.27,1);
+        for(let i=0;i<8;i++){const a=i*Math.PI/4;
+          shape(new THREE.OctahedronGeometry(1),gold,-.107*Math.sin(a),.127*Math.cos(a),.058,.026,i%2?.065:.105,.018,0,0,a)}
+        oval(brass,0,0,.064,.082,.084,.026);oval(0x972d22,0,0,.084,.052,.054,.024);
+      });
+    }
+  }
+  function roleIris(id){
+    return ({'Эдгар':'guardian','Караул':'warrior','Элиан':'mage','Дозор':'archer','Бран':'monk','Гильдии':'rogue','Лев':'priest'})[id]||'wanderer';
+  }
   function dressResident(root,role,identity){
+    const job=identity||'Мира';
+    identity=({'Герольд':'Бран','Караул':'Дозорный','Гильдии':'Элиан','Купец':'Лев','Дом героя':'Лев','Рынок':'Рада'})[job]||identity;
     if(!THREE.GLTFLoader)return;
     var urls={guest:'./assets/guest.glb',elder:'./assets/elder.glb',scout:'./assets/scout.glb'};
     var owner=worldRoot;
@@ -2345,18 +2708,42 @@
           if(m.material.emissive)m.material.emissive.setHex(tint);
         }
         if(identity==='Бран'&&/Longsword|Cloak/.test(m.name))m.visible=false;
+        if(m.name==='Skin'&&!mira){
+          const face=villageFaces[job];
+          m.material.color.setHex(identity==='Бран'?0x643a2d:face?face[2]:0xffdfca);
+        }
         if(m.name==='Face'){
           m.material.roughness=1;
           m.material.metalness=0;
           m.material.color.setHex(identity==='Рада'?0xffdfca:0xffede1);
           m.material.emissiveIntensity=.045;
         }
-        if(!mira)fitResident(m,identity==='Бран'?-2:portrait);
+        // Keep the cuffs under the sleeves, without the old trousers and
+        // upper sleeves that poke through the embroidered fabric in motion.
+        if(mira&&(m.name==='Cloth'||m.name==='Leather')){
+          const g=m.geometry,p=g.attributes.position,idx=g.index,keep=[];
+          for(let i=0;i<(idx?idx.count:p.count);i+=3){
+            const a=idx?idx.getX(i):i,b=idx?idx.getX(i+1):i+1,c=idx?idx.getX(i+2):i+2;
+            const y=(p.getY(a)+p.getY(b)+p.getY(c))/3;
+            const x=Math.abs(p.getX(a)+p.getX(b)+p.getX(c))/3;
+            if(m.name==='Cloth'?y>.89&&y<1.17&&x>.24:y<.55||x<.21)keep.push(a,b,c);
+          }
+          g.setIndex(keep);
+          if(m.name==='Cloth'){
+            m.material.color.setHex(0x9a2434);m.material.emissive.setHex(0x250507);
+            m.material.emissiveIntensity=.2;
+          }
+        }
+        if(mira&&m.name==='Skin'){
+          m.material.color.setHex(0xffcca2);m.material.emissiveIntensity=.08;
+        }
+        if(!mira)fitResident(m,identity==='Бран'?-2:portrait,job);
         else if(/^(Face|Locks)$/.test(m.name)){
           const pos=m.geometry.attributes.position;
           for(let i=0;i<pos.count;i++){
             const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-            pos.setXYZ(i,x*.9,1.53+(y-1.53)*.91+.027,z*.86-.012);
+            const join=m.name==='Face'?1-sstep(1.533,1.627,y):0;
+            pos.setXYZ(i,x*(.9-.415*join),1.53+(y-1.53)*.91+.027-.067*join,z*(.86-.45*join)-.012+.012*join);
           }
           m.geometry.computeVertexNormals();
           if(m.name==='Locks')m.material.color.setHex(0xffdba8);
@@ -2364,24 +2751,36 @@
       });
       const neckBone=rig.getObjectByName('head');
       if(neckBone&&portrait>=0)sweptHair(rig,neckBone,portrait,resources);
-      if(neckBone&&role!=='guest') fitVillageHead(rig,neckBone,identity,resources,owner,root);
-      if(role==='scout')fitGorget(rig,identity==='Бран',resources);
+      if(neckBone&&role!=='guest') fitVillageHead(rig,neckBone,job,resources,owner,root);
+      if(role==='scout')fitGorget(rig,identity==='Бран',resources,job);
       const adult=!mira;
-      if(neckBone&&mira){
-        const neck=new THREE.Mesh(new THREE.CylinderGeometry(.062,.079,.17,16),new THREE.MeshStandardMaterial({color:0xb48066,roughness:1}));
-        resources.add(neck.geometry);resources.add(neck.material);
-        neck.position.set(0,1.534,.005);rig.add(neck);rig.updateMatrixWorld(true);neckBone.attach(neck);
+      if(mira){
+        // Fold the collar over the base of Mira's own skinned neck.
+        const robe=rig.getObjectByName('Robe');
+        if(robe){
+          miraGown(robe);
+          const p=robe.geometry.attributes.position;
+          for(let i=0;i<p.count;i++){
+            const t=sstep(1.572,1.627,p.getY(i));
+            const shoulder=sstep(.105,.282,Math.abs(p.getX(i)))*sstep(1.37,1.525,p.getY(i));
+            p.setXYZ(i,p.getX(i)*(1-.53*t),p.getY(i)-.027*t-.041*shoulder,p.getZ(i)*(1-.54*t));
+          }
+          robe.geometry.computeVertexNormals();smoothSeams(robe.geometry);
+        }
       }
       function dispose(){resources.forEach(function(r){r.dispose();});}
       if(owner!==worldRoot){dispose();return;}
+      residentInsignia(rig,job,role,resources);
       track({dispose:dispose});
       var mixer=new THREE.AnimationMixer(rig),current,mode='';
       rig.scale.setScalar(identity==='Рада'?.94:identity==='Лев'?.91:identity==='Эдгар'?1.14:role==='guest'?.675:role==='elder'?.958:1.04);
-      if(identity==='Бран')rig.scale.x*=1.13;
+      if(mira)rig.scale.x*=.918;
+      if(job==='Бран')rig.scale.x*=1.13;
       if(portrait===1){rig.scale.x*=.93;rig.scale.y*=1.055;}
       if(portrait===0)rig.scale.x*=.93;
       root.children.forEach(function(m){m.visible=false;});
       root.add(rig);rig.name='resident-'+role;
+      if(mira)fitMiraPortrait(rig,root,owner,resources);
       if(identity==='Рада')new THREE.GLTFLoader().load('./assets/rada/Female_Peasant.gltf',a=>{
         const suit=a.scene;
         const owned=new Set();
@@ -2391,7 +2790,8 @@
           if(m.material.map)owned.add(m.material.map);
           if(m.skeleton&&m.skeleton.dispose)owned.add(m.skeleton);
           m.frustumCulled=false;m.castShadow=!isMobile;m.receiveShadow=true;lightCharacter(m.material);m.material.color.setRGB(1.02,1.08,1.0);m.material.emissiveIntensity=.07;
-          if(m.material.name==='hair'){m.material.color.setRGB(.29,.114,.058);m.material.emissiveIntensity=.004}
+          if(job==='Рынок')m.material.color.setRGB(.73,.6,1.26);
+          if(m.material.name==='hair'){if(job==='Рынок')m.material.color.setRGB(.85,.55,.265);else m.material.color.setRGB(.29,.114,.058);m.material.emissiveIntensity=.004}
           if(m.material.name==='face'){m.material.color.setRGB(.87,.75,.73);m.material.emissiveIntensity=.025}
         });
         const release=()=>owned.forEach(r=>r.dispose());
@@ -2430,8 +2830,10 @@
         for(const [bone,q] of offsets)bone.quaternion.copy(q);
         offsets=[];
         if(mode!==next){
+          const clip=THREE.AnimationClip.findByName(asset.animations,next)
+            || THREE.AnimationClip.findByName(asset.animations,'rest');
+          if(!clip)return;
           if(current)current.fadeOut(.16);
-          var clip=THREE.AnimationClip.findByName(asset.animations,next);
           current=mixer.clipAction(clip).reset().fadeIn(.16).play();
           if(next==='hello'){current.setLoop(THREE.LoopOnce,1);current.clampWhenFinished=true;}
           mode=next;
@@ -2443,7 +2845,7 @@
             offsets.push([bone,bone.quaternion.clone()]);
             bone.rotateZ((i?-1:1)*.088);bone.rotateX(-.055);
           });
-          if(neckBone&&player){
+          if(neckBone&&player&&!(identity==='Бран'&&owner.userData.life?.smith)){
             const dx=player.x-root.position.x,dz=player.z-root.position.z;
             const a=Math.atan2(dx,dz)-root.rotation.y;
             const target=Math.hypot(dx,dz)<5&&Math.cos(a)>-.12?Math.sin(a)*.48:0;
@@ -2913,7 +3315,7 @@
     for(const side of [-1,1]){
       const soldier=new THREE.Group();soldier.name='RoyalGuard';
       soldier.position.set(side*5.48,.31,-3.55);soldier.rotation.y=-side*.38;hall.add(soldier);
-      (worldRoot.userData.royalGuard||=[]).push(soldier);dressResident(soldier,'scout','Дозорный');addObs(FIRE.x+side*5.48,FIRE.z-3.55,.59);
+      (worldRoot.userData.royalGuard||=[]).push(soldier);dressResident(soldier,'scout','Караул');addObs(FIRE.x+side*5.48,FIRE.z-3.55,.59);
     }
   }
 
@@ -3233,7 +3635,7 @@
       saveDirty=true;saveGame();
       egg.visible=false;age=0;
       baby={mesh:petBuild(si,0),ph:0};room.add(baby.mesh);
-      msg.textContent=q.foster?'Твой дракон укрыл малыша крылом. Теперь он будет его растить.':'Он узнал твой голос. Выбери дракончика в «Герой → Питомцы» и возьми его в команду.';
+      msg.textContent=q.foster?'Твой дракон укрыл малыша крылом. Теперь он будет его растить.':'Он узнал твой голос. В «Герой → Питомцы» надень на дракончика оберег и возьми его в команду.';
       actions.replaceChildren();button('Вернуться на остров',exit);
     }
     function drawSeals(){
@@ -3265,7 +3667,7 @@
     var q=S.villageJournal||(S.villageJournal={});
     if(name==='Мира'&&q.mira&&q.elder&&!q.petLesson){
       var rabbit=S.pets?.some(p=>PET_SP[p.s]?.id==='rabbit');
-      return ['Первый спутник',(rabbit?'Видишь своего кролика? Когда здоровья мало, он тебя подлечит.':'Кролик лечит, когда здоровья мало.')+' Слизь собирает вещи и открывает сундуки. А лиса сражается рядом с тобой. Увидишь одинокого зверька — нажми прямо на него. Получится с первого раза! Открой «Герой → Питомцы», выбери его и нажми «Взять с собой» или «В команду».','Запомнить','petLesson'];
+      return ['Первый спутник',(rabbit?'Видишь своего кролика? Когда здоровья мало, он тебя подлечит.':'Кролик лечит, когда здоровья мало.')+' Слизь собирает вещи и открывает сундуки. А лиса сражается рядом с тобой. Найди синюю Слизь у костра и нажми на неё. Открой «Герой → Питомцы», надень оберег и возьми её в команду.','Запомнить','petLesson'];
     }
     if(name==='Мира'&&q.eggQuest&&!q.hatched)return ['Последнее яйцо дракона',q.webKey?'Осколок тёплый. Открой «Задания» и войди в логово за Паутиной.':'Ищи фиолетовые трещины в лагерях. Разбей одну и забери осколок.','','eggQuest'];
     if(name==='Мира'&&q.mira&&q.elder&&!q.eggQuest&&(q.petLesson||q.hunted||S.prologueStage>=2)){
@@ -3280,13 +3682,14 @@
     var q=S.villageJournal;
     if(!q?.petLesson||q.companion||q.skipCompanion)return;
     var slime=petOwnedIdx(petSpIdx('slime'),0);
-    if(slime<0)return wild.length?'Нажми на синюю слизь':'';
+    if(slime<0)return wild.length?'Найди у костра синюю Слизь и нажми на неё':'';
+    if(S.pets[slime].charm===0)return 'Герой → Питомцы · надень на Слизь оберег';
     if(petSlots().loot!==slime)return 'Герой → Питомцы · возьми Слизь в команду';
     return '';
   }
   function finishCompanion(){
     var q=S.villageJournal;
-    if(!q?.petLesson||q.companion||petSlots().loot<0)return;
+    if(!q?.petLesson||q.companion||PET_SP[S.pets[petSlots().loot]?.s]?.id!=='slime')return;
     q.companion=true;
     saveDirty=true;refreshQuest();saveGame();
     toast('Слизь в команде · теперь она собирает добычу');
@@ -3295,6 +3698,7 @@
     if(!LV||LV.depth!==1||S.prologueStage!==1||LV.bossSpawned)return;
     var q=S.villageJournal||{};
     if(LV.clearedN>=LV.n&&LV.n>0)return;
+    if(q.skipTraining)return;
     if(LV.trail)return ['Мира',trailGoal()];
     if(!q.mira)return ['Мира','Нажми на Миру'];
     if(!q.elder)return ['Староста','Покажи ключ старосте у костра'];
@@ -3405,31 +3809,118 @@
     });
     const patrol=[guard.work,near(local(forge,0,4.7)),near(local(inn,0,4.8)),near({x:FIRE.x-4,z:FIRE.z+3})].filter(Boolean);
     let station=0,watch=0;
-    // Keep the anvil on clear soil at arm's reach, away from the doorway.
+    // The grips, steel and strike point share the anvil's local frame.
     const anvil=W(new THREE.Group());anvil.name='BlacksmithAnvil';
+    const bench=smith.work,baseY=H(bench.x,bench.z);
     for(let i=0;i<16;i++){
-      const a=smith.rotation+i*Math.PI/8,x=smith.x+.87*Math.sin(a),z=smith.z+.87*Math.cos(a);
+      const a=smith.rotation+i*Math.PI/8,x=bench.x+.87*Math.sin(a),z=bench.z+.87*Math.cos(a);
       if(!safe(x,z)||workers.some(n=>n!==smith&&dist(n,{x,z})<1.1))continue;
-      anvil.position.set(x,H(x,z),z);anvil.rotation.y=smith.rotation=a;break;
+      anvil.position.set(x,baseY,z);anvil.rotation.y=smith.rotation=a;break;
     }
     if(!anvil.position.lengthSq())return;
-    bake(anvil,0,0,0,(o,b)=>{
-      b(0x563320,0,.24,0,.53,.48,.45);
-      for(const y of [.09,.41])b(0x2d2627,0,y,0,.56,.052,.48);
-      b(0x494654,0,.53,0,.5,.1,.4);b(0x302f3c,0,.65,0,.28,.2,.29);
-      b(0x666677,0,.8,0,.78,.15,.37);b(0x96939e,0,.885,0,.8,.025,.38);
-      b(0xff752a,0,.92,0,.34,.045,.1);
+    bake(anvil,0,0,0,(o,b,shape,band)=>{
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        b(i%2?0x593321:0x703e24,.242*Math.sin(a),.16,.22*Math.cos(a),.143,.64,.091,0,a);
+      }
+      band(0x865433,.445,.296,.074,.95);
+      for(const y of [.09,.39]){
+        band(0x342f32,y,.302,.061,.936);
+        for(let i=0;i<8;i++)o(0x9b7854,.302*Math.sin(i*Math.PI/4),y,.282*Math.cos(i*Math.PI/4),.016,.016,.016);
+      }
+      b(0x494654,0,.512,0,.47,.06,.394);
+      shape(new THREE.CylinderGeometry(.137,.234,.10,8),0x38333e,0,.591,0,1.08,1,.85);
+      shape(new THREE.CylinderGeometry(.26,.137,.126,8),0x474552,0,.695,0,1.2,1,.74);
+      shape(new THREE.CylinderGeometry(.016,.122,.31,12),0x5b5864,.459,.806,0,1,1,1,0,0,-Math.PI/2);
+      b(0x555462,-.053,.812,0,.738,.12,.343);b(0x95929d,-.053,.885,0,.745,.025,.35);
+      b(0xb53515,0,.92,-.025,.50,.045,.099);
+      b(0xff841a,-.096,.92,-.025,.305,.046,.102);
     });
+    const billet=new THREE.Mesh(track(new THREE.BoxGeometry(.196,.048,.104)),track(new THREE.MeshBasicMaterial({color:0xffd469})));
+    billet.position.set(-.13,.919,-.025);anvil.add(billet);
     addObs(anvil.position.x,anvil.position.z,.34);nav=null;
-    const tool=W(new THREE.Group());tool.name='SmithHammer';tool.visible=false;
-    bake(tool,0,0,0,(o,b)=>{b(0x88451c,0,0,.27,.055,.055,.56);b(0x343448,0,0,.53,.17,.28,.15);b(0xa6a6b0,0,-.14,.53,.18,.04,.16)});
-    const strikePoint=new THREE.Vector3();
-    const sparks=new THREE.Sprite(halo);anvil.add(sparks);sparks.visible=false;sparks.position.set(0,1,.05);
+    const tool=W(new THREE.Group()),tongs=W(new THREE.Group());
+    tool.name='SmithHammer';tongs.name='SmithTongs';tool.visible=tongs.visible=false;
+    const reach=.43,face=.14,hit=.943;
+    bake(tool,0,0,0,(o,b,shape)=>{
+      const shaft=(r,h,c,z)=>shape(new THREE.CylinderGeometry(r,r,h,12),c,0,0,z,1,1,1,Math.PI/2);
+      shaft(.026,.565,0x965329,.165);shaft(.031,.215,0x46241d,-.008);
+      for(let i=-3;i<=3;i++)shaft(.032,.009,0x71442b,.03*i);
+      for(const z of [-.117,.106,.346,.46])shaft(.033,.023,0xb88945,z);
+      b(0x353544,0,0,reach,.141,.15,.13);
+      for(const s of [-1,1]){
+        b(0x575868,0,s*.094,reach,.112,.05,.101);
+        b(0xb1aeb3,0,s*(face-.014),reach,.14,.028,.128);
+        o(0xc99049,s*.071,0,reach,.008,.024,.024);
+      }
+    });
+    bake(tongs,0,0,0,(o,b)=>{
+      for(const side of [-1,1]){
+        b(0x35303b,0,side*.018,.121,.023,.019,.422,side*.086);
+        b(0x605965,0,-side*.018,.405,.024,.018,.16,side*.239);
+        b(0x6a5a54,0,-side*.034,.482,.043,.028,.071);
+      }
+      o(0xa78854,0,0,.33,.022,.025,.025);
+    });
+    const sparks=new THREE.Sprite(halo);anvil.add(sparks);sparks.visible=false;sparks.position.set(-.13,.963,-.025);
+    const count=isMobile?6:14,embers=track(new THREE.BufferGeometry());
+    const pos=new THREE.Float32BufferAttribute(new Float32Array(count*3),3);embers.setAttribute('position',pos);
+    const burst=new THREE.Points(embers,track(new THREE.PointsMaterial({color:0xffbc53,size:.026,depthWrite:false,transparent:true,blending:THREE.AdditiveBlending})));
+    burst.frustumCulled=burst.visible=false;anvil.add(burst);
+    // Solve in the shoulder parent's space so non-uniform rig scale is harmless.
+    const elbow=new THREE.Vector3(),end=new THREE.Vector3(),axis=new THREE.Vector3(),pole=new THREE.Vector3();
+    const from=new THREE.Vector3(),to=new THREE.Vector3(),grip=new THREE.Vector3(),turn=new THREE.Quaternion();
+    function reachGrip(arm,forearm,hand,side){
+      const space=arm.parent,root=arm.position;
+      elbow.copy(forearm.position).applyQuaternion(arm.quaternion).add(root);
+      space.worldToLocal(hand.getWorldPosition(end));
+      const a=root.distanceTo(elbow),b=elbow.distanceTo(end);
+      space.worldToLocal(axis.copy(grip)).sub(root);
+      const d=THREE.MathUtils.clamp(axis.length(),Math.abs(a-b)+.0001,a+b-.0001);
+      const mid=(a*a+d*d-b*b)/(2*d);
+      axis.normalize();
+      pole.set(.72*side,-1,-.85);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+      to.copy(axis).multiplyScalar(mid).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-mid*mid)));
+      from.copy(elbow).sub(root);
+      arm.quaternion.premultiply(turn.setFromUnitVectors(from.normalize(),to.normalize()));
+      arm.worldToLocal(hand.getWorldPosition(from)).sub(forearm.position);
+      arm.worldToLocal(to.copy(grip)).sub(forearm.position);
+      forearm.quaternion.premultiply(turn.setFromUnitVectors(from.normalize(),to.normalize()));
+    }
+    function hammer(bones){
+      const [, ,right,left,fist,foreR,foreL,palm,back,head]=bones;
+      // Wind-up, accelerating downstroke, a short rebound, then settle.
+      const t=life.clock%1.46,age=t-1.08;
+      const lift=t<.76?.5-.5*Math.cos(t*Math.PI/.76):age<0?1-((t-.76)/.32)**2:
+        age<.19?.089*Math.sin(age*Math.PI/.19)*(1-age/.19):0;
+      back.rotateX(.255-.18*lift);back.rotateY(-.057+.117*lift);
+      head.rotateX(.205+.098*lift);
+      anvil.localToWorld(grip.set(-.13-.132*lift,hit+face+.606*lift,-.025-reach-.127*lift));
+      reachGrip(right,foreR,fist,-1);
+      fist.getWorldPosition(tool.position);
+      tool.rotation.set(-1.32*lift,anvil.rotation.y,0,'YXZ');
+      anvil.localToWorld(grip.set(.213,1.131,-.463));
+      reachGrip(left,foreL,palm,1);
+      palm.getWorldPosition(tongs.position);
+      tongs.lookAt(anvil.localToWorld(grip.set(.213,.92,-.025)));
+      tool.visible=tongs.visible=true;
+      sparks.visible=age>=0&&age<.13;
+      if(sparks.visible)sparks.scale.setScalar(.85*(1-age/.13));
+      burst.visible=age>=0&&age<.31;
+      if(burst.visible){
+        burst.material.opacity=1-age/.31;
+        for(let i=0;i<count;i++){
+          const a=i*2.4,r=(.78+(i%5)*.24)*age;
+          pos.setXYZ(i,-.13+Math.sin(a)*r,.952+age*(1.71+(i%4)*.43-6.1*age),-.025+Math.cos(a)*r);
+        }
+        pos.needsUpdate=true;
+      }
+    }
     function walk(n,dest,dt){
       if(n.dest!==dest){
         n.dest=dest;n.path=null;n.wait=0;
       }
-      if(dist(n,dest)<(n===guard?1.05:dest===n.door ? .55:.18))return true;
+      if(dist(n,dest)<(n===guard?1.05:dest===n.door ? .55:n===smith?.09:.18))return true;
       if((n.wait-=dt)>0)return false;
       if(!n.path?.length){
         const prev=nav;if(!nav)navBuild();
@@ -3479,7 +3970,9 @@
     }
     const weather=makeVillageWeather(life);
     life.tick=function(dt){
-      if(!dt)return;if(LV.glade){lamps.visible=tool.visible=sparks.visible=false;return}
+      if(!dt)return;
+      tool.visible=tongs.visible=sparks.visible=burst.visible=false;
+      if(LV.glade){lamps.visible=false;return}
       const previous=life.clock;life.clock+=dt;journal.clock=life.clock;
       if(Math.floor(previous/15)!==Math.floor(life.clock/15))saveDirty=true;
       const hour=life.hour=(9+life.clock/25)%24;
@@ -3487,7 +3980,7 @@
       mixTarget=hour>=18?Math.min(1,(hour-18)/2):hour<7?Math.min(1,7-hour):0;
       weather(dt);
       lamps.visible=life.lit=hour>=18||hour<7;
-      life.smith=false;tool.visible=sparks.visible=false;
+      life.smith=false;
       for(const n of workers){
         n.stride=0;
         const sleep=n!==guard&&night&&S.prologueStage>=2&&firstSteps()?.[0]!==n.name;
@@ -3496,6 +3989,9 @@
         n.g.visible=!(arrived&&sleep);
         if(!n.g.visible)continue;
         if(arrived)n.g.rotation.y=n.rotation;
+        if(n===smith&&arrived&&!sleep){
+          n.x=bench.x;n.z=bench.z;n.y=baseY;n.g.position.set(n.x,n.y,n.z);
+        }
         if(n===guard){
           if(arrived&&(watch+=dt)>3){station=(station+1)%patrol.length;watch=0}
           if((n.cooldown=(n.cooldown||0)-dt)<=0){
@@ -3508,22 +4004,17 @@
         const rig=n.g.getObjectByName('Quaternius')||n.g.getObjectByName('resident-scout')||n.g.getObjectByName('resident-elder');
         if(!rig)continue;
         if(n.rig!==rig){
-          n.rig=rig;n.limbs=['thigh_r','thigh_l','upperarm_r','upperarm_l','hand_r'].map(id=>rig.getObjectByName(id));
+          const names=['thigh_r','thigh_l','upperarm_r','upperarm_l'];
+          if(n===smith)names.push('hand_r','lowerarm_r','lowerarm_l','hand_l','spine','head');
+          n.rig=rig;n.limbs=names.map(id=>rig.getObjectByName(id));
         }
         const bones=n.limbs;
-        n.pose=n.limbs.slice(0,4).map(b=>b?.quaternion.clone());
+        if(!n.stride&&n!==smith)continue;
+        n.pose=n.limbs.map(b=>b?.quaternion.clone());
         if(n.stride)for(let j=0;j<4;j++)bones[j]?.rotateX([.35,-.35,-.25,.25][j]*Math.sin(n.phase));
-        if(n===smith&&arrived&&!sleep&&hour>=7&&hour<19&&bones[4]){
+        if(n===smith&&arrived&&!sleep&&hour>=7&&hour<19&&bones.every(Boolean)){
           life.smith=true;
-          const lift=Math.pow(.5+.5*Math.cos(life.clock*4),1.6);
-          bones[2].rotateX(-.56-lift*.86);
-          tool.visible=true;tool.rotation.order='YXZ';tool.rotation.y=anvil.rotation.y;
-          bones[4].getWorldPosition(tool.position);
-          strikePoint.copy(anvil.position);strikePoint.y+=1.075;
-          tool.lookAt(strikePoint);
-          tool.rotation.x-=lift*1.35;
-          tool.scale.z=lerp(tool.position.distanceTo(strikePoint)/.53,1,lift);
-          sparks.visible=lift<.015;sparks.scale.setScalar(.78);
+          hammer(bones);
         }
       }
     };
@@ -3792,10 +4283,10 @@
       }
       b(slate,0,4,35,6,1,1.6);
     });
-    [['Герольд',-3,25.9,'scout','Бран'],['Гильдии',3,25.9,'elder','Элиан'],['Рынок',-6.5,28,'guest','Рада'],['Дом героя',8.15,30.48,'elder','Лев']].forEach(([name,dx,dz,role,id],town)=>{
+    [['Герольд',-3,25.9,'scout'],['Гильдии',3,25.9,'elder'],['Рынок',-6.5,28,'guest'],['Дом героя',8.15,30.48,'elder']].forEach(([name,dx,dz,role],town)=>{
       const g=W(new THREE.Group()),x=FIRE.x+dx,z=FIRE.z+dz,y=H(x,z);
       g.position.set(x,y+.028,z);g.rotation.y=Math.atan2(-dx,27-dz);g.userData.villager=true;
-      dressResident(g,role,id);
+      dressResident(g,role,name);
       const tag=document.createElement('div');tag.className='ctag';tag.style.color='#ffe2a1';$('floaters').append(tag);
       villageNpcs.push({g,x,y,z,name,kind:'citizen',town:town+1,tag});
     });
@@ -4043,7 +4534,10 @@
           var current=availableQuest(npc.name);
           if(!current||current[3]!==task[3]||!current[2])return;
           S.villageJournal[task[3]]=true;
-          if(task[3]==='petLesson')finishCompanion();
+          if(task[3]==='petLesson'){
+            if(P.depth===1&&!wild.length)buildPets();
+            finishCompanion();
+          }
           if(task[3]==='mira'&&LV.glade)trailStart(npc.g);
           S.gold+=task[4]||0;saveDirty=true;closeVillageTalk();refreshAll();saveGame();
           if(task[3]==='hunted'&&!S.villageJournal.eggQuest){toast('Первый дозор · +60 золота. Мира хочет рассказать тебе о драконе.');return}
@@ -5006,8 +5500,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var S = {
     hp: 100, mp: 50, maxHp: 100, maxMp: 50, level: 1, xp: 0, kills: 0, gold: 0, itemId: 0, sel: '',
     eq: { weapon: null, helm: null, armor: null, boots: null, ring: null, ring2: null, ring3: null, ring4: null, off: null, shoulders: null, gloves: null, pants: null, amulet: null },
-    tier: 0, path: null, look: 0, firstCrystal: false, firstOutpost: false, secondCrystal: false, thirdCrystal: false, fourthCrystal: false, fifthCrystal: false, sixthCrystal: false, barrierActivated: false, chapter2Stage: 0, grayFinds: [], grayCaseDone: false, warN: 0, mageN: 0, evo: 0, paused: false, cls: '', cls2: '', gen: 'm', clsDm: 1, rg: 0, blk: 0,
-    bag: [], stash: [], slotMax: 3, pets: [], petAct: -1, petTm: [], petChR: 10, petSel: -1, petTab: 0, ride: false, ach: {}, cnt: {}, invAuto: gearSettings(), pickOff: {}, bagMax: 50, setN: 0, setDmg: 0, dmgBonus: 0, armor: 0, spdB: 0, crit: 8, life: 0, xpB: 0, goldB: 0,
+    tier: 0, path: null, look: 0, firstCrystal: false, firstOutpost: false, secondCrystal: false, thirdCrystal: false, fourthCrystal: false, fifthCrystal: false, sixthCrystal: false, barrierActivated: false, chapter2Stage: 0, grayFinds: [], grayCaseDone: false, warN: 0, mageN: 0, evo: 0, paused: false, cls: '', cls2: '', gen: 'm', appearance: {}, clsDm: 1, rg: 0, blk: 0,
+    bag: [], stash: [], slotMax: 3, pets: [], petAct: -1, petTm: [], petCloak:false, petChR: 10, petSel: -1, petTab: 0, ride: false, ach: {}, cnt: {}, invAuto: gearSettings(), pickOff: {}, bagMax: 50, setN: 0, setDmg: 0, dmgBonus: 0, armor: 0, spdB: 0, crit: 8, life: 0, xpB: 0, goldB: 0,
     cd: [], cdMax: [], skills: {}, skT: {}, auto: {}, noAuto: {}, lockSk: {}, tele: { play: 0, deaths: 0, deathLog: [], chests: [0, 0, 0, 0, 0], skillUse: {}, killT: {}, levels: [], autoAll: 0, started: Date.now() }, autoM: false, opt: {}, bar: [], mightT: 0, mightK: 0, shield: 0, shieldT: 0, inv: 0, reviveF: 0, spin: null, regen: null, rage: 0, dead: false, deadT: 0, sinceHit: 99
   };
   function heroScale() { return 1 + 0.22 * S.tier; }
@@ -5392,7 +5886,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var previewStore=window.dawnProfile?.storeRun;
     saveDirty = false; if (pendingRebirth || (window.__noSave&&!previewStore) || !saveReady) return;
     try {
-      var d = { qi:S.qi,villageJournal:S.villageJournal, expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
+      var d = { qi:S.qi,villageJournal:S.villageJournal, expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petCloak:S.petCloak, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, appearance: S.appearance, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
       var previousRaw = newestProgress(SAVE_KEY), previous = null;
       try { previous = JSON.parse(previousRaw || 'null'); } catch (e) {}
       if (saveScore(previous) > 0) {
@@ -5461,7 +5955,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       else if (s.autoVer === 2) { S.autoM = false; }
       petLoad(s);
       S.path = s.path === 'warrior' || s.path === 'mage' ? s.path : null;
-      S.cls = CLSB[s.cls] ? s.cls : ''; S.cls2 = S.cls!=='monk' && s.cls2!=='monk' && CLSB[s.cls2] && s.cls2 !== 'wanderer' && s.cls2 !== S.cls ? s.cls2 : ''; S.gen = s.gen === 'f' ? 'f' : 'm'; S.hname = typeof s.hname === 'string' ? s.hname.replace(/[<>&"]/g, '').slice(0, 16) : '';
+      S.cls = CLSB[s.cls] ? s.cls : ''; S.cls2 = S.cls!=='monk' && s.cls2!=='monk' && CLSB[s.cls2] && s.cls2 !== 'wanderer' && s.cls2 !== S.cls ? s.cls2 : ''; S.gen = s.gen === 'f' ? 'f' : 'm'; S.appearance = validLook(s.appearance); S.hname = typeof s.hname === 'string' ? s.hname.replace(/[<>&"]/g, '').slice(0, 16) : '';
       derive(); S.hp = S.maxHp; S.mp = S.maxMp;
       if(isMonk()){for(const k of ['weapon','off'])if(monkForbidden(S.eq[k])){S.bag.push(S.eq[k]);S.eq[k]=null}derive();S.qi=Math.min(100,Math.max(0,Number.isFinite(s.qi)?s.qi:40));monkLearn(false)}
       saveReady = true; return Math.max(1, Math.min(100000, d.depth | 0));
@@ -6224,6 +6718,48 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
   }
   var lastBagMarkup;
+  // One cached portrait per equipment change, using the live rig and renderer.
+  let gearPortraitKey='',gearPortrait=null;
+  function refreshPortrait(){
+    if($('charPanel').hidden||!pm.children.length)return;
+    const dest=$('eqList').querySelector('canvas.heroArt');
+    if(!dest||dest.dataset.ready)return;
+    const rigged=usingWayfarer();
+    if(rigged&&!knightModel.visible||!rigged&&wantsWayfarer(S.path)&&!wayfarerFailed)return;
+    const key=JSON.stringify([S.gen,S.cls,S.path,S.look,S.tier,S.appearance,S.eq,rigged]);
+    if(gearPortraitKey!==key){
+      const w=dest.width,h=dest.height;
+      const board=new THREE.Scene(),cam=new THREE.OrthographicCamera(-.837,.837,1.116,-1.116,.01,20);
+      const light=new THREE.DirectionalLight(0xffefd7,1.28);
+      light.position.set(-2,4,4);
+      const rim=new THREE.DirectionalLight(0xffd294,1.5);rim.position.set(1,2,-2);
+      board.add(new THREE.HemisphereLight(0xfffaff,0xe0bda6,1.04),light,rim);
+      cam.position.set(.66,1.44,6);cam.lookAt(0,1.01,0);
+      const target=new THREE.WebGLRenderTarget(w,h,{encoding:renderer.outputEncoding});
+      const previous=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),bg=renderer.getClearColor(new THREE.Color());
+      const parent=pm.parent,visible=pm.visible,scale=pm.scale.clone(),pos=pm.position.clone();
+      let pose;
+      try{
+        board.add(pm);pm.visible=true;pm.position.set(0,0,0);pm.scale.set(Math.sign(scale.x),1,1);
+        if(rigged&&knightClips.idle_sword){
+          pose=new THREE.AnimationMixer(knightModel);
+          pose.clipAction(knightClips.idle_sword).play();pose.update(.24);
+        }
+        const pixels=new Uint8Array(w*h*4);
+        renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.clear();renderer.render(board,cam);
+        renderer.readRenderTargetPixels(target,0,0,w,h,pixels);
+        const pic=dest.getContext('2d').createImageData(w,h);
+        for(let y=0;y<h;y++)pic.data.set(pixels.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
+        gearPortrait=pic;gearPortraitKey=key;
+      }finally{
+        if(pose){pose.stopAllAction();pose.uncacheRoot(knightModel)}
+        parent.add(pm);pm.scale.copy(scale);pm.position.copy(pos);pm.visible=visible;pm.updateMatrixWorld(true);
+        renderer.setRenderTarget(previous);renderer.setClearColor(bg,alpha);target.dispose();
+      }
+    }
+    dest.getContext('2d').putImageData(gearPortrait,0,0);
+    dest.dataset.ready='1';dest.setAttribute('aria-label',className());
+  }
   function renderChar() {
     $('heroTitle').textContent = 'Инвентарь'; $('heroName').textContent = (S.hname ? S.hname + ' · ' : '') + className() + ' · уровень ' + S.level; $('goldHero').textContent = S.gold; $('bagCount').textContent = S.bag.length + ' / ' + S.bagMax;
     var lr = '';
@@ -6236,9 +6772,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var q = S.eq[s];
       return '<div class="slotbox ' + s + '" title="' + SLOTN[s] + '">' + (q ? cellHTML(q, 'e:' + s, false) : '<div class="cell empty">' + icon(slotOf(s), '#6f5438') + '</div>') + '<small>' + SLOTN[s] + '</small></div>';
     }
-    var currentGearKey = JSON.stringify(S.eq) + (S.sel.indexOf('e:') === 0 ? S.sel : '');
+    var currentGearKey = JSON.stringify([S.gen,S.cls,S.path,S.look,S.appearance,S.eq]) + (S.sel.indexOf('e:') === 0 ? S.sel : '');
     if (gearRenderKey !== currentGearKey) {
-    $('eqList').innerHTML = '<div class="equipTitle">Снаряжение</div><div class="gearBoard"><img class="heroArt" src="./assets/gear-v2.png" alt="Образ героя" draggable="false">' +
+    $('eqList').innerHTML = '<div class="equipTitle">Снаряжение</div><div class="gearBoard"><canvas class="heroArt" width="360" height="480" role="img"></canvas>' +
       ['helm','shoulders','armor','weapon','gloves','off','boots','pants'].map(eqSlot).join('') + '</div>' +
       '<div class="equipTitle jewelryTitle">Украшения</div><div class="jewelryBoard">' +
       ['amulet','ring','ring2','ring3','ring4'].map(eqSlot).join('') + '</div>';
@@ -6600,42 +7136,729 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   const heroStyles = {
     // fabric, trim, hair, skin, jaw, cheek, nose, hair length, beard
     monk:    [0xff7726,0x116c68,'',0x351b12,0xe7b28a,1.02,1.02,.92,0,0],
-    warrior: [0xbd3032,0xdfb57b,'Buzzed',0x572a18,0xc38968,1.17,1.06,1.11,.58,.68],
+    warrior: [0xbd3032,0xdfb57b,'Buzzed',0x593320,0xf3c3a0,.957,.995,1.02,.58,0],
     mage:    [0x6251dd,0x86cfff,'Long',0xd9d3e6,0xf5dfd9,.84,.96,1.18,1.22,1.18],
     archer:  [0x32945d,0xe1b464,'SimpleParted',0xcb702e,0xffd5b5,.91,1,.88,.86,0],
-    rogue:   [0x472953,0x9581af,'Long',0x25172e,0xb97f63,.83,.94,1.06,.48,0],
+    rogue:   [0x472953,0x9581af,'SimpleParted',0x261827,0xd19373,.955,.986,1.012,.48,0],
     priest:  [0xffeed3,0xffbf48,'SimpleParted',0xffd484,0xffede1,.94,.98,.98,1.06,.92],
-    guardian:[0x285995,0xeaad48,'Buzzed',0x282222,0x99624d,1.12,1.09,1.19,.71,1.1],
-    wanderer:[0x258488,0xb9814c,'Long',0x79301c,0xedc4ac,1,1,1,1,0]
+    guardian:[0x285995,0xeaad48,'SimpleParted',0x302728,0xe3ab86,1.09,1.035,1.06,.71,1.02],
+    wanderer:[0x258488,0xb9814c,'Long',0x44291d,0xf2bd94,1.018,1.004,1.035,1,0]
   };
+  const lookLists={
+    face:['По классу','Мягкие черты','Точёные скулы','Строгие черты','Узкое лицо'],
+    cut:['По классу','С пробором','До плеч','Короткая','Без волос'],
+    locks:['По классу','Высокий хвост','Коса','Волны','Каре','На одно плечо'],
+    beard:['По классу','Без бороды','Короткая','Густая'],
+    suit:['По классу','Лесной дозор','Мантия рассвета','Королевская гвардия'],
+    dye:[0,0x236f67,0x962939,0x233d83,0x6a4289,0xc58237,0x43434d],
+    color:[0,0x21191c,0x643321,0xbb4925,0xe6b660,0xd4d7e3,0x503456],
+    tone:[0,0xffe6d5,0xffcba6,0xe1a27f,0xc58563,0x975e49,0x724532]
+  };
+  const swatchNames={
+    dye:['По классу','Нефрит','Гранат','Сапфир','Аметист','Янтарь','Графит'],
+    color:['По классу','Вороной','Каштан','Медь','Золото','Серебро','Слива'],
+    tone:['По классу','Фарфор','Персик','Мёд','Бронза','Орех','Кофе']
+  };
+  function validLook(data){
+    const out={};
+    for(const [key,list] of Object.entries(lookLists)){
+      const n=data?.[key];
+      out[key]=Number.isInteger(n)&&n>=0&&n<list.length?n:0;
+    }
+    return out;
+  }
   const wardrobeSources = new Map();
   function costumeSource(file){
     if(!wardrobeSources.has(file)) wardrobeSources.set(file,new THREE.GLTFLoader().loadAsync('./assets/'+file).catch(e=>{wardrobeSources.delete(file);throw e}));
     return wardrobeSources.get(file);
   }
-  let outfitTicket=0, removeOutfit=()=>{};
-  function dressHero(frame){
-    const cls=heroStyles[S.cls]?S.cls:'wanderer', female=S.gen==='f', ticket=++outfitTicket;
-    removeOutfit(); removeOutfit=()=>{};
+  // Relax the nasal tip and chin on the original mesh once. Vertices on opposite
+  // sides of a UV seam share neighbours, but retain their own texture coordinates.
+  const softenedFaces=new WeakMap();
+  function softenPortrait(geometry){
+    if(softenedFaces.has(geometry))return softenedFaces.get(geometry);
+    const result=relaxFace(geometry,v=>{
+      const nose=(1-sstep(.012,.029,Math.abs(v.x)))*sstep(.066,.079,v.y)*(1-sstep(.091,.118,v.y))*sstep(.067,.091,v.z);
+      const jaw=(1-sstep(.021,.043,v.y))*sstep(.014,.059,v.z);
+      return .51*nose+.29*jaw+.21*sstep(.025,.056,Math.abs(v.x))*(1-sstep(.043,.092,v.y))*sstep(.006,.042,v.z);
+    });
+    softenedFaces.set(geometry,result);
+    return result;
+  }
+  function relaxFace(geometry,falloff){
+    const p=geometry.attributes.position,index=geometry.index.array;
+    const points=new Map(),vertices=[];
+    for(let i=0;i<p.count;i++){
+      const v=new THREE.Vector3().fromBufferAttribute(p,i);
+      const key=v.toArray().map(n=>Math.round(n*1e5)).join(',');
+      if(!points.has(key))points.set(key,{v,next:v.clone(),weight:falloff(v),near:new Set()});
+      vertices.push(points.get(key));
+    }
+    for(let i=0;i<index.length;i+=3){
+      const a=vertices[index[i]],b=vertices[index[i+1]],c=vertices[index[i+2]];
+      a.near.add(b).add(c);b.near.add(a).add(c);c.near.add(a).add(b);
+    }
+    const patch=[...points.values()].filter(o=>o.weight&&o.near.size);
+    for(let pass=0;pass<3;pass++){
+      for(const {v,next,weight,near} of patch){
+        next.set(0,0,0);
+        for(const n of near)next.add(n.v);
+        next.multiplyScalar(1/near.size).lerp(v,1-weight);
+      }
+      for(const o of patch)o.v.copy(o.next);
+    }
+    const result=p.clone();
+    vertices.forEach(({v},i)=>result.setXYZ(i,v.x,v.y,v.z));
+    return result;
+  }
+  // Rounded edges for the close-up portraits. Use shared normals across UV
+  // islands but interpolate the UVs on each side independently.
+  function portraitSurface(g){
+    smoothSeams(g);
+    if(isMobile)return;
+    const {position:p,normal:n}=g.attributes,idx=g.index.array;
+    const attrs=Object.keys(g.attributes).filter(k=>['position','color','uv'].includes(k));
+    const arrays=attrs.map(k=>Array.from(g.attributes[k].array)),out=[],cache=new Map();
+    const A=new THREE.Vector3(),B=new THREE.Vector3(),D=new THREE.Vector3(),N=new THREE.Vector3(),M=new THREE.Vector3();
+    function mid(a,b){
+      const k=Math.min(a,b)*p.count+Math.max(a,b);
+      if(cache.has(k))return cache.get(k);
+      const i=arrays[0].length/g.attributes[attrs[0]].itemSize;
+      A.fromBufferAttribute(p,a);B.fromBufferAttribute(p,b);
+      N.fromBufferAttribute(n,a);M.fromBufferAttribute(n,b);
+      D.subVectors(B,A);
+      const strength=.118*sstep(.22,.88,N.dot(M));
+      A.lerp(B,.5).addScaledVector(N,-D.dot(N)*strength).addScaledVector(M,D.dot(M)*strength);
+      for(let j=0;j<attrs.length;j++){
+        const key=attrs[j],attr=g.attributes[key],size=attr.itemSize;
+        if(key==='position')arrays[j].push(A.x,A.y,A.z);
+        else for(let h=0;h<size;h++)arrays[j].push((attr.array[a*size+h]+attr.array[b*size+h])*.5);
+      }
+      cache.set(k,i);return i;
+    }
+    for(let i=0;i<idx.length;i+=3){
+      const a=idx[i],b=idx[i+1],c=idx[i+2],x=mid(a,b),y=mid(b,c),z=mid(c,a);
+      out.push(a,x,z,x,b,y,z,y,c,x,y,z);
+    }
+    attrs.forEach((key,i)=>g.setAttribute(key,new THREE.Float32BufferAttribute(arrays[i],g.attributes[key].itemSize)));
+    g.deleteAttribute('normal');g.deleteAttribute('tangent');
+    g.setIndex(out);g.computeVertexNormals();smoothSeams(g);g.computeBoundingSphere();
+  }
+  // Masks are in the local coordinates of the head, so they follow the pose.
+  function portraitSkin(mat,freckles=0){
+    mat.roughness=.83;mat.metalness=0;
+    mat.customProgramCacheKey=()=>'portraitComplexion';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.freckleWeight={value:freckles};
+      shader.vertexShader='varying vec3 skinSpot;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n skinSpot=position;');
+      shader.fragmentShader='varying vec3 skinSpot;uniform float freckleWeight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        vec2 facePoint=vec2(abs(skinSpot.x),skinSpot.y);
+        float mask=smoothstep(.03,.065,skinSpot.z);
+        vec2 cheekCoord=(facePoint-vec2(.047,.094))*vec2(34.,52.);
+        float cheekTint=exp(-dot(cheekCoord,cheekCoord))*mask;
+        vec2 socketCoord=(facePoint-vec2(.034,.138))*vec2(37.,95.);
+        float socket=exp(-dot(socketCoord,socketCoord))*mask;
+        diffuseColor.rgb*=vec3(1.+.135*cheekTint,1.-.072*cheekTint,1.-.014*cheekTint);
+        diffuseColor.rgb*=1.-socket*vec3(.17,.28,.21);
+        if(freckleWeight>0. && mask>.05){
+          vec2 cell=skinSpot.xy*vec2(167.,179.);
+          vec3 noise=fract(floor(cell).xyx*vec3(.1031,.11369,.13787));
+          noise+=dot(noise,noise.yzx+19.19);
+          noise=fract((noise.xxy+noise.yzz)*noise.zyx);
+          float freckles=(1.-smoothstep(.056,.209,length(fract(cell)-.25-.5*noise.xy)))*smoothstep(.35,.8,noise.z);
+          float band=(skinSpot.y-.099)*83.;
+          diffuseColor.rgb*=1.-freckleWeight*vec3(.32,.54,.56)*freckles*exp(-band*band)*mask;
+        }
+      `);
+    };
+  }
+  // Geometry authored for the Wanderer. Local millimetres, relative to the head joint.
+  // The throat, underside of the jaw, cheeks and skull are one continuous surface.
+  function makeWandererHead(own,look,skin,hair){
+    const small=isMobile, pos=[],idx=[],rgb=[],uv=[];
+    const G=(x,w)=>Math.exp(-x*x/(w*w));
+    const {sin,cos,abs,sqrt,PI}=Math;
+    const [jaw,cheek,bridge,tilt]=[[0,0,1,0],[-2,1,.86,-1],[-3,2,1.08,1.5],[3,0,1.13,-1.5],[-4,-3,.96,.8]][look.face];
+    const bulk=[0,0,1,4][look.beard];
+    const skinColor=new THREE.Color(skin);
+    const hairColor=new THREE.Color(hair);
+    const warm=[skinColor.r*.779,skinColor.g*.58,skinColor.b*.46];
+    const complexion=(light,rose=0)=>[warm[0]*light*(1+.085*rose),warm[1]*light*(1-.23*rose),warm[2]*light*(1-.14*rose)];
+    function point(x,y,z,c,u=0,v=0){
+      pos.push(.001*x,.001*y,.001*z);rgb.push(...c);uv.push(u,v);
+    }
+    function grid(cols,rows,wrap,reverse,make){
+      const offset=pos.length/3,step=wrap?cols:cols+1;
+      for(let j=0;j<=rows;j++)for(let i=0;i<step;i++){
+        make(i/cols,j/rows,i,j);
+        if(!j||i===cols)continue;
+        const a=offset+(j-1)*step+i,b=offset+(j-1)*step+(i+1)%step;
+        if(reverse)idx.push(a,a+step,b,b,a+step,b+step);
+        else idx.push(a,b,a+step,b,b+step,a+step);
+      }
+    }
+    // Cubic sections: height at centre, half width, front, back, height
+    // gain at the jaw hinge, and fullness of the front plane.
+    const sections=[
+      [-106,54,30,-68,0,0],[-61,46,29,-60,0,0],[-31,42.6,30,-56,0,0],
+      [-13,42.1,33,-55,2,0],[-3,42.8,38,-55,5,0],[2,43.7,46,-56,8,0],
+      [4,44.7,56,-57,11,2],[5,46.2,66,-58,14,6],[8,48,76,-59,16,9],
+      [13,50,82,-60,17,12],[19,52,85,-62,16,14],[25,54,85,-64,14,15],
+      [32,56,84,-66,12,16],[40,57,85,-68,10,18],[48,58,87,-70,8,19],
+      [58,59.5,87,-72,6,21],[70,62,86,-76,3,22],[84,66,86,-83,1,25],
+      [99,70,86,-92,0,28],[110,71,86.5,-98,0,29],[123,71,88,-102,0,31],
+      [138,71,91,-104,0,32],[151,72,93,-103,0,32],[169,72,91,-100,0,30],
+      [186,69,85,-94,0,27],[202,62,73,-80,0,22],[216,50,56,-66,0,14],
+      [226,32,34,-47,0,7],[231,15,12,-27,0,1],[232,.1,-7.9,-8.1,0,0]
+    ];
+    function section(i,t){
+      const a=sections[Math.max(i-1,0)],b=sections[i],c=sections[i+1],d=sections[Math.min(i+2,sections.length-1)];
+      const row=b.map((v,k)=>v+.5*t*(c[k]-a[k]+t*(2*a[k]-5*v+4*c[k]-d[k]+t*(3*(v-c[k])+d[k]-a[k]))));
+      const y=row[0];
+      row[1]+=jaw*G(y-29,36)+cheek*G(y-93,29)+bulk*.5*G(y-16,25);
+      row[2]+=bulk*.8*G(y-15,23);
+      row[0]-=bulk*G(y-4,17);
+      return row;
+    }
+    function depth(row,c){
+      const f=row[2],b=row[3];
+      return (f+b)*.5+(f-b)*.5*c+row[5]*c*(1-c*c)*sstep(-.8,.45,c);
+    }
+    // Continuous nose, malar pads, orbital rims, philtrum and closed lips.
+    function relief(x,y){
+      const u=abs(x),ey=y-119-tilt*(u-31)/19;
+      const lip=y-49-.0021*x*x-.94*G(u-8,5)-.031*x;
+      const ridge=G(u,10.9+.067*abs(y-96));
+      let d=bridge*(ridge*(17.3*G(y-96,29)+7*G(y-83,13)+7.4*G(y-79,7.2)-3.4*G(y-68,4))+
+        9.4*G(u-12.6,5.3)*G(y-77,6.4)-2.4*G(u-8.6,3.8)*G(y-72,2.4));
+      d+=7.4*G(u-32,26)*G(ey-15,10)-9*G(u-34,22)*G(ey-3,10)
+        +5*G(u-46,18)*G(y-99,14)-3.8*G(u-48,16)*G(y-68,18);
+      d+=4.1*G(u,29)*G(y-49,18)+1.4*G(u-4.5,3.5)*G(y-61,8)
+        -2.7*G(u-27,5)*G(lip,6)+(4.3*G(lip-3,4)+5*G(lip+4,4.7)-1.7*G(lip,1.7))*G(u,24)
+        -1.75*G(u,18)*G(y-35,3.8)+2*G(u,19)*G(y-21,10);
+      return d;
+    }
+    const rows=[];
+    for(let i=0;i<sections.length-1;i++){
+      const n=i<4?2:i<13?(small?1:2):i<23?(small?4:6):(small?2:3);
+      for(let j=0;j<n;j++)rows.push(section(i,j/n));
+    }
+    rows.push(section(sections.length-2,1));
+    const cols=small?64:92;
+    grid(cols,rows.length-1,true,false,(f,t,i,j)=>{
+      const row=rows[j],b=(f-.5)*2*PI,a=b-.49*sin(b)-.08*sin(2*b);
+      const c=cos(a),x=row[1]*sin(a),u=abs(x),y=row[0]+row[4]*(1-Math.max(0,c)**2);
+      const front=sstep(.14,.66,c);
+      const z=depth(row,c)+front*relief(x,y);
+      const socket=G(u-35,26)*G(y-125,14);
+      const blush=G(u-45,24)*G(y-91,22);
+      const lipShadow=G(u,21)*G(y-35,6);
+      const neck=1-sstep(-28,65,y);
+      const light=.98-front*(.39*socket+.088*G(u-51,18)*G(y-66,24)+.21*lipShadow)
+        -.21*neck-.12*G(y-186,29)*(look.cut===4?0:1);
+      point(x,y,z,complexion(light,front*(.59*blush+.74*G(u,19)*G(y-81,15)+.37*socket)));
+    });
+    const apex=pos.length/3;
+    point(0,232,-8,complexion(.98));
+    for(let i=0;i<cols;i++)idx.push(apex-cols+i,apex-cols+(i+1)%cols,apex);
+    // A fitted hairline under the loose strands, continuous around the nape.
+    if(!look.cut||look.cut===3){
+      const samples=small?40:58,short=look.cut===3;
+      grid(samples,small?10:13,true,false,(u,v)=>{
+        const a=u*2*PI,c=cos(a);
+        const line=short?60+78*sstep(-.83,0,c)-30*G(c-.21,.124)+51*sstep(.28,.65,c)-5*G(sin(a),.28)
+          :41+72*sstep(-1,0,c)+69*sstep(.06,.68,c)+5*sin(4*a+.6);
+        const start=rows.findIndex(r=>r[0]>=line)-1;
+        const step=start+(line-rows[start][0])/(rows[start+1][0]-rows[start][0]);
+        const t=lerp(step,rows.length-1,v),i=Math.min(Math.floor(t),rows.length-2);
+        const row=rows[i].map((x,k)=>lerp(x,rows[i+1][k],t-i));
+        const l=short?.65+.28*sstep(0,.45,v):.25+.19*sstep(0,.35,v)+.06*sin(22*a);
+        const pad=(short?1:2)+(short?3:6)*sstep(0,.21,v);
+        point((row[1]+pad)*sin(a),row[0]+pad*v,depth(row,c)+pad*c,[hairColor.r*l,hairColor.g*l,hairColor.b*l],short?-3:-2);
+      });
+    }
+    // Evaluate the same surface at a given height to seat lids and brows.
+    function baseZ(x,y){
+      let i=14;
+      while(i<sections.length-2&&sections[i+1][0]<y)i++;
+      let t=(y-sections[i][0])/(sections[i+1][0]-sections[i][0]);
+      const first=section(i,t);
+      t+=(y-first[0])/(sections[i+1][0]-sections[i][0]);
+      const row=section(i,t),c=sqrt(Math.max(0,1-(x/row[1])**2));
+      return depth(row,c)+relief(x,y)*sstep(.14,.66,c);
+    }
+    for(const side of [-1,1]){
+      // An almond-shaped cornea inset between sculpted upper and lower lids.
+      const eye=(u,v)=>{
+        const k=2*u-1,span=Math.max(0,1-k*k)**.86;
+        const x=side*(33+17.1*k);
+        const y=118.2+(1.9+tilt)*k+span*((v-.43)*9.8+.84*sin(PI*u*1.7));
+        const z=baseZ(x,y)+.95+span*(3.25-4.1*(v-.5)**2);
+        return [x,y,z,span];
+      };
+      const count=small?15:24;
+      grid(count,small?5:9,false,side<0,(u,v)=>{
+        const [x,y,z]=eye(.001+.998*u,v);
+        const shade=(.36+.35*sin(PI*v))*(.64+.36*sin(PI*u));
+        point(x,y,z,[shade,.94*shade,.87*shade],5+(x-32*side)/7.35,(y-119.9)/7.35);
+      });
+      for(const top of [0,1]){
+        grid(count,5,false,side!==(top?1:-1),(u,v)=>{
+          const [x,y,z,k]=eye(u,top);
+          const h=top?7.2:-6.2,yy=y+v*h*(.16+.84*k);
+          const crest=(top?1.7:1.05)*sin(v*PI*1.7);
+          const zz=lerp(z+.29,baseZ(x,yy)-.84,v)+k*crest;
+          const weight=top?[.085,.29,.71,.67,.29,.54]:[.32,.68,.81,.77,.71,.75];
+          point(x,yy,zz,complexion(weight[Math.round(v*5)],.53),-1);
+        });
+      }
+      // Full at the arch, taper at the temple.
+      grid(count,4,false,side<0,(u,v)=>{
+        const x=side*(11+49*u),thick=(1-.69*u*u)*Math.pow(Math.max(.003,sin(u*PI)),.18);
+        const y=130.6+8.7*u+2.6*G(u-.64,.27)-6.4*u**5+side*.88+(v-.5)*8.4*thick+.19*sin(34*u-3*v)+tilt*(u-.5);
+        const z=baseZ(x,y)+.53+1.5*sin(PI*v)*thick;
+        const shade=.39+.23*sin(PI*v)+.15*sin(PI*u)+.15*sin(69*u-3*v)+.38*G(u,.13);
+        point(x,y,z,[hairColor.r*shade,hairColor.g*shade,hairColor.b*shade],-2);
+      });
+      // Outer helix, concha and lobe wrap behind the tragus.
+      const shell=[[.02,3,.68],[.27,3.8,.66],[.46,6,.86],[.58,5.5,.79],[.69,4.7,.58],[.82,8.5,1],[.93,8,.95],[1,4.5,.82],[.96,-1,.69],[.63,-5,.68],[.02,-12,.6]];
+      grid(small?14:22,shell.length-1,true,side<0,(u,v,i,j)=>{
+        const [r,d,l]=shell[j],a=2*PI*u,h=r*sin(a),w=r*cos(a)*(1+.26*h);
+        const y=104.5+27*h,z=-1+16*w-6*h+4*(1-r);
+        const fold=G(h-.35*w-.14,.18)*G(w+.1,.44);
+        const x=67+9*h+h*h+d-5*w+2.7*fold+4*G(h+.21,.36)*G(w-.66,.24);
+        point(side*x,y,z,complexion(.21+.74*l+.12*fold,.59),-1);
+      });
+    }
+    // Ease the change of curvature at the angle of the mandible.
+    // Keep lips, nose and lids out of the smoothing region.
+    const blendEnd=rows.findIndex(row=>row[0]>=72)*cols;
+    const tmp=new Float32Array(blendEnd*3);
+    for(let pass=0;pass<(small?3:7);pass++){
+      for(let i=3*cols;i<blendEnd;i++){
+        const k=i*3;
+        const f=.4*sstep(-.036,.01,pos[k+1])*(1-sstep(.027,.071,pos[k+1]))*(1-sstep(.054,.081,pos[k+2]));
+        for(let l=k;l<k+3;l++)tmp[l]=pos[l]+f*(pos[l-cols*3]+pos[l+cols*3]-2*pos[l]);
+      }
+      for(let i=9*cols;i<tmp.length;i++)pos[i]=tmp[i];
+    }
+    const geo=own(new THREE.BufferGeometry());
+    for(const [key,data,size] of [['position',pos,3],['color',rgb,3],['uv',uv,2]])
+      geo.setAttribute(key,new THREE.Float32BufferAttribute(data,size));
+    geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
+    const mat=own(new THREE.MeshStandardMaterial({vertexColors:true,metalness:0,roughness:.86}));
+    paintWanderer(mat,hairColor,look.beard);
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.name='Hero_Wanderer';mesh.castShadow=!small;mesh.frustumCulled=false;
+    return mesh;
+  }
+  // One material for the sculpt. Local UV coordinates mark the eye
+  // patches and the brows, so the colour details stay attached during animation.
+  function paintWanderer(mat,hair,beard){
+    mat.customProgramCacheKey=()=>'wandererPortrait';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.hairTone={value:hair};
+      shader.uniforms.density={value:[.61,0,.76,.95][beard]};
+      shader.vertexShader='varying vec3 localFace; varying vec2 detail;\n'+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nlocalFace=position*1000.; detail=uv;');
+      shader.fragmentShader='varying vec3 localFace; varying vec2 detail; uniform vec3 hairTone; uniform float density;\n'+shader.fragmentShader
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec3 shine=vec3(0.);
+          float x=localFace.x,y=localFace.y,z=localFace.z,u=abs(x);
+          vec3 seed=fract(floor(vec3(x+.44*y+.3*z,.62*y,z-.22*y))*vec3(.1031,.103,.0973));
+          seed+=dot(seed,seed.yxz+33.33);
+          float grain=fract((seed.x+seed.y)*seed.z)-.5;
+          if(detail.x>1.){
+            vec2 p=detail-vec2(5.,0.);
+            float r=length(p);
+            vec3 iris=mix(vec3(.062,.12,.125),vec3(.22,.49,.43),(1.-smoothstep(-.74,.72,p.y)));
+            iris*=.86+.14*cos(atan(p.y,p.x)*31.+r*5.);
+            iris=mix(iris,vec3(.024,.022,.035),max(smoothstep(.72,.99,r),1.-smoothstep(.36,.51,r)));
+            diffuseColor.rgb=mix(diffuseColor.rgb,iris,1.-smoothstep(.96,1.08,r));
+            shine=vec3(1.,.98,.89)*(1.-smoothstep(.095,.245,length(p-vec2(-.28,.25))));
+            shine+=vec3(.13,.21,.23)*(1.-smoothstep(.045,.15,length(p-vec2(.34,-.32))));
+          }else if(detail.x< -1.5){
+            diffuseColor.rgb*=1.+grain*(detail.x< -2.5?.6:.38);
+          }else if(detail.x>-.5){
+            float front=smoothstep(42.,74.,z);
+            float line=y-49.-.0021*x*x-.031*x-.94*exp(-pow(abs(u-8.)/5.,2.));
+            float lip=(1.-smoothstep(21.,29.,u))*front;
+            float pout=lip*(1.-smoothstep(3.1,8.5,abs(line)+.008*u*u));
+            float slit=lip*(1.-smoothstep(.36,1.63,abs(line)));
+            float pit=length(vec2((u-9.8)*.21,(y-73.-.32*(u-9.6))*.59));
+            diffuseColor.rgb*=1.-vec3(.012,.39,.3)*pout;
+            diffuseColor.rgb+=vec3(.15,.06,.04)*pout*exp(-pow(abs(line+4.)*.52,2.));
+            diffuseColor.rgb*=1.-.33*front*exp(-pow(abs(y-72.)*.24,2.))*(1.-smoothstep(10.,19.,u));
+            diffuseColor.rgb*=1.-.69*max(slit,(1.-smoothstep(.24,1.34,pit))*front);
+            // Soft shadow below the eyelids, a touch of warmth at the cheek.
+            vec2 orbital=vec2((u-34.)/18.,(y-108.-.17*(u-34.))/3.7);
+            vec2 malar=vec2((u-48.)/14.,(y-91.)/15.);
+            float crease=exp(-dot(orbital,orbital));
+            float freckles=smoothstep(.33,.49,grain)*exp(-dot(malar,malar));
+            diffuseColor.rgb*=1.-front*(vec3(.16,.28,.21)*crease+vec3(.11,.2,.17)*freckles);
+            float side=smoothstep(37.,70.,u);
+            float edge=27.+.34*u+44.*side;
+            float chin=smoothstep(-7.,17.,y)*(1.-smoothstep(edge-17.,edge+19.,y))*smoothstep(1.,46.,z);
+            float moustache=(1.-smoothstep(1.7,8.,abs(y-61.+.31*u)))*smoothstep(-3.,8.,u)*(1.-smoothstep(19.,34.,u));
+            float goatee=1.-smoothstep(.25,1.,length(vec2(x/12.,(y-35.)/7.)));
+            float whiskers=max(chin,front*max(.76*moustache,.69*goatee))*(1.-pout);
+            float k=clamp(density*whiskers*(.98+.25*grain),0.,1.);
+            diffuseColor.rgb=mix(diffuseColor.rgb*(1.+.041*grain),hairTone*(.59+.25*grain),k);
+          }
+          totalEmissiveRadiance+=shine+.099*diffuseColor.rgb;
+        `).replace('#include <lights_fragment_end>',`
+          #include <lights_fragment_end>
+          float bounce=1.-smoothstep(-9.,62.,y);
+          reflectedLight.directDiffuse*=1.-bounce*.38;
+          reflectedLight.directSpecular*=.04;
+          reflectedLight.indirectSpecular*=.15;
+        `);
+    };
+  }
+  function combHair(mat,style='long'){
+    mat.roughness=.65;mat.metalness=0;
+    mat.customProgramCacheKey=()=>'portraitHair';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.hairMode={value:style==='buzz'?1:style==='beard'?2:style==='short'?3:0};
+      shader.vertexShader='varying vec3 hairPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hairPoint=position;');
+      shader.fragmentShader='varying vec3 hairPoint;uniform float hairMode;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        vec3 h=hairPoint;
+        float a=atan(h.x,h.z+.014);
+        float flow=a+.066*sin(32.*h.y+1.6*a)+.019*cos(77.*h.y-2.*a);
+        if(hairMode==3.)flow=atan(h.x+.044,h.y-.14)+.82*h.z;
+        if(hairMode==2.)flow=a+.075*sin(h.y*31.+4.*a);
+        float line=.094*cos(36.*flow)+.079*cos(127.*flow+sin(25.*flow))+.049*sin(218.*flow);
+        float shine=.5+.5*cos(68.*h.y+3.*flow+.9*cos(9.*flow));
+        float facet=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+        float glint=shine*shine*(.066+.069*line)+.099*facet*facet;
+        if(hairMode==1.){
+          vec3 dotCell=fract(floor(h*740.)*vec3(.1031,.11369,.13787));
+          dotCell+=dot(dotCell,dotCell.yzx+19.19);
+          line=.31*(fract((dotCell.x+dotCell.y)*dotCell.z)-.5);
+          glint*=.34;
+        }
+        diffuseColor.rgb=diffuseColor.rgb*(.97+line)+glint*(.08+sqrt(max(diffuseColor.rgb,vec3(0.))));
+      `);
+    };
+  }
+  // Anchor the limbal ring and catchlights in the eye atlas.
+  function heroEyes(mat,cls){
+    const hues={monk:[.63,.29,.094],wanderer:[.16,.33,.32],warrior:[.215,.409,.637],mage:[.59,.39,1.1],
+      archer:[.334,.59,.19],rogue:[.14,.55,.62],priest:[.81,.49,.175],guardian:[.23,.385,.56]};
+    mat.customProgramCacheKey=()=>'heroIris';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.irisHue={value:new THREE.Vector3(...hues[cls])};
+      shader.fragmentShader='uniform vec3 irisHue;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        vec2 uvEye=(vUv-.5)*9.64;
+        float r=length(uvEye),a=atan(uvEye.y,uvEye.x);
+        float ring=1.-smoothstep(.96,1.04,r);
+        float lines=.072*sin(41.*a+sin(7.*a))+.043*sin(69.*a+4.*r);
+        float beam=.41+.28*uvEye.y+.28*(1.-abs(2.*r-1.))+lines;
+        vec3 iris=irisHue*max(.07,beam)*(.26+.74*smoothstep(.0,.28,1.-r));
+        iris=mix(vec3(.016,.01,.021),iris,smoothstep(.36,.5,r));
+        float glint=1.-smoothstep(.085,.146,length(uvEye-vec2(-.18,-.25)));
+        glint+=.55*(1.-smoothstep(.024,.079,length(uvEye-vec2(.37,.33))));
+        iris+=glint*vec3(1.44,1.49,1.53);
+        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.02,1.09,1.14),iris,ring);
+      `);
+    };
+  }
+  // A continuous hairline swept towards the tie. All rings wrap around, so the
+  // parting has neither a split edge nor a separate normal on the other side.
+  function tiedHair(color,high){
+    const points=[],indices=[],tints=[];
+    const hair=new THREE.Color(color),gold=new THREE.Color(0xe9aa53);
+    const wrap=new THREE.Color(high?0x14625c:0x912820);
+    const focus=new THREE.Vector3(0,high?.69:.36,high?-.724:-.933).normalize();
+    const center=new THREE.Vector3(0,.136,-.012),radii=new THREE.Vector3(.088,.119,.115);
+    const root=focus.clone().multiply(radii).add(center);
+    function surface(rows,cols,fn){
+      const offset=points.length/3;
+      for(let j=0;j<=rows;j++)for(let i=0;i<cols;i++){
+        const [p,c,l]=fn(j/rows,i*2*Math.PI/cols);
+        points.push(p.x,p.y,p.z);tints.push(c.r*l,c.g*l,c.b*l);
+        if(!j)continue;
+        const a=offset+j*cols+i,b=offset+j*cols+(i+1)%cols;
+        indices.push(a-cols,b-cols,a,b-cols,b,a);
+      }
+    }
+    surface(20,120,(t,a)=>{
+      const u=Math.acos(Math.cos(a));
+      const height=.51+.034*Math.sin(6*a)-.39*sstep(.36,1.19,u)
+        -.23*Math.exp(-(((u-1.11)/.17)**2))-.99*sstep(1.69,2.77,u);
+      const dir=new THREE.Vector3(Math.sin(a)*Math.cos(height),Math.sin(height),Math.cos(a)*Math.cos(height));
+      const angle=dir.angleTo(focus),start=dir.clone().addScaledVector(focus,-Math.cos(angle)).normalize();
+      const p=focus.clone().multiplyScalar(Math.cos((1-t)*angle)).addScaledVector(start,Math.sin((1-t)*angle));
+      const ridge=.65*Math.cos(17*a+2*t)+.35*Math.cos(32*a-4*t);
+      const volume=.85+.177*sstep(0,.1,t)+.036*Math.sin(t*Math.PI)+.018*ridge*Math.sin(Math.PI*t);
+      p.multiply(radii).multiplyScalar(volume).add(center);
+      return [p,hair,(.91+.37*ridge+.15*Math.sin(47*a))*(.6+.4*sstep(0,.15,t))];
+    });
+    function sweep(path,rows,cols,profile){
+      const curve=new THREE.CatmullRomCurve3(path),frames=curve.computeFrenetFrames(rows,false),axis=curve.getSpacedPoints(rows);
+      surface(rows,cols,(t,a)=>{
+        const i=Math.round(t*rows),[rx,ry,c,l]=profile(t,a,i);
+        const p=axis[i].clone().addScaledVector(frames.normals[i],rx*Math.cos(a)).addScaledVector(frames.binormals[i],ry*Math.sin(a));
+        return [p,c,l];
+      });
+    }
+    const at=(d,x=0)=>root.clone().addScaledVector(focus,d).add(new THREE.Vector3(x,0,0));
+    // The tapered lock starts inside the crown, passes through the binding,
+    // then fans out with a slight sideways swing over the shoulder.
+    const swing=high?1:-1;
+    const tail=[at(-.024),at(.018),at(.053),new THREE.Vector3(.037*swing,root.y+.026,-.197),
+      new THREE.Vector3(.081*swing,.108,-.199),new THREE.Vector3(.125*swing,-.007,-.17),
+      new THREE.Vector3(.158*swing,-.112,-.124),new THREE.Vector3(.143*swing,-.205,-.098)];
+    sweep(tail,40,36,(t,a)=>{
+      const ridge=Math.cos(9*a+5*t)+.5*Math.sin(6*a-7*t);
+      const r=(.023+.026*sstep(.075,.32,t))*(1-.999*sstep(.51,1,t))*(1+.066*ridge);
+      return [r,r*.83,hair,.81+.3*ridge];
+    });
+    sweep([at(.004),at(.013),at(.026)],8,24,(t,a,i)=>{
+      const rim=i<2||i>6,r=.025+(rim?.0012:0);
+      return [r,r,rim?gold:wrap,1];
+    });
+    for(const side of [-1,1]){
+      const v=(x,y,z)=>new THREE.Vector3(side*x,y,z);
+      sweep([v(.046,.188,.037),v(.061,.175,.055),v(.073,.149,.063),
+        v(.077,.106,.061),v(.083,.067,.067),v(.089,.027,.075),v(.082,-.012,.085)],24,12,(t,a)=>{
+        const r=(.007-.0025*sstep(.29,.64,t))*(1-.99*sstep(.53,1,t));
+        return [r,r*.72,hair,.83+.27*Math.cos(3*a+3*t)];
+      });
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    return geo;
+  }
+  function browLine(x,y,strong=false){
+    const u=Math.abs(x),arch=Math.exp(-(((u-.043)/.018)**2));
+    return (strong?.144:.145)+.004*arch-.004*sstep(.05,.063,u)
+      +(y-.14)*(strong?.72:.58)*(1-.59*sstep(.041,.064,u));
+  }
+  // Swept ribbons in millimetres. One indexed mesh and one material per head,
+  // including the braid, wisps and layers on the crown.
+  function hairLayers(parent,own,color,draw,steps=isMobile?13:21){
+    const xyz=[],uv=[],tri=[],tint=[];
+    function lock(points,width,shade=1,depth=.5,plait=0){
+      const curve=new THREE.CatmullRomCurve3(points.map(([x,y,z])=>new THREE.Vector3(x*.001,y*.001,z*.001)));
+      const rows=plait?(isMobile?32:48):steps,cols=isMobile?6:9;
+      const path=curve.getSpacedPoints(rows),base=xyz.length/3,twist=base*.61;
+      let lateral=new THREE.Vector3(),normal=new THREE.Vector3();
+      for(let i=0;i<=rows;i++){
+        const t=i/rows,c=path[i],dir=curve.getTangentAt(t);
+        if(!i)lateral.set(-dir.y,dir.x,0);
+        lateral.addScaledVector(dir,-lateral.dot(dir)).normalize();
+        normal.crossVectors(lateral,dir).normalize();
+        const widthAt=width*.001*(.29+.79*sstep(0,.29,t))*(1-.996*sstep(plait?.69:.48,1,t));
+        const wave=plait+34*t;
+        if(plait){c.x+=.0105*Math.sin(wave)*(1-t**4);c.z+=.008*Math.cos(2*wave)*(1-t**4)}
+        for(let j=0;j<=cols;j++){
+          const a=Math.PI*2*j/cols,k=base+i*(cols+1)+j;
+          const ridge=Math.cos(5*a+2.35*t+twist),r=widthAt*(1+.047*ridge);
+          const x=r*Math.cos(a),y=r*depth*Math.sin(a);
+          xyz.push(c.x+x*lateral.x+y*normal.x,c.y+x*lateral.y+y*normal.y,c.z+x*lateral.z+y*normal.z);
+          uv.push(j/cols,t);
+          const l=shade*(.53+.47*sstep(0,.35,t))*(.96+.117*ridge-.23*t*t);
+          tint.push(l,l,l);
+          if(i&&j)tri.push(k-cols-2,k,k-cols-1,k-cols-2,k-1,k);
+        }
+      }
+    }
+    draw(lock);
+    if(!xyz.length)return;
+    const g=own(new THREE.BufferGeometry());
+    g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
+    g.setIndex(tri);g.computeVertexNormals();smoothSeams(g);
+    const mat=own(new THREE.MeshStandardMaterial({color,vertexColors:true,roughness:.65,side:THREE.DoubleSide}));
+    mat.customProgramCacheKey=()=>'layeredHair';
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec2 lockFlow;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lockFlow=uv;');
+      shader.fragmentShader='varying vec2 lockFlow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float t=lockFlow.y,a=lockFlow.x*6.283185+.13*t;
+        float fibre=.086*cos(19.*a)+.071*sin(36.*a+sin(7.*a))+.09*sin(11.*a+2.*t);
+        float glint=pow(.5+.5*cos(t*16.+.47*sin(3.*a)),5.);
+        diffuseColor.rgb=diffuseColor.rgb*(1.+fibre)+(.018+.057*glint)*(.06+sqrt(diffuseColor.rgb));
+      `);
+    };
+    const hair=new THREE.Mesh(g,mat);hair.name='HairLayers';parent.add(hair);
+    return hair;
+  }
+  function frameHair(parent,own,color,style,part,tied,short){
+    hairLayers(parent,own,color,lock=>{
+      for(const d of [-1,1]){
+        const place=pts=>pts.map(([x,y,z])=>[d*x,y,z]);
+        const major=(part<=0?1:-1)===d;
+        if(tied){
+          const high=style==='monk';
+          // Roll under the existing crown before emerging at the temples.
+          lock(place([[7,225,18],[28,215,56],[47,192,66],[66,166,55],[72,133,44],[75,109,33]]),high?8:10,.94);
+          lock(place([[40,193,52],[64,170,57],[73,140,58],[71,96,63],[77,65,84],[77,34,81],[74,d===1?22:14,68]]),3.7,1.08);
+          if(high&&d===1){
+            lock([[-28,220,43],[-4,211,69],[29,193,81],[59,176,77],[73,138,69],[76,82,74],[82,56,89]],7.2,1.05);
+          }else if(!high&&d===1){
+            lock([[38,224,43],[29,211,71],[5,193,87],[-32,180,90],[-63,155,75],[-76,117,63],[-70,84,66]],13,.88,.69);
+            lock([[28,208,63],[12,191,83],[-16,177,93],[-48,164,88],[-64,144,82],[-68,120,75]],5,.98);
+          }
+          continue;
+        }
+        const offset=1000*part*d;
+        const dip=major?({rogue:25,guardian:12,mage:14,archer:4,wanderer:19,priest:8}[style]||0):0;
+        lock(place([[offset,209,71],[offset*.66+16,208,101],[42+offset*.32,197-dip*.4,109],[66,176-dip,99],[79,142-dip,79],[81,104-dip,65],[77,73-dip,72]]),major?14:11,.99,.57);
+        lock(place([[offset*.9,209,78],[offset*.64+19,217,96],[46+offset*.22,210,104],[70,194,88],[86,162,63],[91,126,37]]),10,.87);
+        lock(place([[offset,201,80],[offset*.7+19,196-dip*.5,99],[42+offset*.33,188-dip,102],[65,170-dip,90],[75,145-dip,77],[73,124-dip,77]]),4,1.1);
+        const fall=style==='rogue'?(d<0?35:119):short?56:style==='mage'?246:style==='priest'?201:170;
+        const tip=fall>150?178:86;
+        const swing=style==='mage'?16:style==='wanderer'?10:5;
+        lock(place([[56,185,69],[80,158,76],[83,104,75],[89+swing,46,77],[103+swing,-fall*.4,tip*.66],[106,-fall*.85,tip],[116,-fall,tip-9]]),short?9:13,.82);
+        lock(place([[66,168,61],[74,118,80],[70,75,92],[76,43,93],[84,9,88],[81,-fall*.41,tip*.69]]),4,.89);
+        if(fall>150){
+          lock(place([[68,182,30],[93,127,37],[100,51,70],[136,-60,152],[120,-fall*.91,200],[154,-fall-18,185]]),15,.64);
+          lock(place([[83,141,47],[93,83,74],[101,34,98],[127,-41,137],[127,-fall*.65,186],[107,-fall*.89,194]]),5,.97);
+        }
+      }
+      if(style==='archer'||style==='priest'){
+        const s=style==='archer'?1:-1;
+        for(let i=0;i<3;i++)lock([[65*s,107,-48],[105*s,54,40],[129*s,6,136],[116*s,-110,195],[146*s,-227,202]],13,.63+i*.13,.91,1+i*2.094);
+      }
+    });
+  }
+  // Swept chestnut layers, deliberately asymmetric at the temples and nape.
+  function trailHair(head,own,hair){
+    return hairLayers(head,own,hair,lock=>{
+      for(let j=-3;j<=3;j++){
+        const x=16*j,k=Math.abs(j);
+        lock([[x*.54,210,47],[x*.87,240-3*k,7],[x,229-3*k,-54],[x*1.1,181,-100+6*k],
+          [x*1.17,128,-114+7*k],[x*1.2,79,-100+6*k],[x*1.04+14,31+3*k,-80+4*k]],15,.91-.07*k,.84);
+      }
+      for(const s of [-1,1]){
+        const curve=(a,...rest)=>lock(a.map(([x,y,z])=>[s*x,y,z]),...rest);
+        curve([[12,211,56],[39,235,24],[61,213,-31],[74,169,-72],[67,105,-85],[73,69,-78]],18,.84,.83);
+        curve([[29,210,64],[59,210,44],[83,182,5],[89,147,-38],[76,108,-67],[84,79,-75]],14,.8,.82);
+        curve([[51,181,-22],[70,159,-57],[80,118,-66],[70,74,-77],[78,36,-80]],14,.83,.88);
+        curve([[38,164,-56],[55,140,-92],[49,85,-97],[62,47,-78],[74,28,-76]],15,.79,.69);
+        curve([[60,158,-15],[76,138,-24],[82,103,-35],[75,59,-42],[84,22,-56]],13,.75,.73);
+        curve([[48,146,-34],[67,110,-56],[62,69,-65],[68,39,-46],[57,8,-51]],12,.65,.82);
+        curve([[41,152,-44],[57,102,-74],[50,66,-68],[59,24,-72],[45,1,-57]],11,.81);
+        curve([[41,194,44],[68,185,55],[77,155,40],[70,119,38],[77,83,28]],12,.8,.78);
+        curve([[43,196,57],[74,161,53],[70,133,44],[75,109,35],[69,89,29]],6,1.08,.67);
+        curve([[34,221,33],[64,211,18],[80,175,-14],[76,154,-49],[90,119,-65]],11,.94,.71);
+        curve([[43,201,-8],[74,188,-26],[86,152,-49],[81,126,-65],[94,101,-72]],6,.92,.72);
+      }
+      // The part sits off centre. Layer thin flyaways over the wider locks.
+      lock([[18,203,52],[8,235,41],[-19,241,6],[-46,223,-39],[-64,201,-59]],15,.87,.94);
+      lock([[26,192,60],[11,230,83],[-31,236,81],[-65,215,55],[-87,181,31],[-85,148,-3]],18,.99,.84);
+      lock([[26,199,62],[38,231,69],[63,220,54],[79,198,23],[91,171,-18]],12,1.07,.95);
+      lock([[19,209,59],[29,228,86],[51,212,98],[69,186,75],[80,163,57],[90,164,45]],14,.92,.78);
+      lock([[17,195,77],[36,215,97],[59,191,91],[65,161,76],[78,126,60]],12,1.07,.66);
+      lock([[18,190,83],[40,199,104],[53,178,99],[62,162,94],[66,133,79]],6,.92,.73);
+      lock([[40,189,72],[69,188,82],[81,167,55],[81,149,18],[91,132,-10]],9,.9,.79);
+      lock([[13,189,71],[-4,220,103],[-46,218,101],[-69,184,80],[-86,156,62],[-95,156,45]],15,1.07,.81);
+      lock([[13,198,75],[-13,212,106],[-35,192,111],[-55,174,99],[-61,141,85]],11,.98,.69);
+      lock([[13,193,78],[-3,213,101],[-6,195,111],[-18,169,109],[-41,148,98]],8.7,1.08,.78);
+      lock([[23,204,82],[11,217,101],[4,196,116],[11,174,111],[5,150,99]],5,.95,.77);
+      lock([[13,188,81],[29,187,102],[38,172,102],[37,155,99],[44,148,91]],3.6,.89,.73);
+      lock([[-19,201,87],[-36,192,110],[-49,178,109],[-63,166,96],[-76,136,68]],5,.91,.72);
+      lock([[-32,194,65],[-63,199,81],[-78,169,71],[-80,143,43],[-89,126,24]],9,.93,.87);
+      lock([[38,184,68],[52,201,101],[66,176,88],[74,158,58],[71,129,41]],6,.78,.72);
+      lock([[15,184,66],[2,202,96],[-23,181,101],[-41,175,97],[-54,159,86]],9,.75,.68);
+      if(!isMobile){
+        lock([[4,226,65],[-23,249,80],[-58,225,78],[-81,206,51],[-94,177,49]],4,1.11);
+        lock([[47,191,69],[73,207,72],[84,183,57],[87,173,29],[99,165,11]],3,1.28);
+        lock([[-13,222,72],[-36,233,97],[-68,211,92],[-79,177,78],[-96,173,56]],4,1.13);
+      }
+    },isMobile?8:14);
+  }
+  function styleCrown(parent,own,color,style,id){
+    if(!style||style==='Buzzed'&&id!=='warrior')return;
+    return hairLayers(parent,own,color,lock=>{
+      if(style==='Buzzed'){
+        // A short textured crop above the fade.
+        for(let i=-5;i<=5;i++){
+          const x=i*10,k=Math.abs(i);
+          lock([[x-12,203,18],[x-11,234-1.6*k,24],[x-6,237-2.8*k,43],
+            [x,225-3.1*k,61],[x+5,206-2*k,76-k*3],[x+8,188-1.8*k+3*Math.sin(i*2),83-4*k]],10,.78+.13*Math.cos(i),.84);
+        }
+      }else if(style==='Long'){
+        for(const d of [-1,1]){
+          const place=pts=>pts.map(([x,y,z])=>[x*d,y,z]);
+          lock(place([[-4,218,87],[18,220,104],[50,201,106],[76,166,93],[85,103,84],[77,45,103],[90,-9,91]]),13,.98);
+          lock(place([[-4,219,92],[16,208,109],[43,194,109],[65,162,95],[70,125,83]]),5,1.15);
+          lock(place([[57,197,72],[80,151,73],[83,99,70],[92,47,88],[86,23,106]]),6,.81);
+        }
+      }else{
+        const d=id==='rogue'||id==='Купец'?-1:1;
+        const drop=id==='rogue'?31:id==='archer'||id==='Герольд'?22:0;
+        const place=pts=>pts.map(([x,y,z])=>[x*d,y,z]);
+        lock(place([[-42,205,59],[-20,227,87],[15,233,91],[55,220,73],[79,191,41],[81,157,6]]),15,.92);
+        lock(place([[-37,201,68],[-17,214,89],[17,216,94],[54,205,81],[78,182,45],[81,162,33]]),11,1.05);
+        lock(place([[-23,203,65],[-41,215,77],[-65,205,71],[-78,175,48],[-72,144,36]]),10,.8);
+        if(drop){
+          lock(place([[-40,217,61],[-21,214,85],[8,207-drop*.23,89],[34,202-drop*.54,87],[55,193-drop*.88,76],[67,178-drop,63]]),10,.94);
+          lock(place([[-20,215,72],[-8,209,90],[18,209-drop*.39,95],[31,197-drop*.78,89],[32,187-drop,84]]),4.3,1.14);
+        }
+      }
+    });
+  }
+  const outfits=new WeakMap();
+  function dressHero(frame,profile=S){
+    const cls=Object.hasOwn(heroStyles,profile.cls)?profile.cls:'wanderer', female=profile.gen==='f', look=validLook(profile.appearance);
+    const signature=JSON.stringify([cls,profile.gen,look]);
+    const old=outfits.get(frame);
+    if(old?.signature===signature)return;
+    old?.dispose();
+    const entry={signature,dispose:()=>{}};
+    outfits.set(frame,entry);
+    const current=()=>outfits.get(frame)===entry;
+    const complete=(error=false)=>{
+      frame.visible=true;frame.userData.outfit=error?'error':cls+profile.gen;
+      if(frame===knightModel){
+        const art=$('eqList').querySelector('canvas.heroArt');if(art)delete art.dataset.ready;
+        $('cPending').hidden=true;gearPortraitKey='';
+        if(error)toast('Не удалось загрузить облик. Выбери его ещё раз.');
+      }
+    };
     frame.userData.plateRank=null;
-    if(!female&&cls==='wanderer')return;
-    const [fabric,trim,style,hair,skin,jaw,cheek,nose,length,beard]=heroStyles[cls];
-    const traveler=female&&cls==='wanderer';
-    const robes=['mage','priest','monk'].includes(cls);
-    const armored=['guardian','warrior'].includes(cls);
+    const trailCoat=!female&&cls==='wanderer'&&!look.suit;
+    frame.visible=false;
+    if(frame===knightModel)$('cPending').hidden=false;
+    const defaults=heroStyles[cls], suit=look.suit;
+    const robes=suit?suit===2:['mage','priest','monk'].includes(cls);
+    const armored=suit?suit===3:['guardian','warrior'].includes(cls);
+    const fabric=lookLists.dye[look.dye]||(trailCoat?0x2d7377:[defaults[0],0x277467,0xd37538,0x283e83][suit]);
+    const trim=[defaults[1],0xc49655,0xffcf73,0xffcc79][suit];
+    const hair=lookLists.color[look.color]||defaults[3],skin=lookLists.tone[look.tone]||defaults[4];
+    const traveller=!female&&cls==='wanderer';
+    const style=[traveller?'':defaults[2],'SimpleParted','Long',traveller?'':'Buzzed',''][look.cut];
+    const beard=!traveller&&[defaults[9],0,.76,1.08][look.beard];
+    const [jaw,cheek,nose]=[defaults.slice(5,8),[.9,1,.89],[.86,1.04,1.08],[1.13,1.02,1.13],[.88,.93,1]][look.face];
+    frame.scale.x=frame.scale.y*(female?.924:armored?1.044:1);
+    frame.scale.z=frame.scale.y*(female?.955:1);
     const base=frame.children[0], skinMesh=base.getObjectByName('Skin');
     const head=base.getObjectByName('head'), spine=base.getObjectByName('spine');
     const items=[],resources=new Set(),hidden=[];
     function own(obj){resources.add(obj);return obj}
     function add(parent,o){parent.add(o);items.push(o);return o}
-    removeOutfit=()=>{items.forEach(o=>o.parent?.remove(o));hidden.forEach(o=>o.visible=true);resources.forEach(o=>o.dispose())};
+    entry.dispose=()=>{frame.scale.x=frame.scale.z=frame.scale.y;items.forEach(o=>o.parent?.remove(o));hidden.forEach(o=>o.visible=true);resources.forEach(o=>o.dispose())};
     const body=robes?(female?'guest.glb':'elder.glb'):'scout.glb';
-    Promise.all([costumeSource(body),costumeSource(female?'residents/traveler.gltf':'residents/Heads.gltf')]).then(([clothes,portrait])=>{
-      if(ticket!==outfitTicket)return;
+    const headFile=female?'residents/traveler.gltf':'residents/Heads.gltf';
+    // The Wanderer only needs the shared portrait file for optional hairstyles.
+    const headAsset=traveller&&!style?null:costumeSource(headFile);
+    Promise.all([costumeSource(body),headAsset]).then(([clothes,portrait])=>{
+      if(!current())return;
       const originals=base.children.filter(o=>o.isMesh&&o!==knightSword);
-      function sculpt(m,fn){
+      function sculpt(m,fn,source){
         const g=m.geometry=own(m.geometry.clone()),p=g.attributes.position;
-        for(let i=0;i<p.count;i++)p.setXYZ(i,...fn(p.getX(i),p.getY(i),p.getZ(i)));
+        const input=source||p;
+        for(let i=0;i<p.count;i++)p.setXYZ(i,...fn(input.getX(i),input.getY(i),input.getZ(i)));
         g.computeVertexNormals();g.computeBoundingSphere();
       }
       function part(src,tint){
@@ -6646,102 +7869,114 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         m.castShadow=!isMobile;m.frustumCulled=false;
         return add(m.isSkinnedMesh?skinMesh.parent:head,m);
       }
-      const dyes={Robe:fabric,Cloak:fabric,Cloth:trim,Leather:0xfad9bc,Plate:armored?trim:0x9b8064,Skin:skin};
+      const dyes={Robe:fabric,Cloak:fabric,Cloth:look.dye||suit?fabric:trim,
+        Leather:suit===1?0xc99a74:suit===3?0x969da8:0xfad9bc,Plate:armored?trim:0x9b8064,Skin:skin};
       clothes.scene.traverse(src=>{
         if(!src.isMesh||!dyes[src.name])return;
         const m=part(src,dyes[src.name]);
-        if(female&&!robes&&['Leather','Cloth'].includes(src.name)){
-          m.geometry=own(src.geometry.clone());retainResidentParts(m,b=>b!==1);
+        if(cls==='monk'&&src.name==='Skin'){
+          m.geometry=own(src.geometry.clone());
+          mirrorHand(m.geometry,true);
+        }
+        if(!robes&&['Leather','Cloth','Plate'].includes(src.name)){
+          m.geometry=own(src.geometry.clone());
+          retainResidentParts(m,(b,i)=>src.name==='Plate'?b!==0||m.geometry.attributes.position.getY(i)<1.56:b!==1);
         }
         if(robes&&['Cloth','Leather','Plate'].includes(src.name)){
           m.geometry=own(src.geometry.clone());
-          retainResidentParts(m,b=>b!==9);
+          retainResidentParts(m,b=>[11,12,17,18].includes(b));
         }
-        if(['Robe','Cloak','Cloth'].includes(src.name))m.material.color.multiplyScalar(cls==='priest'?3.2:1.75);
-        if(female&&cls==='priest'&&src.name==='Robe'){
-          m.material.onBeforeCompile=shader=>{
-            shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-              float ivory=dot(diffuseColor.rgb,vec3(.69,.24,.07));
-              diffuseColor.rgb=vec3(1.,.945,.81)*ivory;`);
-          };
+        if(src.name==='Robe'){
+          m.geometry=own(src.geometry.clone());
+          drapeRobe(m,female?0:1,{slim:female,trim,martial:cls==='monk'});
         }
-        if(female&&robes)sculpt(m,(x,y,z)=>{
-          const waist=gaussMonk(y,1.12,.236),skirt=gaussMonk(y,.50,.39);
-          function gaussMonk(t,mid,w){return Math.exp(-(((t-mid)/w)**2))}
-          const taper=((cls==="monk"?.19:.16)*waist+.105*skirt+.085*gaussMonk(y,1.41,.17))*(y<.93?1:1-Math.min(1,Math.max(0,(Math.abs(x)-.228)/.10)));
-          return [x*(1-taper),y,z*(1-taper*.63)];
-        });
-        if(female&&src.name==='Robe'){
-          const idx=m.geometry.attributes.skinIndex;
-          // Contract each sleeve about its own centreline in bind pose.
-          const bins=new Map(),p=m.geometry.attributes.position;
-          function bucket(i){
-            const joint=idx.getX(i);
-            return [6,7,8,13,14].includes(joint)?joint*100+Math.floor(p.getY(i)*16):0;
-          }
-          for(let i=0;i<p.count;i++){
-            const id=bucket(i);if(!id)continue;
-            const row=bins.get(id)||[0,0,0];row[0]+=p.getX(i);row[1]+=p.getZ(i);row[2]++;bins.set(id,row);
-          }
-          for(let i=0;i<p.count;i++){
-            const row=bins.get(bucket(i));if(!row)continue;
-            p.setX(i,p.getX(i)*.83+.17*row[0]/row[2]);p.setZ(i,p.getZ(i)*.83+.17*row[1]/row[2]);
-          }
-          m.geometry.computeVertexNormals();
-        }
+        if(['Cloak','Cloth'].includes(src.name))m.material.color.multiplyScalar(1.75);
+        if(src.name==='Cloak')sculpt(m,tuckCape);
         if(female&&!robes)sculpt(m,(x,y,z)=>{
           const waist=Math.exp(-((y-1.11)**2)/.024)*Math.max(0,1-Math.abs(x)/.34);
           const seam=Math.exp(-((y-1.42)**2)/.018);
-          return [x*(1-.285*waist-.058*seam),y,z*(1-.14*waist)];
+          return [x*(1-.33*waist-.08*seam),y,z*(1-.19*waist)];
         });
       });
       const gauss=(v,w)=>Math.exp(-((v/w)**2));
-      if(female){
-        // Hair, skin, jaw, cheekbones, face height, bridge, eye tilt.
-        const [locks,tone,chin,brow,tall,bridge,tilt]={
-          wanderer:[0x592511,0xffe3ce,1,1,1,1,0],
-          monk:[0x1e1413,0xfcc398,.92,1.05,.96,.91,.006],
-          warrior:[0x9d3115,0xf5c1a8,1.12,1.04,1.02,1.08,-.002],
-          mage:[0xd6d6ef,0xffe1e9,.85,.96,1.05,1.04,.004],
-          archer:[0xe2a447,0xf5d3b3,.89,1,.97,.94,.005],
-          rogue:[0x1a1225,0xbc8065,.95,.94,1.02,1.12,.008],
-          priest:[0xffcd6e,0xffebdc,.96,1.05,.955,.92,-.003],
-          guardian:[0x301b16,0x985e45,1.07,1.07,1.04,1.15,.001]
-        }[cls];
-        const short=cls==='monk'||cls==='guardian'||cls==='archer';
-        const portraitRoot=add(head,new THREE.Group());
-        portraitRoot.scale.set(1.035,1.055*tall,1.04);
-        if(!robes){
-
-        // Fitted scarf with a gathered hem, on the torso so the chin can turn.
-        const folds=[[.30,.209,.191],[.32,.228,.199],[.327,.229,.2],[.335,.221,.191],[.35,.215,.185],[.367,.184,.174],[.38,.175,.157],[.389,.146,.146],[.404,.141,.135],[.417,.123,.123],[.42,.067,.072]];
-        const pts=[],idx=[],colors=[];
-        folds.forEach(([y,x,z],j)=>{
-          for(let k=0;k<48;k++){
-            const a=k*Math.PI/24,c=Math.cos(a),r=Math.sin(a),i=j*48+k,t=j*48+(k+1)%48;
-            pts.push(x*r,y-.043*Math.max(0,c)**4*(1-j/10)+.009*Math.sin(a*3+j*.33),z*c+.012);
-            const color=new THREE.Color(j===2?0xb18747:traveler?0x155051:fabric).multiplyScalar([.48,.9,1,.62,1,.81,1,.68,1,.95,.45][j]);
-            colors.push(color.r,color.g,color.b);
-            if(j)idx.push(i-48,t-48,i,t-48,t,i);
+      // Fold the scarf behind the chin, following the shoulders.
+      if(!robes){
+        const profile=
+          [[.273,.212,.196,.39],[.303,.239,.21,.65],[.312,.241,.21,.9],[.32,.235,.201,.61],[.339,.222,.193,.81],[.354,.205,.18,.55],[.374,.182,.165,.86],[.384,.15,.142,.69],[.40,.126,.122,.92],[.404,.09,.09,.8],[.366,.026,.026,.31]];
+        const pts=[],idx=[],colors=[],cols=64;
+        const cloth=new THREE.Color(fabric).multiplyScalar(.48);
+        profile.forEach(([y,x,z,l],j)=>{
+          for(let k=0;k<cols;k++){
+            const a=k*Math.PI*2/cols,c=Math.cos(a),r=Math.sin(a),i=j*cols+k,t=j*cols+(k+1)%cols;
+            const fold=(1-j/12)*(.009*Math.sin(3*a+j*.36)+.004*Math.sin(8*a+j*.42));
+            const sag=.045*(1-j*.047)*Math.max(0,c)**3;
+            const wrap=trailCoat?.013*Math.sin(a+.7*j)*Math.max(0,c):0;
+            pts.push(x*r,y-sag+fold+wrap,z*c+.003);
+            const col=(j===2?new THREE.Color(trim):cloth.clone()).multiplyScalar(l*(.93+.065*Math.cos(8*a+j*.37)));
+            colors.push(col.r,col.g,col.b);
+            if(j)idx.push(i-cols,t-cols,i,t-cols,t,i);
           }
         });
         const geo=own(new THREE.BufferGeometry());
         geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
-        add(spine,new THREE.Mesh(geo,own(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide})))).scale.set(.96,1,.95);
+        const collar=add(spine,new THREE.Mesh(geo,own(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.89}))));
+        collar.name='FittedCollar';
+      }
+      if(female){
+        // Hair, skin, jaw, cheekbones, face height, bridge, eye tilt.
+        let [locks,tone,chin,brow,tall,bridge,tilt]={
+          wanderer:[0x592511,0xffe3ce,1.02,1.02,.985,.99,0],
+          monk:[0x1e1413,0xfcc398,.95,1.045,.956,.94,.004],
+          warrior:[0x9d3115,0xf5c1a8,1.13,1.05,1.015,1.08,-.002],
+          mage:[0xd6d6ef,0xffe1e9,.87,.94,1.04,1.07,.004],
+          archer:[0xe2a447,0xf5d3b3,.93,.99,.97,.91,.005],
+          rogue:[0x1a1225,0xbc8065,.92,.99,1.01,1.11,.008],
+          priest:[0xffcd6e,0xffebdc,1.025,1.06,.955,.92,-.003],
+          guardian:[0x301b16,0xe2af8d,1.06,.98,1.035,1.04,.001]
+        }[cls];
+        locks=lookLists.color[look.color]||locks;tone=lookLists.tone[look.tone]||tone;
+        if(look.face)[chin,brow,tall,bridge,tilt]=[null,[.93,1.015,.945,.88,.002],[.82,1.03,1.02,1.08,.007],[1.085,.99,1,1.12,-.003],[.89,.94,1.03,.96,.004]][look.face];
+        // Eyelid opening, brow arch and thickness, lip width and corner lift.
+        const [openness,archHeight,browWidth,lipWidth,lift]={
+          monk:    [.15,.003,.61,-.015,.0028],
+          wanderer:[.28,.006,.69,.10,.004],
+          warrior: [.04,.001,.79,.06,.0005],
+          mage:    [.24,.008,.53,-.075,.0015],
+          archer:  [.29,.005,.65,.14,.005],
+          rogue:   [.01,.007,.62,.045,.0028],
+          priest:  [.26,.004,.52,-.04,.0035],
+          guardian:[.08,.002,.82,.08,.0008]
+        }[cls];
+        const hairShape=[cls,'monk','archer','mage','guardian','rogue'][look.locks];
+        const tied=hairShape==='monk'||hairShape==='warrior';
+        const partShift={rogue:-.022,guardian:.017,mage:.004,priest:-.011,archer:.012,wanderer:-.006}[hairShape]||0;
+        const short=hairShape==='guardian'||hairShape==='archer';
+        const portraitRoot=add(head,new THREE.Group());
+        portraitRoot.scale.set(.987,.987*tall,.974);
+        portraitRoot.position.set(0,.001,.003);
+        if(tied){
+          const geo=own(tiedHair(locks,hairShape==='monk'));
+          const pony=new THREE.Mesh(geo,own(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65})));
+          combHair(pony.material);pony.name='Hero_TiedHair';pony.castShadow=!isMobile;add(portraitRoot,pony);
         }
-        portraitRoot.position.set(0,.006,.003);
         portrait.scene.traverse(src=>{
-          if(!src.isMesh)return;
+          if(!src.isMesh||(tied&&src.name==='Chestnut'))return;
           const hair=src.name==='Chestnut'||src.name==='Eyebrows';
-          const m=part(src,hair?(src.name==='Eyebrows'&&!traveler?0x39211b:locks):src.name==='Eyes'?0xffffff:tone);
+          const m=part(src,hair?(src.name==='Eyebrows'?new THREE.Color(locks).lerp(new THREE.Color(0x592f21),.55).multiplyScalar(.47).getHex():locks):src.name==='Eyes'?0xffffff:tone);
           portraitRoot.add(m);
           if(src.name==='Chestnut')sculpt(m,(x,y,z)=>{
+            // Join the two front sections along a curved part and keep the scalp covered.
+            const parting=gauss(x,.019)*gauss(y-.202,.021)*sstep(.044,.075,z);
+            const crest=sstep(.161,.237,y)*gauss(x,.062);
+            y+=.007*crest+(.192-4*x*x-y)*.63*parting*(1-sstep(.201,.217,y))-.003*sstep(-.004,.003,x)*parting;
+            z+=.003*parting;
+            x+=crest*partShift;
             const w=Math.min(1,Math.max(0,(.099-y)/.21)),front=Math.min(1,Math.max(0,(z-.005)*27));
-            if(short)return [x*(1-.18*w),y+.104*w,z-.053*w];
-            if(cls==='rogue')return [x+.013*gauss(y-.15,.063),y+w*(x<0?.101:.043),z+.04*w];
-            if(!traveler){
+            if(short)return [x*(1-.13*w),y+(hairShape==='guardian'?.034:.104)*w,z-.053*w];
+            if(hairShape==='rogue')return [x+.013*gauss(y-.15,.063),y+w*(x<0?.101:.043),z+.04*w];
+            if(hairShape!=='wanderer'){
               const wave=Math.sin(y*32+x*8);
-              return [x*(1+w*.36)+.022*wave*w,y-w*(cls==='mage'?.19:cls==='priest'?.125:.065),z+w*(front*.19-.026)];
+              return [x*(1+w*.36)+.022*wave*w,y-w*(hairShape==='mage'?.19:hairShape==='priest'?.125:.065),z+w*(front*.19-.026)];
             }
             return [x*(1+w*.21)+.014*Math.sin(y*31)*w,y-w*front*.113,z+w*(front*.169-.014)];
           });
@@ -6751,106 +7986,191 @@ var BAG_CAP = 300, STASH_MAX = 1000;
             const tint=[];
             sculpt(m,(x,y,z)=>{
               const u=Math.abs(x),front=Math.max(0,Math.min(1,z/.048));
-              const lower=gauss(y-.056,.046)*front;
-              const width=1+(brow-1)*.70+(.54*(chin-brow)-.068)*lower+.095*gauss(y-.032,.019)*front;
-              const eye=gauss(y-.127,.025)*gauss(u-.034,.03)*front;
-              const noseArea=gauss(x,.017)*gauss(y-.099,.032)*front;
-              const smile=gauss(u-.023,.012)*gauss(y-.068,.013)*front;
-              const cheeks=gauss(y-.102,.018)*gauss(u-.045,.022)*front;
-              const lip=gauss(y-.066,.010)*gauss(u,.024)*front;
-              const height=arch&&y>.135?.146+(y-.15)*.64+.004*gauss(u-.041,.015)+.003*gauss(u-.016,.014):y+.008*lower+.006*smile+.08*(y-.126)*eye;
-              const outer=gauss(y-.138,.033)*Math.min(1,u/.054)*front;
-              const depth=z+(arch?.002:0)+(.04*(bridge-1)-.003)*noseArea+.002*cheeks;
-              if(face)tint.push(1+.12*cheeks+.09*lip,1-.16*cheeks-.45*lip,1-.105*cheeks-.27*lip);
-              return [x*width+Math.sign(x)*(u-.033)*eye*.115,height+tilt*outer*.75,depth];
-            });
+              const lower=gauss(y-.047,.044)*front;
+              const jawWeight=sstep(.009,.038,u);
+              const width=1+((brow-1)*.8+(.55*(chin-brow)+.004)*lower)*jawWeight;
+              const round=gauss(y-.024,.04)*sstep(.019,.063,z);
+              const softness=gauss(y-.073,.047)*gauss(u-.045,.023)*front;
+              // Keep the eye adjustment away from the bridge. Raise the chin only
+              // once and taper off below the mouth to preserve the nasal profile.
+              const eye=gauss(y-.127,.025)*gauss(u-.034,.03)*sstep(.006,.022,u)*front;
+              const outer=gauss(y-.138,.033)*sstep(.009,.06,u)*front;
+              const noseArea=gauss(x,.02)*gauss(y-.095,.029)*front;
+              const tip=gauss(y-.086,.014)*gauss(x,.016)*front;
+              const smile=gauss(u-.024,.012)*gauss(y-.054,.015)*front;
+              const cheeks=gauss(y-.096,.021)*gauss(u-.045,.024)*front;
+              const lip=gauss(y-.054,.011)*gauss(u,.024)*front;
+              const mouth=gauss(y-.053,.018)*gauss(u,.038)*front;
+              const height=arch&&y>.135?.15+(y-.15)*(.72*browWidth)+.75*archHeight*gauss(u-.042,.017)+.0045*gauss(u-.016,.014):
+                y+.006*lower+.0055*round+(.0006+lift*.77)*smile+.002*tip+(openness+.085)*(y-.126)*eye-.085*(y-.054)*mouth;
+              const depth=z+(arch?.002:0)+.021*(bridge-1)*noseArea+.003*cheeks-.0035*lip-.003*tip+.002*softness;
+              if(face)tint.push(1+.06*cheeks+.08*lip,1-.088*cheeks-.48*lip,1-.044*cheeks-.25*lip);
+              const neck=(1-sstep(-.052,.033,y))*(1-sstep(.024,.052,z));
+              return [x*width*(1-.21*neck-.20*noseArea+lipWidth*mouth)+Math.sign(x)*(u-.033)*eye*.12,
+                height+tilt*outer*.75-.034*neck,depth+.018*neck+.012*gauss(y-.034,.039)*(1-sstep(-.072,-.02,z))];
+            },face?softenPortrait(src.geometry):null);
+            if(src.name==='Eyes')heroEyes(m.material,cls);
             if(face){
               m.geometry.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
-              m.material.vertexColors=true;m.material.roughness=.88;
-              // Share shading across UV seams without changing face UVs.
-              const normal=m.geometry.attributes.normal,pos=m.geometry.attributes.position;
-              const smooth=new Map(),vertices=[];
-              for(let i=0;i<pos.count;i++){
-                const v=new THREE.Vector3().fromBufferAttribute(pos,i);
-                const k=v.toArray().map(n=>Math.round(n*100000)).join(',');
-                if(!smooth.has(k))smooth.set(k,new THREE.Vector3());
-                vertices.push(smooth.get(k).add(v.fromBufferAttribute(normal,i)));
-              }
-              vertices.forEach((v,i)=>{v.normalize();normal.setXYZ(i,v.x,v.y,v.z)});
-
+              m.material.vertexColors=true;
+              portraitSkin(m.material,cls==='archer'?.94:cls==='wanderer'?.73:cls==='warrior'?.37:0);
+              portraitSurface(m.geometry);
             }
           }
+          if(src.name==='Chestnut'){smoothSeams(m.geometry);combHair(m.material)}
           m.material.color.multiplyScalar(hair?1.12:1.21);
           m.material.emissiveIntensity=hair?.008:src.name==='Eyes'?.087:.12;
         });
-        // Tapered locks sweep behind the head or cross the shoulder.
-        function lock(points,radius,color,braid=0){
-          const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-          const geo=own(new THREE.TubeGeometry(curve,48,radius,7,false)),pos=geo.attributes.position;
-          for(let i=0;i<pos.count;i++){
-            const t=Math.floor(i/8)/48,a=t*34+braid,center=curve.getPointAt(t);
-            const v=new THREE.Vector3().fromBufferAttribute(pos,i).sub(center).multiplyScalar(1-.94*t**3);
-            if(braid)v.add(new THREE.Vector3(.012*Math.sin(a),0,.009*Math.cos(a*2)).multiplyScalar(1-t*t));
-            v.add(center);pos.setXYZ(i,v.x,v.y,v.z);
+        frameHair(portraitRoot,own,locks,hairShape,partShift,tied,short);
+      }else {
+        if(traveller)add(head,makeWandererHead(own,look,skin,hair));
+        portrait?.scene.traverse(src=>{
+          if(!src.isMesh)return;
+          const n=src.name, face=n==='SuperHero_Male';
+          if(traveller&&n!=='Hair_'+style)return;
+          if(!face&&n!=='Eyes'&&n!=='Eyebrows'&&n!=='Hair_'+style&&!(beard&&n==='Hair_Beard'))return;
+          const m=part(src,face?skin:n==='Eyes'?0xffffff:hair);
+          if(face){m.material.emissiveIntensity=.093;m.material.color.multiplyScalar(1.15)}
+          if(n==='Eyes')m.material.emissiveIntensity=.115;
+          if(n==='Eyebrows')m.material.color.lerp(new THREE.Color(0x744936),.55).multiplyScalar(.77);
+          if(n.startsWith('Hair_'))combHair(m.material,n==='Hair_Beard'?'beard':n==='Hair_Buzzed'?'buzz':n==='Hair_Long'?'long':'short');
+          const soldier=cls==='warrior',thief=cls==='rogue',refine=soldier||thief;
+          if(n==='Eyes')heroEyes(m.material,cls);
+          if(face||n==='Eyes'||n==='Eyebrows'){
+            const tint=[];
+            sculpt(m,(x,y,z)=>{
+              const width=cheek+(jaw-cheek)*gauss(y-.058,.054);
+              const outer=gauss(y-.132,.026)*Math.min(1,Math.abs(x)/.054)*Math.max(0,Math.min(1,z/.048));
+              const lift=[soldier?.001:0,.001,.005,-.003,.002][look.face];
+              const neck=1-THREE.MathUtils.smoothstep(y,-.026,.061);
+              const position=[x*width*(1-.05*neck),y+lift*outer-.035*(1-THREE.MathUtils.smoothstep(y,-.075,-.016)),
+                z+.011*neck+.018*gauss(y-.038,.041)*(1-THREE.MathUtils.smoothstep(z,-.072,-.02))+gauss(x,.026)*gauss(y-.105,.044)*Math.max(0,z)*.56*(nose-1)];
+              const mask=sstep(.03,.065,z),ax=Math.abs(x),orbit=mask*gauss(ax-.031,.025)*gauss(y-.123,.022);
+              const smile=mask*gauss(ax-.025,.013)*gauss(y-.048,.014);
+              if(n==='Eyebrows'&&y>.13){
+                position[1]=browLine(x,y,cls==='guardian'||soldier)+(thief?.003*sstep(-.02,.024,x):0);
+                position[2]+=.0006;
+              }
+              position[1]+=orbit*(y-.124)*(thief?.05:.19)+smile*(cls==='archer'?.0045:cls==='priest'?.003:.001);
+              position[2]-=mask*gauss(ax,.019)*gauss(y-.088,.016)*.005;
+              if(refine){
+                const u=Math.abs(x),front=sstep(.023,.061,z);
+                const mouth=front*gauss(y-.048,.014)*gauss(u-.024,.016);
+                const cheekbone=front*gauss(y-.096,.019)*gauss(u-.045,.021);
+                position[1]+=thief?(.0022*mouth*sstep(-.02,.024,x)+.003*gauss(y-.026,.03)*front):.001*front;
+                position[2]+=.002*cheekbone-.0015*mouth;
+                if(soldier&&!look.face){
+                  // Taper the lower cheek below the zygoma, keeping a firm chin.
+                  const cheekHollow=gauss(y-.064,.032)*sstep(.024,.068,u)*sstep(-.045,.031,z);
+                  const chinFront=gauss(y-.022,.022)*gauss(u,.029)*front;
+                  position[0]*=1-.079*cheekHollow;
+                  position[1]-=.008*front*gauss(y-.031,.043);
+                  position[2]+=.004*chinFront-.005*cheekHollow-.0015*cheekbone;
+                }
+                if(face&&soldier&&!look.beard){
+                  // Blend the stubble into the jaw without a separate floating beard.
+                  const line=.038+.041*sstep(.026,.078,u);
+                  const chin=sstep(-.01,.024,y)*(1-sstep(line-.012,line+.012,y))*(1-gauss(x,.031)*gauss(y-.049,.018));
+                  const moustache=gauss(y-.06,.006)*gauss(u-.014,.019)*front;
+                  const shade=.31*(chin*sstep(-.008,.042,z)+.54*moustache);
+                  tint.push(1-shade,1-.86*shade,1-.71*shade);
+                }
+              }
+              return face?roundNeck(...position):position;
+            },face?softenPortrait(src.geometry):null);
+            if(face){
+              if(tint.length){
+                m.geometry.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
+                m.material.vertexColors=true;
+              }
+              portraitSkin(m.material,cls==='archer'?.64:0);
+              portraitSurface(m.geometry);
+            }
+          }else if(n==='Hair_Long'){
+            m.position.y=.043;m.scale.set(1.015,1.029,1.045);
           }
-          geo.computeVertexNormals();
-          add(portraitRoot,new THREE.Mesh(geo,own(new THREE.MeshStandardMaterial({color,roughness:.72}))));
-        }
-        // Temple curls taper into separate tips, with shorter strands on tied hair.
-        for(const side of [-1,1]){
-          const fall=cls==='rogue'?(side<0?.035:.14):short?.065:cls==='mage'?.258:cls==='priest'?.214:.179;
-          const accent=new THREE.Color(locks).multiplyScalar(.69);
-          const tip=fall>.15?.205:.112;
-          lock([[side*.046,.202,.078],[side*.079,.161,.072],[side*.084,.098,.065],[side*.093,.049,.083],[side*.117,-fall*.46,tip*.85],[side*.099,-fall,tip]],short?.008:.012,accent);
-          if(fall>.15)lock([[side*.063,.172,.051],[side*.092,.122,.039],[side*.102,.036,.076],[side*.143,-.06,.146],[side*.124,-fall*.98,.203],[side*.158,-fall-.023,.196]],.014,new THREE.Color(locks).multiplyScalar(.51));
-        }
-        if(cls==='monk'||cls==='warrior'){
-          const h=cls==='monk'?.218:.16;
-          for(let i=-2;i<=2;i++)lock([[0,h,-.073],[.013*i,h+.017,-.153],[.06+.013*i,.115,-.186],[.12+.011*i,-.015,-.17],[.17+.009*i,-.14,-.143]],.021,locks);
-        }
-        if(cls==='archer'||cls==='priest'){
-          const side=cls==='archer'?1:-1;
-          for(let i=0;i<3;i++)lock([[.065*side,.107,-.048],[.105*side,.054,.04],[.129*side,.006,.136],[.116*side,-.11,.195],[.146*side,-.227,.202]],.014,new THREE.Color(locks).multiplyScalar(.49+i*.13),1+i*2.094);
-        }
-      }else portrait.scene.traverse(src=>{
-        if(!src.isMesh)return;
-        const n=src.name, face=n==='SuperHero_Male';
-        if(!face&&n!=='Eyes'&&n!=='Eyebrows'&&n!=='Hair_'+style&&!(beard&&n==='Hair_Beard'))return;
-        const m=part(src,face?skin:n==='Eyes'?0xffffff:hair);
-        if(face||n==='Eyes'||n==='Eyebrows'){
-          sculpt(m,(x,y,z)=>{
-            const width=cheek+(jaw-cheek)*gauss(y-.058,.054);
-            return [x*width,y,z+gauss(x,.026)*gauss(y-.105,.044)*Math.max(0,z)*(nose-1)];
-          });
-        }else if(n==='Hair_Long'){m.position.y=.043;m.scale.set(1.015,1.029,1.045)}
-        else if(n==='Hair_Beard'){m.scale.y=beard;m.position.y=.079*(1-beard)}
-      });
+          else if(n==='Hair_Beard'){
+            m.scale.set(1+.59*(jaw-1),beard,1.012);m.position.y=.078*(1-beard);
+            m.geometry=own(src.geometry.clone());
+            portraitSurface(m.geometry);
+          }
+          else if(n==='Hair_SimpleParted')m.scale.set(1.045,1.02,1.035);
+        });
+        const layers=traveller&&!look.cut?trailHair(head,own,hair):styleCrown(head,own,hair,style,cls);
+        if(layers)items.push(layers);
+      }
       const metal=own(new THREE.MeshStandardMaterial({color:trim,metalness:.45,roughness:.36}));
       function jewel(parent,x,y,z,r,mat){
         const o=add(parent,new THREE.Mesh(own(new THREE.OctahedronGeometry(r)),mat));
         o.position.set(x,y,z);o.scale.y=1.6;
       }
-      if(!S.eq.helm&&(cls==='mage'||cls==='priest'||cls==='guardian')){
-        const band=add(head,new THREE.Mesh(own(new THREE.TorusGeometry(.111,.008,6,36)),metal));
-        band.rotation.x=Math.PI/2;band.position.y=female?.184:.161;band.scale.set(female?.89:1,female?.95:1.19,1);
-        jewel(head,0,band.position.y,female?.106:.137,.018,own(new THREE.MeshStandardMaterial({color:fabric,emissive:fabric,emissiveIntensity:.42})));
-      }
-      if(!S.eq.helm&&female&&cls==='warrior'){
-        const band=add(head,new THREE.Mesh(own(new THREE.TorusGeometry(.111,.009,8,36)),own(new THREE.MeshStandardMaterial({color:fabric}))));
-        band.rotation.x=Math.PI/2;band.position.y=.18;band.scale.set(.86,.91,1);
-      }
-      if(armored)for(const side of ['l','r']){
+      // Headwear comes only from equipped items.
+      if(armored||suit===1)for(const side of (suit===1?['l']:['l','r'])){
         const bone=base.getObjectByName('upperarm_'+side);
         const cap=add(bone,new THREE.Mesh(own(new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,1.88)),metal));
         cap.scale.set(female?.115:.133,female?.073:.086,female?.114:.128);cap.position.y=.018;
-        cap.material=own(new THREE.MeshStandardMaterial({color:cls==='guardian'?0x36557a:0x663330,metalness:.6,roughness:.46}));
+        cap.material=own(new THREE.MeshStandardMaterial({color:suit||look.dye?fabric:cls==='guardian'?0x36557a:0x663330,metalness:.6,roughness:.46}));
         const rim=add(bone,new THREE.Mesh(own(new THREE.TorusGeometry(.132,.009,6,24)),metal));
         rim.rotation.x=Math.PI/2;rim.position.y=.004;rim.scale.y=.96;if(female)rim.scale.multiplyScalar(.87);
       }
-      if(cls==='archer'||cls==='wanderer'||cls==='rogue')jewel(spine,0,.303,.201,.026,metal);
-      for(const o of originals){if(o.visible){hidden.push(o);o.visible=false}}
-      frame.userData.outfit=cls+S.gen;
-    }).catch(e=>{if(ticket===outfitTicket)removeOutfit();console.warn('Hero costume',e)});
+      if(suit===3||(!suit&&cls==='guardian')){
+        // A second articulated tier and gilt studs follow each shoulder.
+        for(const side of ['l','r']){
+          const shoulder=base.getObjectByName('upperarm_'+side);
+          const plate=add(shoulder,new THREE.Mesh(own(new THREE.SphereGeometry(1,20,9,0,Math.PI*2,0,1.7)),metal));
+          plate.scale.set(.124,.064,.125);plate.position.y=-.036;
+          for(const d of [-1,0,1])jewel(shoulder,d*.054,.008,.127-Math.abs(d)*.013,.011,metal);
+        }
+      }
+      if(trailCoat){
+        // A small brass compass, fixed to the folded scarf.
+        const clasp=villagePainter(own)(spine,.118,.313,.195,(oval,box,shape)=>{
+          oval(0x39251a,0,0,0,.043,.043,.012);
+          shape(new THREE.TorusGeometry(.036,.004,6,24),0xc98b46,0,0,.009,1,1,1);
+          for(let i=0;i<8;i++){
+            const a=i*Math.PI/4,big=i%2===0;
+            shape(new THREE.OctahedronGeometry(1),big?0xf9cd7e:0xa2663b,
+              -.014*Math.sin(a),.014*Math.cos(a),.012,.006,big?.02:.011,.004,0,0,a);
+          }
+          oval(0x248985,0,0,.017,.007,.007,.005);
+        });
+        clasp.rotation.y=.04;clasp.name='TrailCompass';items.push(clasp);
+      }
+      else if(cls==='wanderer')jewel(spine,0,.303,.201,.026,metal);
+      else if(cls!=='monk'){
+        // One chest clasp per costume, rigidly mounted on the existing animated spine.
+        const stones={warrior:0xc52c1e,guardian:0x236fb0,priest:0xff9a22,mage:0x82c7ff,rogue:0x9c5eb6,archer:0x5ec780};
+        const emblem=villagePainter(own)(spine,0,robes?.265:.29,robes?.189:.201,(oval,box,shape)=>{
+          const rim=0xe6b563,jade=stones[cls],dark=0x34251f;
+          const leaf=(x,y,r,d=.043)=>shape(new THREE.OctahedronGeometry(1),rim,x,y,.005,.014,d,.008,0,0,r);
+          if(cls==='priest'){
+            for(let i=0;i<8;i++){const a=i*Math.PI/4;leaf(-.048*Math.sin(a),.048*Math.cos(a),a,i%2?.02:.036)}
+          }else if(cls==='mage'){
+            shape(new THREE.TorusGeometry(.051,.005,6,24),rim,0,0,0,1,1,1);
+            leaf(0,-.061,0,.033);leaf(0,.052,0,.024);
+          }else for(const side of [-1,1]){
+            if(cls==='archer'){
+              for(let i=0;i<3;i++)leaf(side*(.022+.012*i),i*.024-.008,-side*.75,.029);
+            }else if(cls==='rogue'){
+              leaf(.022*side,.018,-side*.78,.065);box(0xa48872,-.028*side,-.027,0,.038,.009,.009,0,0,-side*.78);
+            }else{
+              for(let i=0;i<3;i++)leaf(side*(.062-.009*i),.027-.019*i,-side*(cls==='guardian'?1.27:.66),.044-.007*i);
+            }
+          }
+          oval(dark,0,0,.003,.035,.038,.013);
+          shape(new THREE.OctahedronGeometry(1),rim,0,0,.015,.034,.051,.014);
+          shape(new THREE.OctahedronGeometry(1),jade,0,0,.026,.023,.035,.015);
+        });
+        items.push(emblem);
+      }
+      for(const o of originals){
+        if(o.visible){hidden.push(o);o.visible=false}
+      }
+      complete();
+    }).catch(e=>{
+      if(!current())return;
+      entry.dispose();outfits.delete(frame);complete(true);console.warn('Hero costume',e)
+    });
   }
   function wantsWayfarer(path) {
     return isMonk() || !path && (S.cls || saveReady);
@@ -7311,10 +8631,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       rim(edge,0,.106,.227,.043,.005,1.21);sun(0,.106,.234,.053);
       jewel(gem,0,.037,.227,.015,1.62);
     }else if(kind==='helm'){
-      rim(hide,0,.175,0,.099,.011,1.147,Math.PI/2);
-      rim(gold,0,.182,0,.101,.004,1.15,Math.PI/2);
-      for(let s of [-1,1])jewel(steel,s*.087,.16,.053,.012,1.7);
-      sun(0,.175,.122,.025);
+      // Low fitted brow guard. Leave the crown and hairline open.
+      for(const s of [-1,1]){
+        const arch=[[0,.165,.097],[s*.036,.177,.088],[s*.069,.187,.055],[s*.081,.17,.011]];
+        path(hide,.009,arch);path(gold,.004,arch.map(([x,y,z])=>[x,y+.004,z+.005]));
+      }
+      jewel(gold,0,.171,.101,.015,1.32);jewel(gem,0,.171,.112,.009,1.31);
     }else if(kind==='armor'||kind==='pants'){
       const chest=kind==='armor',r=chest?.19:.174,y=chest?.186:.019;
       for(let s of [-1,1]){
@@ -7359,7 +8681,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function dressEquipment(){
     if(!knightModel||!S.eq)return;
     for(const slot of SLOTS){
-      const it=S.eq[slot],old=wornParts.get(slot);
+      const it=slot==='helm'&&!$('create').hidden?null:S.eq[slot],old=wornParts.get(slot);
       if(old&&old.item===it&&old.tier===it?.tier&&old.set===it?.set&&old.klass===S.cls&&old.gen===S.gen)continue;
       if(old)for(const m of old.parts){clearPolish(m);m.parent.remove(m);m.geometry.dispose();m.material.dispose()}
       const parts=[];
@@ -7394,7 +8716,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       else if(slot==='pants')mount('pelvis',slot,0,.016,0);
       else if(slot==='helm'){
         const helm=mount('head',slot);
-        if(S.gen==='f')helm.scale.set(.94,1.09,.94);else if(isMonk())helm.scale.set(.84,1,.87);
+        if(S.gen==='f')helm.scale.set(.98,1,.95);
       }
       else for(const s of ['l','r']){
         const l=s==='l';
@@ -7443,6 +8765,151 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }, undefined, function (err) { wayfarerFailed=true;pm.visible=true;console.error('Wayfarer GLB', err); });
   }
   var platePalette=[0xd2c3ad,0x9bd5bb,0x88beff,0xffbc66,0xd59eff,0xffe5a1];
+  // Monk combat is an overlay on the walk/idle mixer, local to each actor.
+  // Never feed last frame's offsets back into the mixer or into the riding rig.
+  const martialRigs=new WeakMap();
+  const monkContact=.18;
+  // Same order as techniques. Flurries are driven by the existing spin ticks.
+  const monkMoves=[
+    'cross','series','hook','elbow','hammer','guard','series',
+    'palm','cross','wave','uppercut','hammer','focus','wave',
+    'guard','guard','guard','parry','guard','guard','guard',
+    'step','parry','step','sweep','step','step','series',
+    'focus','palm','wave','jab','wave','palm','focus',
+    'focus','focus','focus','focus','focus','focus','focus',
+    'hook','palm','sweep','hammer','palm','guard','wave'
+  ];
+  function martialRig(frame){
+    if(!frame)return;
+    if(martialRigs.has(frame))return martialRigs.get(frame);
+    const bone=name=>frame.getObjectByName(name),hip=bone('pelvis'),spine=bone('spine'),head=bone('head');
+    if(!hip||!spine||!head)return;
+    const nodes=[hip,spine,head],arms=[],legs=[];
+    for(const s of [-1,1]){
+      const suffix=s===1?'_l':'_r';
+      const upper=bone('upperarm'+suffix),lower=bone('lowerarm'+suffix),hand=bone('hand'+suffix);
+      const thigh=bone('thigh'+suffix),shin=bone('shin'+suffix),foot=bone('foot'+suffix);
+      if(!upper||!lower||!hand||!thigh||!shin||!foot)return;
+      const wrist=bone('wrist'+suffix);
+      const span=hand.position.clone();
+      if(wrist){span.add(wrist.position);nodes.push(wrist)}
+      nodes.push(upper,lower,hand,thigh,shin,foot);
+      arms.push({s,upper,lower,hand,wrist,span});
+      legs.push({s,thigh,shin,foot});
+    }
+    const rig={hip,spine,head,arms,legs,base:hip.position.clone(),snapshot:nodes.map(n=>[n,n.quaternion.clone()]),
+      weight:0,stay:0,elapsed:0,duration:0,side:-1,active:false,move:'jab',
+      axis:new THREE.Vector3(),bend:new THREE.Vector3(),reach:new THREE.Vector3(),goal:new THREE.Vector3(),
+      tmp:new THREE.Vector3(),q:new THREE.Quaternion(),rootQ:new THREE.Quaternion(),bodyQ:new THREE.Quaternion(),
+      inverse:new THREE.Quaternion(),elbowQ:new THREE.Quaternion(),euler:new THREE.Euler()};
+    martialRigs.set(frame,rig);return rig;
+  }
+  function releaseMartialPose(frame,reset=false){
+    const r=martialRigs.get(frame);if(!r)return;
+    if(r.active){
+      for(const [bone,q] of r.snapshot)bone.quaternion.copy(q);
+      r.hip.position.copy(r.base);r.active=false;
+    }
+    if(reset){r.weight=r.stay=r.duration=r.elapsed=0;r.side=-1}
+  }
+  function startMartialMove(frame,move,side,contact=monkContact,duration=.43){
+    const r=martialRig(frame);if(!r||move==='series')return;
+    r.side=side||-r.side;r.move=move;r.elapsed=0;
+    r.contact=contact;r.duration=duration;r.stay=duration+1.05;
+  }
+  function martialTechnique(id){
+    const move=monkMoves[id-commonSkills];if(!move||move==='series')return;
+    const held=move==='focus'||move==='guard';
+    startMartialMove(knightModel,move,0,held?.23:move==='sweep'?.21:.128,held?.81:move==='sweep'?.56:.4);
+  }
+  // Two-link solve in the model's rest frame. The right rig has an extra
+  // wrist joint. Use the actual rest lengths so neither fist stretches.
+  function solveMartialLimb(r,parent,upper,lower,span,weight){
+    const {reach,axis,bend,tmp,q,inverse,elbowQ}=r;
+    const a=lower.position.length(),b=span.length();
+    const d=THREE.MathUtils.clamp(reach.length(),Math.abs(b-a)+.006,a+b-.002);
+    axis.copy(reach).normalize();
+    bend.addScaledVector(axis,-bend.dot(axis)).normalize();
+    const along=(d*d+a*a-b*b)/(2*d);
+    bend.multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(axis,along);
+    reach.copy(axis).multiplyScalar(d).sub(bend);
+    elbowQ.setFromUnitVectors(tmp.copy(lower.position).normalize(),bend.normalize());
+    q.copy(elbowQ).premultiply(inverse.copy(parent).invert());
+    upper.quaternion.slerp(q,weight);
+    q.setFromUnitVectors(tmp.copy(span).normalize(),reach.normalize()).premultiply(inverse.copy(elbowQ).invert());
+    lower.quaternion.slerp(q,weight);
+  }
+  function advanceMartialPose(frame,dt,moving,mounted){
+    const r=martialRigs.get(frame);if(!r)return;
+    r.elapsed+=dt;r.stay=Math.max(0,r.stay-dt);
+    r.weight=THREE.MathUtils.clamp(r.weight+(r.stay>0?dt*12:-dt*5),0,1);
+    if(!r.weight)return;
+    const {hip,spine,head,contact,elapsed,duration,side,move,bodyQ,rootQ,q,euler,tmp,goal}=r;
+    r.active=true;r.base.copy(hip.position);
+    for(const [node,base] of r.snapshot)base.copy(node.quaternion);
+    const w=sstep(0,1,r.weight),phase=Math.min(1,elapsed/contact);
+    const load=Math.sin(Math.PI*sstep(0,.82,phase));
+    const hold=(move==='focus'||move==='guard')?.18:.016;
+    const hit=sstep(.31,1,phase)*(1-sstep(contact+hold,duration,elapsed));
+    const sweep=move==='hook'||move==='sweep',two=move==='wave'||move==='guard'||move==='focus';
+    const turn=two?0:-side*((sweep?.71:move==='cross'?.53:.36)*hit-.17*load);
+    const lean=move==='step'?.30:move==='uppercut'?-.08:move==='guard'?.04:.14;
+    const slip=move==='parry'||move==='step'?side*.21*hit:side*.042*load;
+    const yaw=-.10*(1-hit)+turn;
+    const planted=!moving&&!mounted;
+    const lower=planted?.036+.025*load+(move==='uppercut'?.062*load:move==='step'?.074*hit:0):0;
+    rootQ.setFromEuler(euler.set(mounted?.039:0,mounted?0:yaw*.39,0));
+    if(!mounted)hip.quaternion.slerp(rootQ,w);
+    if(planted){
+      hip.position.y-=w*lower;
+      hip.position.z+=w*(.056*hit-.024*load);
+      hip.position.x-=w*side*.029*hit;
+    }
+    bodyQ.setFromEuler(euler.set(.065+lean*hit-.036*load,yaw,slip,'YXZ'));
+    spine.quaternion.slerp(q.copy(rootQ).invert().multiply(bodyQ),w);
+    head.quaternion.slerp(q.copy(bodyQ).invert().multiply(r.inverse.setFromEuler(euler.set(.08,.14*yaw,.32*slip))),w);
+    for(const {s,upper,lower,hand,wrist,span} of r.arms){
+      // A tucked rear fist protects the chin. Targets are relative to the chest.
+      const lead=s===side,active=lead||two;
+      goal.set(s*(s>0?.166:.149),s>0?.075:.112,s>0?.305:.249);
+      if(active){
+        goal.x+=s*.055*load;goal.z-=.105*load;goal.y-=.036*load;
+        switch(move){
+          case 'uppercut':goal.y-=.172*load;tmp.set(s*.093,.256,.43);break;
+          case 'elbow':tmp.set(-s*.018,.081,.217);break;
+          case 'hook':case 'sweep':
+            goal.x+=s*.18*load;tmp.set(-s*(move==='sweep'?.193:.103),.106,.478);break;
+          case 'hammer':goal.y+=.287*load;tmp.set(s*.045,-.146,.52);break;
+          case 'guard':tmp.set(-s*.043,.136,.239+(s>0?.062:0));break;
+          case 'parry':tmp.set(s*.357,.171,.35);break;
+          case 'focus':tmp.set(s*.067,-.076,.22);break;
+          case 'step':tmp.set(s*.27,-.124,-.124);break;
+          case 'wave':tmp.set(s*.113,.046,.563);break;
+          case 'palm':tmp.set(s*.055,.123,.601);break;
+          default:tmp.set(s*.044,move==='cross'?.057:.124,.653);
+        }
+        goal.lerp(tmp,hit);
+      }else{
+        goal.x-=s*.041*hit;goal.z-=.026*hit;goal.y+=.038*hit;
+      }
+      r.reach.copy(goal).sub(tmp.copy(upper.position).applyQuaternion(bodyQ)).addScaledVector(r.axis.set(0,1,0),upper.position.y);
+      r.bend.set(s*(.29+(active&&sweep?hit*1.1:0)),-1,.29);
+      if(active&&move==='elbow')r.bend.lerp(tmp.set(s*.22,.04,1),hit);
+      solveMartialLimb(r,bodyQ,upper,lower,span,w);
+      if(wrist)wrist.quaternion.slerp(q.identity(),w);
+      hand.quaternion.slerp(q.setFromEuler(euler.set(.03,0,s*(active&&move==='palm'?-.84*hit:.21*hit))),w);
+    }
+    if(planted)for(const {s,thigh,shin,foot} of r.legs){
+      const offset=tmp.copy(thigh.position).applyQuaternion(rootQ);
+      r.reach.set(s*.198,-.895+lower,s*.123).sub(offset).sub(goal.copy(hip.position).sub(r.base).setY(0));
+      r.bend.set(s*.4,0,1);
+      solveMartialLimb(r,rootQ,thigh,shin,foot.position,w);
+      const toe=s===side?.24*hit:0;
+      q.copy(rootQ).multiply(thigh.quaternion).multiply(shin.quaternion).invert()
+        .multiply(r.inverse.setFromEuler(euler.set(toe,s*.24+turn*.35,0)));
+      foot.quaternion.slerp(q,w);
+    }
+  }
   function monkDetails(frame) {
     var spine=frame.getObjectByName('spine'), pieces=[];
     var jade=new THREE.MeshStandardMaterial({color:0x14685c,emissive:0x043e35,roughness:.32});
@@ -7454,7 +8921,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     necklace.add(stones,spacers);
     for(var i=-8;i<=8;i++){
       var a=i*Math.PI/16,b=new THREE.Mesh(bead,i%4?jade:gold);
-      b.position.set(.163*Math.sin(a),.325-.178*Math.cos(a),.045+.164*Math.cos(a));
+      b.position.set(.146*Math.sin(a),.295-.141*Math.cos(a),.139+.054*Math.cos(a));
       if(!i)b.scale.set(1.35,1.6,1.35);
       b.updateMatrix();
       if(i%4)stones.setMatrixAt(stone++,b.matrix);else spacers.setMatrixAt(spacer++,b.matrix);
@@ -7700,7 +9167,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
   }
   function buildHero(path, look, tier) {
-    resetRider();pm.userData.sitting=pm.userData.hem=pm.userData.robe=null;
+    resetRider();releaseMartialPose(knightModel,true);pm.userData.sitting=pm.userData.hem=pm.userData.robe=null;
     var useModel = wantsWayfarer(path);
     pm.visible = !(wantsWayfarer(S.path) && !knightModel && THREE.GLTFLoader && !wayfarerFailed);
     if (useModel && !wayfarerRequested) {
@@ -9737,13 +11204,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function doAttack(g) {
     sfxInit(); var cast = atkCast(), mage = S.path === 'mage' || S.cls === 'mage';
     player.atkCd = ((S.wtCd || 0.6) * (mage && !(S.wtRng > 0) ? 1.25 : 1)) / (S.rage > 0 ? 1.35 : 1); player.swing = cast ? 0.3 : Math.min(0.28, player.atkCd * 0.8); player.swingMax = player.swing; sfx('swing'); player.hand = (isMonk()||S.dualOn) ? ((player.hand | 0) ^ 1) : 0;
-    if(enemySidestep(g))return;
     const counter=isMonk()&&S.counterTime>0;
+    if(isMonk()&&usingWayfarer()&&!(S.spin&&isTechnique(S.spin.def.id))){
+      const side=player.hand?1:-1;
+      const move=counter?'uppercut':S.wtMartial===3?'sweep':S.wtMartial===2&&side<0?'hook':side>0?'jab':'cross';
+      startMartialMove(knightModel,move,side,monkContact,Math.max(.26,Math.min(.46,player.atkCd*.93)));
+    }
+    if(enemySidestep(g))return;
     if(isMonk()){qiGain(12);S.counterTime=0}
     var crit = counter||Math.random() < S.crit / 100, d = playerDmg() * (crit ? 2 : 1);
     if (cast) fireBolt(g);
     var delayed = usingWayfarer() && (!cast || S.wt === 3);
-    if (delayed) pendingKnightHits.push({ g: g, d: d, c: crit, m: S.wtMartial, t: S.wt === 3 ? 0.24 : 0.18 });
+    if (delayed) pendingKnightHits.push({ g: g, d: d, c: crit, m: S.wtMartial, t: S.wt === 3 ? 0.24 : isMonk()?monkContact:0.18 });
     else hitGoblin(g, d, crit, true);
     var m = S.wtMartial;
     if (!delayed) {
@@ -10731,7 +12203,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var _t0 = performance.now(); var ok = SH[def.shape](empowered?{...def,mul:def.mul*1.8}:def, lv);
     if(empowered&&ok!==false)S.focusTime=0; skQuiet = false; dbgSkTime(id, performance.now() - _t0);
     if (ok === false) return false;
-    if (usingWayfarer() && knightClips.cast_a_spell &&
+    if(isMonk()&&isTechnique(id))martialTechnique(id);
+    else if (usingWayfarer() && knightClips.cast_a_spell &&
         /^(nova|bolt|beam|chain|meteor|zone|drain|heal|regen|shield|haste|might|mana|invuln|buff|timestop|wipe|revive|restore)$/.test(def.shape)) {
       if (!auto || knightLock <= 0) knightPlay('cast_a_spell', true);
     }
@@ -10756,8 +12229,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (S.regen) { var rg = Math.min(dt, S.regen.t); S.hp = Math.min(S.maxHp, S.hp + S.regen.per * rg); S.regen.t -= dt; if (S.regen.t <= 0) S.regen = null; }
     if (S.spin) {
       S.spin.t -= dt; S.spin.acc -= dt;
+      // Start winding up before the next tick. The first hit remains instant,
+      // as do the original area damage, sound and effects on every tick.
+      if(isMonk()&&isTechnique(S.spin.def.id)&&!S.spin.winding&&
+          S.spin.acc<=.087 && (S.spin.acc<=0 || S.spin.t>S.spin.acc)){
+        const beat=S.spin.beat||0;
+        const kind=S.spin.def.id-commonSkills===27?'sweep':beat%3===2?'hook':beat%2?'cross':'jab';
+        const contact=S.spin.acc>0?S.spin.acc+dt:.087;
+        startMartialMove(knightModel,kind,beat%2?-1:1,contact,.244);
+        S.spin.winding=true;
+      }
       if (S.spin.acc <= 0) {
-        S.spin.acc = 0.25; var sd = S.spin.def; skRing(player.x, player.y, player.z, sd.col, S.spin.r, 0.3); sfx('swing');
+        S.spin.acc = 0.25; var sd = S.spin.def;
+        if(S.spin.winding){S.spin.beat=(S.spin.beat||0)+1;S.spin.winding=false}
+        skRing(player.x, player.y, player.z, sd.col, S.spin.r, 0.3); sfx('swing');
         for (i = 0; i < 6; i++) { var a = Math.random() * 6.283; skLine(player.x, player.y + 1, player.z, player.x + Math.cos(a) * S.spin.r, player.y + 1, player.z + Math.sin(a) * S.spin.r, sd.col, 4, 0.6, 0.25); }
         foesIn(player.x, player.z, S.spin.r).forEach(function (h) { skHit(sd, h, S.spin.dmg * jit()); });
       }
@@ -12533,7 +14018,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var before=newestProgress(SAVE_KEY), old=before && JSON.parse(before);
       if(generation(old)>runGeneration){toast('Забег уже изменился. Обновите игру.');return;}
       var next=JSON.stringify({v:1,generation:runGeneration+1,rebirth:true,savedAt:Date.now(),depth:1,
-        S:{eq:{},level:1,kills:0,xp:0,gold:0,hname:S.hname,gen:S.gen,cls:rbClass||S.cls||'wanderer',
+        S:{eq:{},level:1,kills:0,xp:0,gold:0,hname:S.hname,gen:S.gen,appearance:S.appearance,cls:rbClass||S.cls||'wanderer',
           cls2:rbClass?'':S.cls2,autoVer:3,opt:S.opt,invAuto:S.invAuto,petV:3,pets:[],petAct:-1,petTm:[]}});
       var priorMeta=JSON.stringify(M);
       try {
@@ -13549,8 +15034,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function petRandCol() { return 0; }
   function petGrow(l) { return 0.7 + 0.9 * Math.min(1, (Math.max(1, l) - 1) / (PET_MAXL - 1)); }
   function petNeed(l) { return Math.round((30 + 20 * l + 1.2 * l * l) * 0.8); }
-  function petFrac(p, kind) { var sp = PET_SP[p.s], m = sp.mods[kind === 'heal' ? 1 : 0]; return Math.min(0.6, (0.10 + 0.002 * (p.l - 1)) * sp.pw * m * (1 + petStage(p) * 0.12)); }
-  function petLootR(p) { return (14 + p.l * 0.15 + petStage(p) * 2) * PET_SP[p.s].mods[2]; }
+  function petFrac(p, kind) { var sp = PET_SP[p.s], m = sp.mods[kind === 'heal' ? 1 : 0]; return Math.min(0.6, (0.10 + 0.002 * (p.l - 1)) * sp.pw * m * (1 + petStage(p) * 0.12) * (p.charm===2?1.1:1)); }
+  function petLootR(p) { return (14 + p.l * 0.15 + petStage(p) * 2) * PET_SP[p.s].mods[2] * (p.charm===2?1.1:1); }
 
   /* ---------- модель ---------- */
   // Bake each articulated part once, including its markings and shading.
@@ -13927,6 +15412,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function buildPets() {
     petDisposeLevel(); S.cnt.maxD = Math.max(S.cnt.maxD || 1, P.depth);
+    if(P.depth===1&&S.prologueStage<=1&&!S.villageJournal?.petLesson)return;
     var si = petSpFor(P.depth);
     if (si < 0 || petOwnedIdx(si, 0) >= 0) return;
     var spot = petSpot();
@@ -13976,13 +15462,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function petAdd(s, c, quiet, manual) {
     var i = petOwnedIdx(s, c), nm = petName(s, c);
     if (i >= 0) { var p = S.pets[i]; petAddXp(p, Math.round(petNeed(p.l) * 0.5)); if (!quiet) toast('Уже есть: <b>' + nm + '</b>. Питомец получил опыт', '#9ad0ff'); return -1 - i; }
-    S.pets.push({ s: s, c: 0, l: 1, x: 0, r: PET_SP[s].role });
+    S.pets.push({ s: s, c: 0, l: 1, x: 0, charm:0, r: PET_SP[s].role });
     if (!quiet) toast('Новый питомец: <b style="color:#' + ('000000' + PET_SP[s].col.toString(16)).slice(-6) + '">' + nm + '</b> (' + ROLE_N[PET_SP[s].role] + ') · ' + S.pets.length + ' / ' + PET_SP.length, '#ffe08a');
-    try { if (!manual && AP.on) { var sl0 = petSlots(); if (sl0[PET_SP[s].role] < 0) petSlotSet(PET_SP[s].role, S.pets.length - 1); } } catch (eAs) {}
-    if (!manual && S.petAct < 0 && !(window.tutManual && window.tutManual())) S.petAct = S.pets.length - 1;
+    S.petSel=S.pets.length-1;saveDirty=true;
     return S.pets.length - 1;
   }
+  function autoTameReady(){return S.pets.some(p=>p.charm!==0)}
   function tameStart(automatic) {
+    if(automatic===true&&!autoTameReady())return;
     var w=wildGroup()[0];
     if (!w || S.dead || S.paused || !$('petPanel').hidden || !$('charPanel').hidden || !$('skillPanel').hidden) return;
     sfxInit();
@@ -13993,7 +15480,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     addRing(w.x,w.y,w.z,0xff9ad0,2,0.6);
     sfx('level');
     try { say('pet'); } catch (eS) {}
-    toast('В коллекции · '+PET_SP[w.s].n+'<br>Герой → Питомцы · выбери спутника','#ffe08a');
+    toast('В коллекции · '+PET_SP[w.s].n+'<br>Герой → Питомцы · надень оберег и возьми в команду','#ffe08a');
     saveDirty=true;refreshQuest();renderOpen();saveGame();
   }
   if (petBtn) petBtn.addEventListener('click', function () { tameStart(); });
@@ -14016,15 +15503,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function petGainXp(n) {
     if (!(n > 0)) return;
-    var xp = Math.max(1, Math.round(n * 0.1));
     var crew = new Set([S.petAct].concat(S.petTm || []));
-    crew.forEach(function (i) { if (S.pets[i]) petAddXp(S.pets[i], xp); });
+    crew.forEach(function (i) { if (S.pets[i]) petAddXp(S.pets[i], Math.max(1,Math.round(n*(S.pets[i].charm===1?.12:.1)))); });
   }
   function petSetActive(i) { S.petAct = i; var k = (S.petTm || []).indexOf(i); if (k >= 0) S.petTm.splice(k, 1); saveDirty = true; renderOpen(); }
   var SLOT_N = { heal: '💚 Хил', atk: '⚔ Боец', loot: '📦 Грузчик' }, SLOT_K = ['heal', 'atk', 'loot'];
   function petSlots() {
     var sl = { heal: -1, atk: -1, loot: -1 }, crew = []; if (S.petAct >= 0) crew.push(S.petAct); (S.petTm || []).forEach(function (v) { crew.push(v); });
-    crew.forEach(function (i) { var p = S.pets[i]; if (p && sl[p.r] < 0) sl[p.r] = i; });
+    crew.forEach(function (i) { var p = S.pets[i]; if (p && p.charm!==0 && sl[p.r] < 0) sl[p.r] = i; });
     return sl;
   }
   function petCrewSet(sl) {
@@ -14034,9 +15520,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function petSlotSet(role, i) {
     var p = S.pets[i], sl = petSlots(); if (!p) return;
+    if(p.charm===0){S.petSel=i;toast('Сначала надень оберег в окне питомца');return}
     if (PET_SP[p.s].role !== role) { try { toast(PET_SP[p.s].n + ': ' + ROLE_N[PET_SP[p.s].role] + '. Ему место в окошке «' + SLOT_N[PET_SP[p.s].role].replace(/^\S+\s/, '') + '»', '#ffb070'); } catch (eT) {} return; }
     SLOT_K.forEach(function (k) { if (sl[k] === i) sl[k] = -1; });
-    p.r = role; sl[role] = i; petCrewSet(sl);finishCompanion();
+    p.r = role; sl[role] = i; petCrewSet(sl);finishCompanion();saveGame();
   }
   function petSlotClear(i) { var sl = petSlots(); SLOT_K.forEach(function (k) { if (sl[k] === i) sl[k] = -1; }); petCrewSet(sl); }
   function petUse(i) { if (S.pets[i]) petSlotSet(S.pets[i].r, i); }
@@ -14050,7 +15537,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       myPet = { key: key, s: p.s, si: p.s, c: p.c, l: p.l, x: player.x - 1.5, z: player.z - 1.5, y: player.y, face: 0, ph: 0, cdA: 1, cdH: 3, cdL: 0, block: 0, run: false, mesh: petBuild(p.s, p.c,petStage(p)) };
       petRoot.add(myPet.mesh);
     }
-    myPet.l = p.l; petScale(myPet); return p;
+    myPet.l = p.l; petScale(myPet);showCharm(myPet,p); return p;
   }
   var crewX = [];
   function crewSync() {
@@ -14060,10 +15547,26 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     want.forEach(function (q) {
       var e = null; for (k = 0; k < crewX.length; k++) if (crewX[k].p === q) e = crewX[k];
       if (!e) { var m0 = { key: q.s + ':' + q.c, s: q.s, si: q.s, c: q.c, l: q.l, x: player.x - 2, z: player.z - 2, y: player.y, face: 0, ph: 0, cdA: 1, cdH: 3, cdL: 0, block: 0, run: false, mesh: petBuild(q.s, q.c,petStage(q)) }; petRoot.add(m0.mesh); e = { p: q, m: m0 }; crewX.push(e); }
-      e.m.l = q.l; petScale(e.m);
+      e.m.l = q.l; petScale(e.m);showCharm(e.m,q);
     });
     crewX.sort(function (a, b) { return want.indexOf(a.p) - want.indexOf(b.p); });
   }
+  // One small faceted pendant attached to the animated chest, never to the saddle.
+  function showCharm(m,p){
+    const u=m.mesh.userData;
+    if(!u.body||p.charm<=0||!p.charm)return;
+    if(!u.pendant||u.pendant.parent!==u.body){
+      const gem=new THREE.Mesh(petJewel,new THREE.MeshStandardMaterial({metalness:.28,roughness:.26,emissiveIntensity:.42}));
+      const id=u.sp.id;
+      const mount={slime:[-.175,.424],owl:[.018,.291],turtle:[-.069,.518],dragon:[.669,.677]};
+      const [y,z]=mount[id]||[.014,u.sp.bs[2]*.39+.202];
+      gem.position.set(0,y,z);gem.scale.set(.064,.087,.047);
+      u.body.add(gem);u.mats.push(gem.material);u.pendant=gem;
+    }
+    const mat=u.pendant.material;
+    mat.color.setHex(p.charm===1?0xffaa21:0x328aff);mat.emissive.copy(mat.color);
+  }
+  const petJewel=new THREE.OctahedronGeometry(1);
   function updateMine(dt, t) {
     var p = myPetSync();
     if (p && myPet) { if (S.ride && mountPet()) myPet.mesh.visible = true; else mineStep(myPet, p, dt, t, 0); }
@@ -14121,7 +15624,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     else if (!tgt) m.face = angLerp(m.face, player.face, Math.min(1, dt * 3));
     m.y += (gY(m.x, m.z) - m.y) * Math.min(1, dt * 12);
     var lg = 0; if (m.lunge > 0) { m.lunge -= dt; lg = Math.sin(m.lunge / 0.18 * 3.14) * 0.35; }
-    m.mesh.visible = !firstPerson || Math.hypot(m.x-player.x,m.z-player.z)>1.65*combatScale;
+    m.mesh.visible = !S.petCloak&&(!firstPerson || Math.hypot(m.x-player.x,m.z-player.z)>1.65*combatScale);
+    if(!m.mesh.visible)return;
     m.mesh.position.set(m.x + Math.sin(m.face) * lg, m.y, m.z + Math.cos(m.face) * lg); m.mesh.rotation.y = m.face; petAnim(m, dt, t, mv);
   }
   function updatePets(dt, t) {
@@ -14274,7 +15778,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       rig.pelvis.rotation.set(.039,0,0);
       if(rig.skirt)rig.skirt.rotation.x=-.69;
       if(rig.train)rig.train.rotation.x=.54;
-      if(player.swing<=0 && knightLock<=0){
+      if(player.swing<=0 && knightLock<=0&&!martialRigs.get(knightModel)?.active){
         rig.arms.forEach(([upper,lower],i)=>{
           upper.rotation.x-=.33;
           lower.rotation.x-=i?1.224:.894;
@@ -14371,13 +15875,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     $('achList').innerHTML = h; $('petCount').textContent = 'Достижения ' + done + ' / ' + ACH.length;
   }
   function petLoad(s) {
+    S.petCloak=s.petCloak===true;
     if (!Array.isArray(s.pets)) return;
     var cur = s.petV === 3, n0 = cur ? PET_SP.length : PET_OLD_IDS.length, np = [], remap = {}, grp = {};
     var cum = function (q) { var t = q.x, l; for (l = 1; l < q.l; l++) t += petNeed(l); return t; };
     s.pets.forEach(function (p, ix) {
       if (!p || !(p.s >= 0 && p.s < n0)) return;
       var ns = cur ? p.s | 0 : petSpIdx(PET_OLD_MAP[PET_OLD_IDS[p.s | 0]]);
-      var q = { s: ns, c: cur ? Math.max(0, Math.min(PET_PAL.length - 1, p.c | 0)) : 0, l: Math.max(1, Math.min(100, p.l | 0)), x: Math.max(0, +p.x || 0), r: PET_SP[ns].role };
+      // Old collections keep their active slots and original stats.
+      var q = { s: ns, charm:[0,1,2,-1].includes(p.charm)?p.charm:-1, c: cur ? Math.max(0, Math.min(PET_PAL.length - 1, p.c | 0)) : 0, l: Math.max(1, Math.min(100, p.l | 0)), x: Math.max(0, +p.x || 0), r: PET_SP[ns].role };
       var g = grp[ns];
       if (!g) { grp[ns] = g = { idx: np.length, extra: 0 }; np.push(q); remap[ix] = g.idx; return; }
       var sv = np[g.idx];
@@ -14435,23 +15941,27 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var slN = petSlots(), sh = '<div class="pslots">';
     SLOT_K.forEach(function (k) { var q = S.pets[slN[k]]; sh += '<div class="pslot' + (q ? ' on' : '') + (slN[k] === si && q ? ' sel' : '') + '" data-pact="slot" data-slot="' + k + '" data-v="' + slN[k] + '"' + (q ? ' data-pdrag="' + slN[k] + '" draggable="true"' : '') + '><b>' + SLOT_N[k] + '</b>' + (q ? '<span class="pt" style="--c:#' + ('000000' + petHex(q.s, q.c).toString(16)).slice(-6) + '">' + petFace(q) + '<i>' + q.l + '</i></span><small>' + PET_SP[q.s].n + '</small><button type="button" class="px" data-pact="sclr" data-v="' + slN[k] + '" title="Убрать">✕</button>' : '<span class="pe">+</span><small>перетащи или тапни</small>') + '</div>'; });
     sh += '</div>';
+    sh+='<button type="button" class="btn sm'+(S.petCloak?' go':'')+'" data-pact="cloak" aria-pressed="'+!!S.petCloak+'">Плащ невидимости · '+(S.petCloak?'Показать питомцев':'Скрыть питомцев')+'</button><p class="note">Скрытые спутники продолжают помогать. Верхом ты видишь своего скакуна.</p>';
     sh+='<div class="note">Рысь · 5-я глубина · Олень · 9-я · Енот · 12-я. Повторные встречи через 21 глубину.</div>';
-    var cr0 = S.petChR | 0; sh += '<div class="pchr"><span>Автооткрытие сундуков</span>' + CHEST_RANGES.map(function (a) { return '<button type="button" class="btn sm' + (cr0 === a[0] ? ' go' : '') + '" data-pact="chr" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
-    if (!p) d = '<div class="note">' + (S.pets.length ? 'Выберите питомца в коллекции.' : 'На некоторых глубинах бродит один зверёк. Нажми на зверька — герой подойдёт и приручит его. Успех 100%. Выбери спутника в «Герой → Питомцы».') + '</div>';
+    var cr0 = S.petChR | 0; if(slN.loot>=0)sh += '<div class="pchr"><span>Автооткрытие сундуков</span>' + CHEST_RANGES.map(function (a) { return '<button type="button" class="btn sm' + (cr0 === a[0] ? ' go' : '') + '" data-pact="chr" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
+    if (!p) d = '<div class="note">' + (S.pets.length ? 'Выберите питомца в коллекции.' : 'Спроси Миру о питомцах в деревне. Найди дикого зверя, нажми на него, затем надень оберег и возьми спутника в команду.') + '</div>';
     else {
       var sp = PET_SP[p.s], col = { c: petHex(p.s, p.c) }, act = si === S.petAct, need = petNeed(p.l), pc = p.l >= PET_MAXL ? 100 : Math.round(p.x / need * 100);
       d = '<div class="pdh"><div class="pt big" style="--c:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petFace(p) + '</div><div><div class="pdn" style="color:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petName(p.s, p.c) + '</div><div class="note" style="margin:0">' + ROLE_N[sp.role] + ' · сила ×' + sp.pw + ' · уровень ' + p.l + ' / ' + PET_MAXL + '</div></div></div>';
+      const bonus={heal:'лечение',atk:'урон',loot:'радиус сбора'}[sp.role];
+      d+='<div class="note">'+(p.charm===0?'Перед походом надень один из двух бесплатных оберегов.':'Оберег можно сменить бесплатно.')+'</div><div class="prole">'+
+        ['Янтарь · опыт ×1,2','Сапфир · '+bonus+' +10%'].map((name,k)=>'<button type="button" data-pact="charm" data-v="'+si+':'+(k+1)+'" class="btn sm'+(p.charm===k+1?' go':'')+'" aria-pressed="'+(p.charm===k+1)+'">'+(p.charm===k+1?'✓ ':'Надеть · ')+name+'</button>').join('')+'</div>';
       d += '<div class="pcol"><span>Цвет:</span>' + PET_PAL.map(function (hx, ci) { return '<button type="button" class="pcb' + ((p.c | 0) === ci ? ' on' : '') + '" data-pact="col" data-v="' + si + ':' + ci + '" title="' + (ci ? 'Перекрасить' : 'Родной цвет') + '" style="background:#' + ('000000' + (hx || sp.col).toString(16)).slice(-6) + '">' + (ci ? '' : '↺') + '</button>'; }).join('') + '</div>';
       d += '<div class="pbar"><i style="width:' + pc + '%"></i><span>' + (p.l >= PET_MAXL ? 'Максимальный уровень' : p.x + ' / ' + need + ' опыта') + '</span></div>';
       var ps = petStage(p), next = ps < (sp.id === 'dragon' ? 3 : 2) ? PET_STAGES[ps] : null;
-      d += '<p class="note">' + sp.d + ' Стадия: <b>' + petStageName(p) + '</b> · размер ×' + petSize(p).toFixed(2) + '. Питомец в команде получает 10% опыта героя.' +
+      d += '<p class="note">' + sp.d + ' Стадия: <b>' + petStageName(p) + '</b> · размер ×' + petSize(p).toFixed(2) + '. Питомец в команде получает '+(p.charm===1?12:10)+'% опыта героя.' +
         (next ? ' Следующая стадия: ур. ' + p.l + '/' + next.level + ' и посещение глубины ' + next.depth + '.' : '') + '</p>';
       if(sp.id==='dragon')d+='<p class="note">'+(ps?'Огненное дыхание · радиус '+(ps+2)+' м · каждые '+(9-ps)+' с в бою.':'После первого взросления откроется огненное дыхание.')+' Кормление кристаллами — на Перевале Стражей.</p>';
       if (ps === 3) d += '<p class="note">Крылатый дракон взлетает при движении и опускается при остановке. Маршрут идёт над проходимой поверхностью.</p>';
       var eff = (p.r === 'atk' ? '⚔ Боец. ' : p.r === 'heal' ? '💚 Хил. ' : '📦 Грузчик. ') + (p.r === 'atk' ? 'Кусает врагов: ' + Math.round(petFrac(p, 'atk') * 100) + '% твоего урона раз в 1.3 с.' : p.r === 'heal' ? 'Лечит тебя на ' + Math.round(petFrac(p, 'heal') * 100) + '% здоровья, когда оно ниже 85% (раз в 7 с).' : 'Сам подбирает вещи в радиусе ' + Math.round(petLootR(p)) + ' м' + (S.petChR===-1?' и открывает сундуки по всей карте.':(S.petChR | 0) > 0 ? ' и открывает сундуки в радиусе ' + S.petChR + ' м от тебя.' : ' (автооткрытие выключено).'));
       d += '<p class="note"><b>' + eff + '</b></p>';
       var inTm = (S.petTm || []).indexOf(si) >= 0;
-      d += '<div class="prole">' + (act ? '<button type="button" class="btn" data-pact="drop" data-v="0">Убрать питомца</button>' : inTm ? '<button type="button" class="btn go" data-pact="tmain" data-v="' + si + '">Сделать главным</button><button type="button" class="btn" data-pact="tdrop" data-v="' + si + '">Убрать из команды</button>' : '<button type="button" class="btn go" data-pact="use" data-v="' + si + '">' + (S.petAct < 0 ? 'Взять с собой' : 'В команду') + '</button>') + '</div>';
+      if(p.charm!==0)d += '<div class="prole">' + (act ? '<button type="button" class="btn" data-pact="drop" data-v="0">Убрать питомца</button>' : inTm ? '<button type="button" class="btn go" data-pact="tmain" data-v="' + si + '">Сделать главным</button><button type="button" class="btn" data-pact="tdrop" data-v="' + si + '">Убрать из команды</button>' : '<button type="button" class="btn go" data-pact="use" data-v="' + si + '">' + (S.petAct < 0 ? 'Взять с собой' : 'В команду') + '</button>') + '</div>';
       d += '<p class="note">Команда: до <b>3 питомцев</b> сразу. Перетащи питомца в окошко «Хил», «Боец» или «Грузчик» вверху (или выбери питомца и тапни окошко). Седлать можно главного (первого в команде).</p>';
       if (ps >= 2) d += '<p class="note"><b>Верховая езда открыта:</b> скорость ×' + ((1.35 + (sp.mods[3] - 1) * 0.8) * (sp.id === 'dragon' ? 1.25 : 1)).toFixed(2) + (WATER_SP[sp.id] ? ', по воде ходит' : ', по воде не ходит') + '. ' + (act ? 'Клавиша R.' : 'Возьмите питомца с собой.') + '</p>' + (act ? '<div class="prole"><button type="button" class="btn go" data-pact="ride" data-v="0">' + (S.ride ? 'Слезть' : 'Оседлать') + '</button></div>' : '');
       else d += '<p class="note">🔒 Верховая езда откроется на 40-м уровне питомца после посещения 15-й глубины.</p>';
@@ -14468,7 +15978,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var tbb = e.target.closest('[data-ptab]'); if (tbb) { S.petTab = +tbb.getAttribute('data-ptab'); renderPets(); return; }
     var b = e.target.closest('[data-pact]'); if (!b) return; sfxInit();
     var a = b.getAttribute('data-pact'), v = b.getAttribute('data-v');
-    if (a === 'sel') { var i0 = +v; if (S.petSel === i0 && S.pets[i0] && S.petAct !== i0 && (S.petTm || []).indexOf(i0) < 0) { petUse(i0); renderPets(); return; } S.petSel = i0; }
+    if(a==='cloak'){
+      S.petCloak=!S.petCloak;
+      if(myPet)myPet.mesh.visible=!!(S.ride&&mountPet())||!S.petCloak;
+      crewX.forEach(e=>e.m.mesh.visible=!S.petCloak);
+      saveDirty=true;saveGame();
+    }else if(a==='charm'){
+      const [id,choice]=v.split(':').map(Number);
+      if(!S.pets[id]||![1,2].includes(choice))return;
+      S.pets[id].charm=choice;S.petSel=id;saveDirty=true;refreshQuest();saveGame();
+    }else if (a === 'sel') { var i0 = +v; if (S.petSel === i0 && S.pets[i0] && S.petAct !== i0 && (S.petTm || []).indexOf(i0) < 0) { petUse(i0); renderPets(); return; } S.petSel = i0; }
     else if (a === 'use') { petUse(+v); S.petSel = +v; }
     else if (a === 'tdrop') { petSlotClear(+v); }
     else if (a === 'sclr') { petSlotClear(+v); }
@@ -14789,7 +16308,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!player.target) player.target = LV.boss; return false;
     }
     if (id === 'pets') {
-
+      if(!autoTameReady())return true;
       var wc = null; bd = 1e9;
       for (i = 0; i < wild.length; i++) { var w = wild[i]; if ((w.tries || 0) >= 6) continue; dd = Math.hypot(w.x - player.x, w.z - player.z); if (dd < bd) { bd = dd; wc = w; } }
       if (!wc) return true;
@@ -14904,7 +16423,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       const step=firstSteps();
       if(step?.[0])return talk(villageNpcs.find(n=>n.name===step[0]),step.join('|'));
       if(step&&companionStep()&&!q.patrol){
-        if(AP.steps.some(x=>x.on&&x.id==='pets')&&wild.length&&petOwnedIdx(petSpIdx('slime'),0)<0){
+        if(autoTameReady()&&AP.steps.some(x=>x.on&&x.id==='pets')&&wild.length&&petOwnedIdx(petSpIdx('slime'),0)<0){
           if(wildGroup().length)tameStart(true);else go(wild[0]);
           return true;
         }
@@ -15167,6 +16686,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     setInterval(sync, 300);
     sync();
   })();
+  let skipTraining;
   /* ===== v261: одно сообщение при создании героя ===== */
   (function () {
     var KEY = 'sunset-tut-v1';
@@ -15231,10 +16751,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     card.setAttribute('aria-modal', 'true');
     card.setAttribute('aria-labelledby', 'tutBriefTitle');
     card.innerHTML = '<div class="briefBox"><div class="briefMark">Первые шаги</div><h2 id="tutBriefTitle">Перед выходом в путь</h2>' +
-      '<p>Сначала осмотрись. Собирай сундуки и надевай снаряжение. Приручай и призывай питомцев.</p>' +
+      '<p>Сначала осмотрись. Собирай сундуки и надевай снаряжение. Мира в деревне научит находить и приручать зверей.</p>' +
       '<p>Книги открывают и усиливают навыки — изучи их и поставь навыки в ячейки.</p>' +
       '<p>Улучшай вещи и умения, прежде чем идти к сильным врагам.</p>' +
-      '<button type="button">Понятно</button></div>';
+      '<button type="button">Понятно</button><button type="button" class="skipAll" title="Пропустить всё обучение и начать в деревне">Skip all</button></div>';
     document.body.appendChild(card);
     var openNow = false, autoOpen = false, wasPaused = false;
     function show(manual) {
@@ -15243,6 +16763,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!manual) { st.started = true; save(); }
       wasPaused = !!S.paused; S.paused = true;
       card.hidden = false;
+      card.querySelector('.skipAll').hidden=manual;
       card.querySelector('button').focus();
     }
     function close() {
@@ -15252,6 +16773,16 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       S.paused = wasPaused;
       autoOpen = false;
     }
+    skipTraining=function(){
+      close();st.done=st.started=true;save();
+      // Skip the guided walk, keep the village's optional rewards unclaimed.
+      const q=S.villageJournal||(S.villageJournal={});
+      Object.assign(q,{skipTraining:true,mira:true,elder:true,deferKit:true,deferBooks:true,deferPets:true});
+      S.prologueStage=1;S.paused=false;
+      $('hint').classList.add('gone');$('screenTip')?.remove();
+      saveDirty=true;saveGame();startLevel(1,false);
+    };
+    card.querySelector('.skipAll').addEventListener('click',skipTraining);
     card.querySelector('button').addEventListener('click', close);
     document.addEventListener('keydown', function (e) {
       if (!openNow || e.key !== 'Escape') return;
@@ -15406,6 +16937,17 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     document.addEventListener('sunset-play-started', function () { apply('wldMini'); });
     document.body.appendChild(gear); document.body.appendChild(quick);
     gear.onclick = function () { showQuick(quick.hidden); };
+    const restoreSkills=document.createElement('button');
+    restoreSkills.id='restoreSkillBar';restoreSkills.type='button';restoreSkills.className='btn sm';
+    restoreSkills.innerHTML='<span aria-hidden="true">↺</span><span>Вернуть умения</span>';
+    restoreSkills.title='Вернуть нижнюю панель умений на место';
+    restoreSkills.onclick=function(){
+      if(editing)return;
+      showQuick(false);delete L.skBottom;save();apply('skBottom');
+      skPage=0;renderSkillBar();requestAnimationFrame(phoneSkills);
+      toast('Панель умений возвращена вниз','#ffd58a');
+    };
+    quick.appendChild(restoreSkills);
     document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !quick.hidden) showQuick(false); });
     document.addEventListener('pointerdown', function (event) {
       if (!document.body.classList.contains('layEdit') && !quick.hidden && !quick.contains(event.target) && !gear.contains(event.target)) showQuick(false);
@@ -16575,6 +18117,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (firstPerson) firstPitch = Math.max(-1.35, Math.min(1.35, firstPitch - dy * .005 * camSens));
     else phi = Math.min(1.3, Math.max(.45, phi - dy * .005 * camSens));
   }
+  let creatorZoom=false,creatorAngle=.14;
   function placeCamera() {
     var inFirstPerson = firstPerson && $('welcome').hidden && $('create').hidden;
     pm.visible = !inFirstPerson && !(wantsWayfarer(S.path) && !knightModel && THREE.GLTFLoader && !wayfarerFailed);
@@ -16585,9 +18128,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       return;
     }
     if (!$('create').hidden) {
-      const angle=pg.rotation.y+.18;
-      camera.position.set(camTarget.x+radius*.97*Math.sin(angle),camTarget.y+radius*.24,camTarget.z+radius*.97*Math.cos(angle));
-      camera.lookAt(camTarget);return;
+      const angle=pg.rotation.y+creatorAngle, distance=creatorZoom?2.16:7.55;
+      const focus=camTarget.y+(creatorZoom?.665:-.085);
+      camera.position.set(camTarget.x+distance*Math.sin(angle),focus+distance*(creatorZoom?.053:.147),camTarget.z+distance*Math.cos(angle));
+      camera.lookAt(camTarget.x,focus,camTarget.z);return;
     }
     if(iso){
       var half=radius*(camera.aspect<.9?.6:.42);
@@ -16616,8 +18160,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       const stacked = box.width > bounds.width * .85;
       const freeW = stacked ? w : Math.max(1,box.left-bounds.left);
       const freeH = stacked ? Math.max(1,box.top-bounds.top) : h;
-      camera.setViewOffset(w,h,(w-freeW)/2,(h-freeH)/2,w,h);
-      camera.fov = 2*Math.atan(.177*h/Math.min(freeH,freeW*1.31))*180/Math.PI;
+      const editor=$('create');
+      editor.style.setProperty('--cam-x', (bounds.left+freeW/2)+'px');
+      editor.style.setProperty('--cam-y', (bounds.top+freeH-Math.min(32,freeH*.061))+'px');
+      camera.setViewOffset(w,h,(w-freeW)/2,(h-freeH+44)/2,w,h);
+      camera.fov = 2*Math.atan(.171*h/Math.max(1,Math.min(freeH-50,freeW*1.31)))*180/Math.PI;
     }
     camera.updateProjectionMatrix();
   }
@@ -16632,7 +18179,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function angLerp(a, b, k) { var d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; }
   var depthRequested = false;
   function updatePlayer(dt, t) {
-    resetRider();
+    resetRider();releaseMartialPose(knightModel,S.dead||motionLevel!==LV||!isMonk());
     var startX=player.x,startZ=player.z;
     if(motionLevel!==LV||S.dead){
       motionLevel=LV;clearWalk();evade=null;evadeCD=jumps=jumpSpeed=jumpY=0;pg.rotation.x=0;pg.scale.y=1;
@@ -16740,9 +18287,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     pg.rotation.y = angLerp(pg.rotation.y, player.face, Math.min(1, dt * 16));
     if (usingWayfarer()) {
       if (knightLock > 0) knightLock = Math.max(0, knightLock - dt);
-      if (player.swing > 0 && knightSwingLast <= 0 && !(knightCurrent === 'cast_a_spell' && knightLock > 0.30)) knightPlay(isMonk() ? 'km_attack_thrust' : mage && S.wt !== 3 && knightClips.cast_a_spell ? 'cast_a_spell' : (S.wt === 3 && knightClips.km_attack_thrust ? 'km_attack_thrust' : 'km_attack_slash_sword'), true);
+      if (!isMonk() && player.swing > 0 && knightSwingLast <= 0 && !(knightCurrent === 'cast_a_spell' && knightLock > 0.30)) knightPlay(mage && S.wt !== 3 && knightClips.cast_a_spell ? 'cast_a_spell' : (S.wt === 3 && knightClips.km_attack_thrust ? 'km_attack_thrust' : 'km_attack_slash_sword'), true);
       else if (knightLock <= 0) knightPlay(player.moving && !S.ride ? 'km_walk_forward_sword' : 'idle_sword', false);
       knightSwingLast = player.swing; knightMixer.update(dt);
+      if(isMonk())advanceMartialPose(knightModel,dt,player.moving,!!S.ride);
       syncWayfarerGear();
     }
     if (pBody) pBody.rotation.x = player.moving ? 0.12 : 0;
@@ -17379,6 +18927,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     for (i = 0; i < mineGlows.length; i++) mineGlows[i].material.opacity = (0.7 + Math.sin(t * 9 + i * 2) * 0.12) * (0.75 + mix * 0.25);
     for (i = 0; i < hubLamps.length; i++) hubLamps[i].material.opacity = 0.75 + Math.sin(t * 5 + i * 2) * 0.15;
     villageNpcs.forEach(function(npc){if(npc.kind==="mira")return;
+      if(npc.pose&&(S.paused||transitioning))return;
       if(npc.pose){npc.pose.forEach((q,i)=>{if(q)npc.limbs[i].quaternion.copy(q)});npc.pose=null}
       if(npc.g.userData.act){npc.g.userData.act(S.paused?0:dt,'rest');return;}var a=npc.g.userData.npcAnim;if(!a)return;var q=t+a.phase;a.model.position.y=0.018+Math.sin(q*2.1)*0.018;a.model.rotation.z=Math.sin(q*1.15)*0.014;if(a.kind==='elder'){a.arms[1].rotation.x=-0.92+Math.sin(q*1.45)*0.16;a.legs[0].rotation.x=Math.sin(q*0.8)*0.018;}else{a.arms[0].rotation.z=-0.12+Math.sin(q*1.3)*0.035;if(a.lantern){a.lantern.rotation.z=Math.sin(q*1.6)*0.09;a.lantern.rotation.x=Math.sin(q*1.1)*0.035;}a.model.rotation.y=Math.sin(q*0.55)*0.025;}});
     for (i = 0; i < camps.length; i++) {
@@ -17432,6 +18981,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     placeCamera();
     sun.castShadow = renderer.shadowMap.enabled && !arenaLightEffects();
     if(wFrame%4===0)clearSight();
+    if(!$('charPanel').hidden)refreshPortrait();
     perfMid(); renderer.render(scene, camera); perfGpu();
 
     updateHud(dt); perfEnd();
@@ -17899,8 +19449,60 @@ var BAG_CAP = 300, STASH_MAX = 1000;
      function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : (hadSave ? 'Продолжить сюжет' : 'Начать сюжет'); if (menuMode) welcomePause(); else welcomePlay(); }
     function close() { w.hidden = true; welcomePause(); S.paused = fromMenu ? prev : false; sfxInit(); try { window.__musicStart && window.__musicStart(); } catch (e) {} if (!fromMenu && saveReady) document.dispatchEvent(new Event('sunset-play-started')); }
     var cr = $('create'), cg = 'm', cc = 'wanderer', c2 = '';
+    function zoomHero(on){
+      creatorZoom=on;
+      $('cZoom').setAttribute('aria-pressed',String(on));
+      $('cZoom').querySelector('span').textContent=on?'Во весь рост':'Приблизить';
+      $('cZoomPlus').style.display=on?'none':'';
+    }
+    $('cCamera').onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      if(b.id==='cZoom')zoomHero(!creatorZoom);
+      else creatorAngle+=Number(b.dataset.turn)*Math.PI/6;
+    };
+    function lookPanel(){
+      const mode=cr.dataset.edit,root=$('cOptions');
+      cr.querySelectorAll('button[data-edit]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.edit===mode)));
+      if(mode==='class'){root.replaceChildren();return}
+      const opts=S.appearance;
+      function row(key,label){
+        return '<div class="lookRow"><button type="button" data-option="'+key+'" data-dir="-1" aria-label="'+label+' назад">‹</button>'+
+          '<div><small>'+label+'</small><b aria-live="polite">'+lookLists[key][opts[key]]+'</b></div>'+
+          '<button type="button" data-option="'+key+'" data-dir="1" aria-label="'+label+' вперёд">›</button></div>';
+      }
+      function colors(key,label){
+        return '<div class="lookColors"><span>'+label+'</span><div>'+lookLists[key].map((c,i)=>{
+          const name=swatchNames[key][i];
+          return '<button type="button" data-option="'+key+'" data-index="'+i+'" style="--swatch:'+(i?'#'+c.toString(16).padStart(6,'0'):'#574334')+'" title="'+name+'" aria-label="'+label+' · '+name+'" aria-pressed="'+(opts[key]===i)+'">'+(i?opts[key]===i?'✓':'':'↺')+'</button>';
+        }).join('')+'</div></div>';
+      }
+      root.innerHTML=mode==='look'?row('face','Лицо')+row(cg==='f'?'locks':'cut','Причёска')+
+        (cg==='m'?row('beard','Борода'):'')+colors('color','Волосы')+colors('tone','Кожа'):
+        '<h3>'+clsTitleOf(cc,c2)+'</h3>'+row('suit','Костюм')+colors('dye','Ткань')+
+        '<p class="lookHint">Костюм меняет только внешний вид. Броня и оружие сохраняют свои свойства.</p>';
+      root.innerHTML+='<button type="button" class="btn sm" data-reset-look>Вернуть облик класса</button>';
+    }
+    cr.querySelector('.creatorModes').onclick=e=>{
+      const mode=e.target.closest('button')?.dataset.edit;
+      if(!mode)return;
+      cr.dataset.edit=mode;lookPanel();zoomHero(mode==='look');cr.querySelector('.cbox').scrollTop=0;
+    };
+    $('cOptions').onclick=e=>{
+      const b=e.target.closest('button');if(!b)return;
+      const key=b.dataset.option;
+      if(b.hasAttribute('data-reset-look'))S.appearance=validLook();
+      else if(key){
+        const len=lookLists[key].length;
+        S.appearance[key]=b.dataset.dir?(S.appearance[key]+Number(b.dataset.dir)+len)%len:Number(b.dataset.index);
+      }
+      if(usingWayfarer())dressHero(knightModel);
+      const buttons=[...$('cOptions').querySelectorAll('button')],i=buttons.indexOf(b);
+      lookPanel();$('cOptions').querySelectorAll('button')[i]?.focus({preventScroll:true});
+    };
     function crRender() {
-      $('cGen').querySelectorAll('[data-g]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-g') === cg); });
+      lookPanel();
+      $('cGen').querySelectorAll('[data-g]').forEach(function (b) { b.classList.toggle('on', b.dataset.g === cg);b.setAttribute('aria-pressed',String(b.dataset.g===cg)); });
       var h = '', k; for (k in CLS_INFO) h += '<button type="button" class="btn' + (k === cc ? ' on' : '') + (k === 'wanderer' ? ' wide' : '') + '" data-c="' + k + '">' + (k === 'wanderer' ? 'Странник' : CLS_INFO[k].n) + '</button>';
       $('cCls').innerHTML = h;
       var h2 = '<div class="cl2">Второй путь (даёт 50% бонусов):</div><div class="ccls2"><button type="button" class="btn' + (!c2 ? ' on' : '') + '" data-c2="">Нет</button>';
@@ -17918,7 +19520,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     $('cDev').addEventListener('click', function (e) { var b = e.target.closest('[data-dev]'); if (b) devSet(b.getAttribute('data-dev'), true); });
     var crStep = 1;
-    function crGo(n) { crStep = Math.max(1, Math.min(2, n)); cr.setAttribute('data-step', String(crStep)); var t = $('cStepT'); if (t) t.textContent = 'Шаг ' + crStep + ' из 2 · ' + ['имя, пол и класс', 'устройство и интерфейс'][crStep - 1]; $('cName').blur(); }
+    function crGo(n) { crStep = Math.max(1, Math.min(2, n)); cr.setAttribute('data-step', String(crStep)); var t = $('cStepT'); cr.querySelector('.cbox').scrollTop=0; if(crStep===2)zoomHero(false); if (t) t.textContent = 'Шаг ' + crStep + ' из 2 · ' + ['создание героя', 'устройство и интерфейс'][crStep - 1]; $('cName').blur(); }
     $('cNext').addEventListener('click', function () { crGo(crStep + 1); });
     $('cBack').addEventListener('click', function () { if (crStep > 1) return crGo(crStep - 1);
       cr.hidden = true; document.body.classList.remove('creating');
@@ -17926,7 +19528,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       resize(); renderCharacterGate(); });
     $('cName').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') $('cNext').click(); });
     $('cName').addEventListener('keyup', function (e) { e.stopPropagation(); });
-    function crOpen() { crGo(1); w.hidden = true; cr.hidden = false; document.body.classList.add('creating'); radius0 = radius; radius = 8; try { resize(); } catch (eR) {} if (!dev) devSet(isMobile ? 'ph' : 'pc', isMobile); else devSet(dev, false); crRender(); heroPick(cg, cc, c2); }
+    function crOpen() { cr.dataset.edit='class'; S.appearance=validLook(); creatorAngle=.14;zoomHero(false); crGo(1); w.hidden = true; cr.hidden = false; document.body.classList.add('creating'); radius0 = radius; radius = 8; try { resize(); } catch (eR) {} if (!dev) devSet(isMobile ? 'ph' : 'pc', isMobile); else devSet(dev, false); crRender(); heroPick(cg, cc, c2); }
     $('cGen').addEventListener('click', function (e) { var b = e.target.closest('[data-g]'); if (!b) return; cg = b.getAttribute('data-g'); crRender(); heroPick(cg, cc, c2); });
     $('cCls').addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (!b) return; cc = b.getAttribute('data-c'); if (c2 === cc || cc === 'wanderer'||cc==='monk') c2 = ''; crRender(); heroPick(cg, cc, c2); });
     $('cCls2').addEventListener('click', function (e) { var b = e.target.closest('[data-c2]'); if (!b) return; c2 = b.getAttribute('data-c2'); crRender(); heroPick(cg, cc, c2); });
@@ -17938,7 +19540,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var storyPages = [
       { tag: 'ПОСЛЕДНИЙ ВЕЧЕР В НАШЕМ МИРЕ', title: 'Ты запускаешь игру.', text: 'Обычный вечер. Ты садишься за компьютер и открываешь «Остров Заката». Но экран вдруг вспыхивает изнутри — и тянет тебя к себе.' },
       { tag: 'РИТУАЛ ПРИЗЫВА ПРЕРВАН', title: 'По ту сторону экрана', text: 'Королевский маг пытался призвать защитника. Гоблины ворвались в башню и исказили заклинание. Вместо замка ты падаешь у пограничной деревни.' },
-      { tag: 'ПРОЛОГ · ГЛАВА 1', title: 'Деревня под ударом', text: 'Гоблины уже прорвали защиту. Твой белый комплект подобран под класс. Осмотрись, выбери питомцев и помоги жителям отбить нападение.' }
+      { tag: 'ПРОЛОГ · ГЛАВА 1', title: 'Деревня под ударом', text: 'Гоблины уже прорвали защиту. Твой белый комплект подобран под класс. Найди Миру и помоги жителям отбить нападение. Позже она научит тебя приручать зверей.' }
     ];
     function storyShow() {
       if (!storyIntro) {
@@ -17946,9 +19548,14 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         st.textContent = '#storyIntro{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:18px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 42%,rgba(75,35,34,.55),rgba(7,6,12,.94) 72%);color:#f5e5ce;font-family:var(--font-body,system-ui,sans-serif);animation:storyIn .45s ease-out}#storyIntro[hidden]{display:none}@keyframes storyIn{from{opacity:0}to{opacity:1}}#storyIntro .storyCard{position:relative;width:min(620px,100%);box-sizing:border-box;padding:clamp(22px,5vw,42px);border:1px solid #bd8a4c;border-radius:16px;background:linear-gradient(145deg,rgba(42,25,22,.98),rgba(14,11,15,.98));box-shadow:0 24px 90px #000b,inset 0 1px #ffe0aa24;overflow:hidden}#storyIntro .storyCard:before{content:"";position:absolute;inset:-1px auto -1px 0;width:4px;background:linear-gradient(transparent,#f59c55,#ffd894,transparent);box-shadow:0 0 24px #fa9b57}#storyIntro .storyTag{color:#ffb36b;font-size:11px;letter-spacing:.18em;font-weight:800}#storyIntro .storyTitle{margin:14px 0 10px;font:700 clamp(28px,6vw,42px)/1.08 var(--font-display,Georgia,serif);color:#ffe3b9;text-shadow:0 2px 18px #f2743544}#storyIntro .storyText{margin:0;color:#e3d3c3;font-size:clamp(15px,2.4vw,18px);line-height:1.65}#storyIntro .storyProgress{display:flex;gap:7px;margin:26px 0 20px}#storyIntro .storyProgress i{height:3px;flex:1;background:#655044;border-radius:9px;transition:background .25s,box-shadow .25s}#storyIntro .storyProgress i.on{background:#ffad64;box-shadow:0 0 12px #ff9a50}#storyIntro .storyActions{display:flex;align-items:center;justify-content:space-between;gap:12px}#storyIntro .storySkip{border:0;background:transparent;color:#c5ae96;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:10px 0}#storyIntro .storyNext{border:1px solid #ffd28d;border-radius:9px;padding:12px 22px;background:linear-gradient(#ffbd78,#e7793d);color:#28150e;font:700 15px var(--font-body,system-ui,sans-serif);cursor:pointer;box-shadow:0 5px 18px #0006}#storyIntro .storyNext:hover{filter:brightness(1.08)}@media(max-width:480px){#storyIntro .storyCard{padding:24px 20px;border-radius:13px}#storyIntro .storyProgress{margin:20px 0 16px}#storyIntro .storyActions{align-items:stretch;flex-direction:column-reverse}#storyIntro .storyNext{width:100%}}@media(prefers-reduced-motion:reduce){#storyIntro{animation:none}}';
         document.head.appendChild(st);
         storyIntro = document.createElement('section'); storyIntro.id = 'storyIntro'; storyIntro.hidden = true;
-        storyIntro.innerHTML = '<div class="storyCard" role="dialog" aria-modal="true" aria-labelledby="storyTitle"><div class="storyTag" id="storyTag"></div><h2 class="storyTitle" id="storyTitle"></h2><p class="storyText" id="storyText"></p><div class="storyProgress" aria-hidden="true"><i></i><i></i><i></i></div><div class="storyActions"><button class="storySkip" type="button" id="storySkip">Пропустить вступление</button><button class="storyNext" type="button" id="storyNext">Далее →</button></div></div>';
+        storyIntro.innerHTML = '<div class="storyCard" role="dialog" aria-modal="true" aria-labelledby="storyTitle"><button type="button" class="skipAll" title="Пропустить вступление и обучение, начать в деревне">Skip all</button><div class="storyTag" id="storyTag"></div><h2 class="storyTitle" id="storyTitle"></h2><p class="storyText" id="storyText"></p><div class="storyProgress" aria-hidden="true"><i></i><i></i><i></i></div><div class="storyActions"><button class="storySkip" type="button" id="storySkip">Пропустить вступление</button><button class="storyNext" type="button" id="storyNext">Далее →</button></div></div>';
         document.body.appendChild(storyIntro);
-        function finishStory() { storyIntro.hidden = true; showStarterPets(); }
+        function finishStory() {
+          if(storyIntro.hidden)return;
+          storyIntro.hidden=true; S.paused=false;
+          S.prologueStage=1; saveDirty=true; saveGame();startLevel(1,false);
+        }
+        storyIntro.querySelector('.skipAll').onclick=()=>{storyIntro.hidden=true;skipTraining()};
         storyIntro.querySelector('#storySkip').addEventListener('click', finishStory);
         storyIntro.querySelector('#storyNext').addEventListener('click', function () { storyPage++; if (storyPage >= storyPages.length) { finishStory(); return; } renderStory(); });
         storyIntro.addEventListener('keydown', function (e) { if (e.key === 'Escape') finishStory(); });
@@ -17962,56 +19569,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       monkLearn(true);derive(); S.hp = S.maxHp; S.mp = S.maxMp;
       try { heroGearBuild(); } catch (eG) {}
     }
-    var starterPets = { atk: 'wolf', heal: 'rabbit', loot: 'slime' }, starterPetBox = null;
-    function renderStarterPets() {
-      var root = starterPetBox.querySelector('#starterPetOptions'); root.innerHTML = '';
-      [['atk', 'wolf', 'fox'], ['heal', 'rabbit', 'turtle'], ['loot', 'slime', 'owl']].forEach(function (group) {
-        var role = group[0], row = document.createElement('section'); row.className = 'starterRole';
-        var heading = document.createElement('h3'); heading.textContent = SLOT_N[role]; row.appendChild(heading);
-        var choices = document.createElement('div'); choices.className = 'starterChoices';
-        group.slice(1).forEach(function (id) {
-          var si = petSpIdx(id), spec = PET_SP[si], b = document.createElement('button');
-          b.type = 'button'; b.className = 'starterPet'; b.setAttribute('data-role', role); b.setAttribute('data-species', id);
-          b.setAttribute('aria-pressed', starterPets[role] === id ? 'true' : 'false');
-          var icon = document.createElement('span'); icon.className = 'starterPetIcon'; icon.textContent = spec.ic; b.appendChild(icon);
-          var info = document.createElement('span'); info.className = 'starterPetInfo';
-          var name = document.createElement('b'); name.textContent = spec.n; info.appendChild(name);
-          var desc = document.createElement('small'); desc.textContent = spec.d; info.appendChild(desc); b.appendChild(info); choices.appendChild(b);
-        });
-        row.appendChild(choices); root.appendChild(row);
-      });
-    }
-    function showStarterPets() {
-      if (!starterPetBox) {
-        var style = document.createElement('style');
-        style.textContent = '#starterPetBox{position:fixed;inset:0;z-index:100001;display:grid;place-items:center;padding:16px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 40%,rgba(75,35,34,.52),rgba(7,6,12,.95) 74%);color:#f5e5ce;font-family:var(--font-body,system-ui,sans-serif)}#starterPetBox[hidden]{display:none}#starterPetBox .starterCard{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:clamp(20px,4vw,32px);border:1px solid #bd8a4c;border-radius:16px;background:linear-gradient(145deg,#2c1a17,#130d0d 78%);box-shadow:0 24px 90px #000b,inset 0 1px #ffe0aa24}#starterPetBox .starterEyebrow{color:#ffb36b;font-size:11px;letter-spacing:.16em;font-weight:800}#starterPetBox h2{margin:8px 0;color:#ffe3b9;font:700 clamp(25px,5vw,36px)/1.1 var(--font-display,Georgia,serif)}#starterPetBox .starterLead{margin:0 0 16px;color:#dfcdb9;line-height:1.5}#starterPetBox .starterRole{margin:14px 0 0}#starterPetBox .starterRole h3{margin:0 0 7px;color:#e9b86f;font-size:14px}#starterPetBox .starterChoices{display:grid;grid-template-columns:1fr 1fr;gap:8px}#starterPetBox .starterPet{display:flex;align-items:center;gap:12px;min-height:74px;padding:10px 12px;text-align:left;border:1px solid #6d4a30;border-radius:10px;background:linear-gradient(145deg,#241914,#17100e);color:#f4e3cf;cursor:pointer}#starterPetBox .starterPet[aria-pressed=true]{border-color:#ffc56f;box-shadow:0 0 0 1px #ffc56f66,0 0 18px #ee9b4633;background:linear-gradient(145deg,#49301d,#241610)}#starterPetBox .starterPetIcon{font-size:29px;filter:drop-shadow(0 3px 4px #0008)}#starterPetBox .starterPetInfo{display:grid;gap:3px}#starterPetBox .starterPetInfo small{color:#cbb9a5;font-size:11px;line-height:1.3}#starterPetBox .starterFooter{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding-top:14px;border-top:1px solid #785639}#starterPetBox .starterReady{border:1px solid #ffd28d;border-radius:9px;padding:12px 20px;background:linear-gradient(#ffbd78,#e7793d);color:#28150e;font:700 15px var(--font-body,system-ui,sans-serif);cursor:pointer}#starterPetBox .starterReady:hover{filter:brightness(1.08)}#starterPetBox .starterHint{font-size:12px;color:#b9a58a}@media(max-width:520px){#starterPetBox .starterChoices{grid-template-columns:1fr}#starterPetBox .starterFooter{align-items:stretch;flex-direction:column-reverse}#starterPetBox .starterReady{width:100%}}';
-        document.head.appendChild(style);
-        starterPetBox = document.createElement('section'); starterPetBox.id = 'starterPetBox'; starterPetBox.hidden = true;
-        starterPetBox.innerHTML = '<div class="starterCard" role="dialog" aria-modal="true" aria-labelledby="starterPetTitle"><div class="starterEyebrow">ПОДГОТОВКА К ПРОЛОГУ</div><h2 id="starterPetTitle">Собери первую команду</h2><p class="starterLead">Белая экипировка уже надета: оружие выбрано по твоему классу. Выбери по одному питомцу каждой роли — их можно будет заменить позже.</p><div id="starterPetOptions"></div><div class="starterFooter"><span class="starterHint">Боец · лекарь · грузчик</span><button type="button" class="starterReady" id="starterPetReady">В деревню с отрядом</button></div></div>';
-        document.body.appendChild(starterPetBox);
-        starterPetBox.querySelector('#starterPetOptions').addEventListener('click', function (e) {
-          var b = e.target.closest('.starterPet'); if (!b) return;
-          starterPets[b.getAttribute('data-role')] = b.getAttribute('data-species'); renderStarterPets();
-        });
-        starterPetBox.querySelector('#starterPetReady').addEventListener('click', function () {
-          S.pets = []; S.petAct = -1; S.petTm = [];
-          var assigned = { heal: -1, atk: -1, loot: -1 };
-          ['heal', 'atk', 'loot'].forEach(function (role) { var ix = petAdd(petSpIdx(starterPets[role]), 0, true); if (ix >= 0) assigned[role] = ix; });
-          petCrewSet(assigned); starterPetBox.hidden = true; S.paused = false; S.prologueStage = 1; S.firstCrystal = false; S.firstOutpost = false; S.secondCrystal = false; S.thirdCrystal = false; S.fourthCrystal = false; S.fifthCrystal = false; S.sixthCrystal = false; S.barrierActivated = false; saveDirty = true;
-          try { saveGame(); } catch (eS) {}
-          startLevel(1, false);
-          setTimeout(function () { toast('<b>На деревню напали!</b> Очисти лагеря, затем активируй алтарь и победи вожака гоблинов. Коснись жителей, если нужен совет.', '#ffd27a'); }, 900);
-        });
-      }
-      renderStarterPets(); S.paused = true; starterPetBox.hidden = false; starterPetBox.querySelector('#starterPetReady').focus();
-    }
     function renderStory() {
       var page = storyPages[storyPage];
       storyIntro.querySelector('#storyTag').textContent = page.tag;
       storyIntro.querySelector('#storyTitle').textContent = page.title;
       storyIntro.querySelector('#storyText').textContent = page.text;
       storyIntro.querySelectorAll('.storyProgress i').forEach(function (el, i) { el.classList.toggle('on', i <= storyPage); });
-      storyIntro.querySelector('#storyNext').textContent = storyPage === storyPages.length - 1 ? 'Выбрать отряд' : 'Далее →';
+      storyIntro.querySelector('#storyNext').textContent = storyPage === storyPages.length - 1 ? 'На поляну' : 'Далее →';
     }
     $('cGo').addEventListener('click', function () { try { S.hname = String($('cName').value || '').replace(/[<>&"]/g, '').trim().slice(0, 16); } catch (eN) {} cr.hidden = true; document.body.classList.remove('creating'); try { resize(); } catch (eR) {} if (radius0) radius = radius0; grantStarterLoadout(); saveReady = true; saveDirty = true; saveGame(); close(); storyShow(); });
     var welcomeExtras = $('welcomeExtras'), welcomeMenuToggle = $('welcomeMenuToggle');
@@ -18075,9 +19639,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if(pendingRebirth){
       heroPick(S.gen,S.cls||'wanderer',S.cls2);
       grantStarterLoadout();
-      var assigned={};
-      Object.keys(starterPets).forEach(function(role){assigned[role]=petAdd(petSpIdx(starterPets[role]),0,true);});
-      petCrewSet(assigned); S.prologueStage=1;
+      S.prologueStage=1;
       pendingRebirth=false; saveGame(); close();
       toast('Перерождение · '+clsTitle()+' · уровень 1','#ffd27b');
     }else if (intent) {
@@ -18093,7 +19655,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       let tries=0;
       const timer=setInterval(()=>{
         const fb=$('b-full');
-        if(++tries>240||!fb||fb.dataset.limited||document.fullscreenElement||document.webkitFullscreenElement){clearInterval(timer);return}
+        if(S.villageJournal?.skipTraining||++tries>240||!fb||fb.dataset.limited||document.fullscreenElement||document.webkitFullscreenElement){clearInterval(timer);return}
         if(document.hidden||S.paused||transitioning)return;
         let button=Array.from(document.querySelectorAll('[data-screen-shortcut],#b-full')).find(b=>{
           const box=b.getBoundingClientRect();
@@ -18121,7 +19683,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.5.0';
+   var VERSION = '1.5.1';
   $('welcomeVersion').textContent='Версия: '+VERSION;
   var VK_GROUP = 'https://vk.ru/craftgamescg';
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
@@ -18139,6 +19701,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
   });
   var LOG = [
+    ['1.5.1 · Герои Острова', 'Внешность, бой и общение', [
+      'При создании героя можно приблизить лицо, выбрать причёску, оттенок волос и костюм. В инвентаре виден свой герой с надетыми вещами.',
+      'У Странника новая модель головы. Обновили внешность жителей и работу кузнеца Брана у наковальни.',
+      'Монах и монахиня теперь бьют руками. Обновили анимацию ударов и боевую стойку.',
+      'Новый герой начинает без питомцев. Спутников можно приручить, а затем скрыть в окне питомцев.',
+      'Опытные игроки могут пропустить обучение кнопкой Skip all. В чате стало больше места для сообщений.'
+    ]],
     ['1.5.0 · Пробуждение Острова', 'Большое обновление', [
       'У героев новые образы. Рассмотри оружие, щиты, украшения и свечение заточки.',
       'В атласе 100 навыков. Выбери школу, сравни приёмы и собери свою панель. Чем ниже ряд, тем выше ранг силы.',
@@ -18339,7 +19908,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var MEMO = [
     ['🎒 Инвентарь (кнопка «Герой»)', ['Нажми на вещь и надень её вручную. Стрелка ▲ у вещи значит «лучше надетой».', 'Вещи продаются вручную из рюкзака.', '«Продать белые» очищает рюкзак одним нажатием: закреплённые, заточенные вещи, книги и расширения рюкзака сохраняются. Другие массовые продажи требуют подтверждения.', 'Ценное убирай в сундук («Всё в сундук»).']],
     ['✨ Навыки', ['Книги падают из лагерей и сундуков. В окне «Герой» → «Навыки» можно изучить все подходящие книги из рюкзака одним нажатием; повторная книга усиливает навык.', 'Открой «Герой» → «Навыки», тапни пустую ячейку внизу, потом навык. В бою жми цифры 1–9.']],
-    ['🐾 Питомцы', ['На некоторых глубинах бродит один зверёк. Нажми на зверька — герой подойдёт и приручит его. Успех 100%. Выбери спутника в «Герой → Питомцы».', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
+    ['🐾 Питомцы', ['Спроси Миру о питомцах в деревне. Найди дикого зверя, нажми на него, затем надень оберег и возьми спутника в команду.', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
     ['⚔ Бой и глубины', ['Чтобы пройти глубину, не нужно зачищать всю карту: призови босса на алтаре, победи его и войди в портал. Лагеря дают лут и опыт.', 'Глубина засчитывается (для звёзд и рейтинга), когда побеждён босс алтаря.', 'Быстрые пути у лагерей открываются после победы над боссами глубин: +5 после 10, +10 после 25, +25 после 50, +50 после 100, +100 после 200. Вернуться можно кнопкой ↩ внизу.', 'Каждая 10-я глубина: 👑 Король гоблинов. 50, 150, 250…: ⚔ Рыцари (5 разных). 100, 200, 300…: 🐉 Драконы.', 'Кровавые врата: арена волнами. Сложность 1–100, чем выше, тем лучше награда.']],
     ['💀 Мучение', ['Открывается перерождениями: каждое перерождение +1 уровень, предела нет.', 'Включается в «Тренировка и перерождение». Карты становятся склепами, карта открывается по мере хода.', 'Враги сильнее, но золото, опыт и лут лучше. Победа над боссом алтаря в Мучении умножает звёзды при перерождении.', 'Только в Мучении падают уникальные вещи Мучения.']],
     ['🧭 Путешествие', ['Режим выбирается на стартовом экране, у него свой герой. Перед началом появится короткая памятка.', 'Одна бесконечная карта: чем дальше от начала, тем сильнее враги. Каждые 160 м новый край.', 'Логова боссов с табличкой уровня: 🟢 легко, 🟡 в самый раз, 🔴 опасно, 💀 почти смерть. Подойди, и выйдет хозяин логова.', 'Карта открывается по мере хода: «🗺 Карта» или клавиша M.']],
@@ -18408,14 +19977,59 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function hideJoin(){joinToast.hidden=true;if(joinTimer)clearTimeout(joinTimer);joinTimer=0;}
   function showJoin(nick){var disabled=false;try{disabled=localStorage.getItem('sunset-join-notify')==='0';}catch(e){}if(disabled||!nick)return;document.getElementById('jtTitle').textContent=nick+' вошёл в игру';document.getElementById('jtDisable').checked=false;joinToast.hidden=false;if(joinTimer)clearTimeout(joinTimer);joinTimer=setTimeout(hideJoin,8000);}
   joinToast.querySelector('.jtClose').onclick=hideJoin;document.getElementById('jtDisable').onchange=function(){if(!this.checked)return;try{localStorage.setItem('sunset-join-notify','0');var pref=document.getElementById('uiJoinNotify');if(pref)pref.checked=false;}catch(e){}hideJoin();};
-  var box=document.createElement('div');box.id='ocBox';box.hidden=true;box.innerHTML='<section class="ocCard" role="dialog" aria-modal="true" aria-label="Чат игроков"><header><strong>Чат игроков</strong><button class="btn sm" id="ocClose" aria-label="Закрыть">✕</button></header><nav id="ocTabs"><button class="btn sm on" id="ocOnline">Игроки онлайн</button><button class="btn sm" id="ocChat">Чат</button><button class="btn sm" id="ocRestore" hidden>Вернуть скрытые</button></nav><div id="ocStatus" role="status">Подключение к общему чату…</div><div id="ocList"></div><form id="ocForm" hidden><input id="ocText" maxlength="280" autocomplete="off" placeholder="Сообщение, до 280 символов" aria-label="Сообщение"><button class="btn go" id="ocSend" type="submit">Отправить</button></form><div id="ocNotice">Вы подключены автоматически. Ник, площадка, версия, уровень и глубина видны участникам. Сообщения хранятся до 24 часов; скрытие действует только на этом устройстве.</div></section>';document.body.appendChild(box);
+  var box=document.createElement('div');box.id='ocBox';box.hidden=true;box.innerHTML='<section class="ocCard" role="dialog" aria-modal="true" aria-label="Чат игроков"><header><strong>Чат игроков</strong><button class="btn sm" id="ocClose" aria-label="Закрыть">✕</button></header><nav id="ocTabs"><button class="btn sm on" id="ocOnline">Игроки онлайн</button><button class="btn sm" id="ocChat">Чат</button><button class="btn sm" id="ocRestore" hidden>Вернуть скрытые</button></nav><div id="ocStatus" role="status">Подключение к общему чату…</div><div id="ocList"></div><form id="ocForm" hidden><input id="ocText" maxlength="280" autocomplete="off" placeholder="Сообщение, до 280 символов" aria-label="Сообщение"><button class="btn go" id="ocSend" type="submit">Отправить</button></form><div id="ocNotice">Вы подключены автоматически. Ник, класс, площадка, версия, уровень и глубина видны участникам. Сообщения хранятся до 24 часов; скрытие действует только на этом устройстве.</div></section>';document.body.appendChild(box);
   box.firstElementChild.id = 'coopChatCard';
+  style.textContent+=`
+    #ocBox .ocCard{padding:10px;gap:6px;max-width:100%;max-height:calc(var(--oc-height,100dvh) - 46px)!important}
+    #ocBox header{gap:6px;padding:0 0 6px}
+    #ocBox header>strong{font-family:Georgia,serif;font-weight:500;color:#ffe1ab;font-size:19px}
+    #ocBox header button,#ocBox #ocTabs button{padding:4px 10px;min-height:31px;font-size:13px;border-radius:8px}
+    #ocBox #ocTabs{gap:4px;flex-wrap:wrap}
+    #ocBox #ocList{padding:0 5px;scrollbar-color:#91633e #18100b;scrollbar-width:thin}
+    #ocList .ocRow{padding:5px 8px;line-height:1.32}
+    #ocList .ocMine{background:#ffb7670e}
+    #ocList .ocCall{background:#b4732638;border-left:2px solid #ffc379}
+    #ocList .ocBy{display:flex;align-items:center;gap:6px;min-height:24px}
+    #ocList .ocBy strong{font-size:13px}
+    #ocList .ocBy small{font-size:11px;color:#c5ab8e}
+    #ocList .ocBy .ocTail{margin-left:auto;flex-shrink:0}
+    #ocList .ocBy .ocMore{font-size:19px;background:transparent;border:none;min-height:24px;line-height:20px;min-width:32px;padding:0;color:#d4ad7e;border-radius:6px}
+    #ocList .ocBy .ocMore:is(:hover,[aria-expanded=true]){background:#674328;color:#fff4dc}
+    #ocList .ocRow p{margin:0 0 2px;font-size:14px;line-height:1.38;color:#ffefdb}
+    #ocList .ocRow a{color:#ffbe7b;text-decoration:underline;text-underline-offset:2px}
+    #ocList .ocPlayer{padding:9px 6px}
+    #ocList .ocPlayer button{float:right;min-height:32px;padding:3px 14px}
+    #ocList .ocPlayer b{color:#ffbd75;font-weight:500}
+    #ocList .ocHint{display:flex;gap:7px;align-items:center;justify-content:space-between;padding:4px 6px;border-bottom:1px solid #86654070}
+    #ocBox #ocDetails{border:none;background:none;color:#ffbb74;min-height:30px;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+    #ocBox #ocText{resize:none;min-height:38px;max-height:105px;height:38px;padding:7px 10px;line-height:22px;font-size:15px}
+    #ocBox #ocSend{min-height:38px;padding:4px 13px}
+    #ocBox #ocStatus:empty{display:none}
+    #ocBox #ocForm{gap:3px 6px}
+    #ocBox #ocCountText{font-size:11px}
+    #ocBox #ocNotice{font-size:12px;padding:6px 8px;color:#eed7b2;background:#412e20;border-radius:6px}
+    @media(max-width:540px),(max-height:460px){
+      #ocBox .ocCard{gap:4px;padding:6px}
+      #ocBox header>strong{display:none}
+      #ocBox #ocTabs{margin-right:auto;gap:3px}
+      #ocBox header button,#ocBox #ocTabs button{padding:3px 6px;font-size:12px}
+      #ocBox #ocText{font-size:16px}
+      #ocList .ocBy .ocMore{min-height:30px}
+      #ocBox #ocNotice:not([hidden]){display:block;max-height:60px;overflow:auto}
+    }
+  `;
+  const header=box.querySelector('header'),info=document.createElement('button');
+  info.className='btn sm';info.type='button';info.textContent='i';info.title='О чате';
+  info.setAttribute('aria-label','О чате');info.setAttribute('aria-expanded','false');
+  el('ocNotice').hidden=true;
+  info.onclick=()=>{el('ocNotice').hidden=!el('ocNotice').hidden;info.setAttribute('aria-expanded',String(!el('ocNotice').hidden))};
+  header.insertBefore(el('ocTabs'),el('ocClose'));header.insertBefore(info,el('ocClose'));
   if (window.winAdd) window.winAdd('coopChatCard', 'Чат игроков', close);
   function el(id){return document.getElementById(id);}
   var chatMax = 280, chatDraft = el('ocText');
   var editor = document.createElement('textarea');
   editor.id = chatDraft.id;
-  editor.rows = 3;
+  editor.rows = 1;
   editor.placeholder = 'Напиши сообщение…';
   editor.setAttribute('aria-label','Сообщение');
   chatDraft.parentNode.replaceChild(editor,chatDraft);
@@ -18424,6 +20038,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   el('ocForm').appendChild(chatCounter);
   editor.setAttribute('aria-describedby',chatCounter.id);
   function updateChatCounter() {
+    editor.style.height='38px';
+    if(editor.value)editor.style.height=Math.min(105,editor.scrollHeight+2)+'px';
     chatCounter.textContent = editor.value.trim().length + ' / ' + chatMax + ' · Ctrl+Enter отправить';
   }
   editor.addEventListener('input',updateChatCounter);
@@ -18436,10 +20052,69 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   updateChatCounter();
   var btn=document.createElement('button');btn.className='btn nb';btn.id='nb-social';btn.textContent='Чат';btn.title='Общий чат игроков';btn.type='button';el('nbar').insertBefore(btn,el('nb-menu'));
   var blinkStyle=document.createElement('style');blinkStyle.textContent='@keyframes ocUnreadPulse{0%,100%{background:#ff9c59;color:#241609;box-shadow:0 0 0 0 #ffad63aa}50%{background:#ffe0a6;color:#241609;box-shadow:0 0 0 7px #ffad6300}}#nb-social.ocUnread{animation:ocUnreadPulse 1.4s ease-in-out infinite;border-color:#ffe0a6;font-weight:800}@media(prefers-reduced-motion:reduce){#nb-social.ocUnread{animation:none;background:#ffb56f;color:#241609;outline:3px solid #ffe0a6}}';document.head.appendChild(blinkStyle);
-  var msgStyle=document.createElement('style');msgStyle.textContent='#ocToast{position:fixed;z-index:240;top:max(120px,calc(env(safe-area-inset-top,0px) + 115px));right:max(12px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - 24px));padding:10px 12px;border:1px solid #d5a35b;border-radius:10px;background:#241912f5;color:#ffe0b5;box-shadow:0 6px 22px #0009;text-align:left;cursor:pointer;font:14px/1.35 var(--font-body,sans-serif)}#ocToast[hidden]{display:none}#ocToast strong,#ocToast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ocToast span{color:#f5e5cf;margin-top:3px}@media(max-width:600px){#ocToast{top:max(74px,calc(env(safe-area-inset-top,0px) + 70px))}}';document.head.appendChild(msgStyle);
+  var msgStyle=document.createElement('style');msgStyle.textContent='#ocToast{position:fixed;z-index:270;top:max(120px,calc(env(safe-area-inset-top,0px) + 115px));right:max(12px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - 24px));padding:10px 12px;border:1px solid #d5a35b;border-radius:10px;background:#241912f5;color:#ffe0b5;box-shadow:0 6px 22px #0009;text-align:left;cursor:pointer;font:14px/1.35 var(--font-body,sans-serif)}#ocToast[hidden]{display:none}#ocToast strong,#ocToast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ocToast span{color:#f5e5cf;margin-top:3px}@media(max-width:600px){#ocToast{top:max(74px,calc(env(safe-area-inset-top,0px) + 70px))}}';document.head.appendChild(msgStyle);
   var msgToast=document.createElement('button');msgToast.id='ocToast';msgToast.type='button';msgToast.hidden=true;msgToast.innerHTML='<strong></strong><span></span>';document.body.appendChild(msgToast);
   var seenMessages=null,unread=0,msgTimer=0;
   function markRead(){unread=0;btn.textContent='Чат';btn.classList.remove('ocUnread');btn.removeAttribute('aria-label');msgToast.hidden=true;if(msgTimer)clearTimeout(msgTimer);msgTimer=0;}
+  function playerClass(row){
+    const cls=row.id===ownId?S.cls:row.cls;
+    return Object.hasOwn(CLS_INFO,cls)?CLS_INFO[cls].n:'Класс неизвестен';
+  }
+  function publicText(parent,value){
+    const text=String(value||'');
+    let from=0;
+    for(const found of text.matchAll(/https:\/\/[^\s<>"']+/ig)){
+      const raw=found[0].replace(/[.,!?;:»)\]]+$/,'');
+      let url;
+      try{url=new URL(raw)}catch(_){continue}
+      if(url.protocol!=='https:'||url.username||url.password||url.port||
+         !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?:[/?#][^\s\\]*)?$/i.test(raw)||
+         /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(raw))continue;
+      parent.append(text.slice(from,found.index));
+      const link=document.createElement('a');
+      link.textContent=raw;link.href=url.href;link.rel='noopener noreferrer nofollow ugc';link.target='_blank';
+      link.onclick=function(e){
+        if(!(/^https:\/\/vk\.(ru|com)\/(craftgamescg|games\/app54884719)\/?$/i.test(raw))&&
+          !window.confirm('Перейти из игры на сайт '+url.hostname+'?'))e.preventDefault();
+      };
+      parent.append(link);from=found.index+raw.length;
+    }
+    parent.append(text.slice(from));
+  }
+  var nextPoke=0,expandedId='',callId='',showVersions=false;
+  function isCall(m){return !!ownId&&m.poke===ownId&&!ownMessage(m);}
+  function addPoke(row,r){
+    if(!joined||!ownId||r.id===ownId||blocked.includes(r.id))return;
+    const poke=document.createElement('button');poke.type='button';poke.className='btn sm ocPoke';
+    poke.title='Позвать '+r.nick+' в общий чат';poke.textContent='Тык';
+    poke.disabled=Date.now()<nextPoke||busy;
+    poke.onclick=async function(){
+      if(busy||Date.now()<nextPoke)return;
+      busy=true;poke.disabled=true;el('ocSend').disabled=true;
+      try{
+        await post(payload('say',{text:'@'+r.nick+' · #'+String(r.id).slice(-4)+', загляни в чат!',poke:r.id}));
+        nextPoke=Date.now()+30000;
+        await refresh(true);status('В общем чате позвали '+r.nick+'.');
+        setTimeout(()=>{if(!box.hidden&&tab==='online')render()},30100);
+      }catch(e){failure(e)}
+      finally{busy=false;el('ocSend').disabled=false;if(!box.hidden)render()}
+    };
+    row.prepend(poke);
+  }
+  function messageMenu(row,r,title,meta,actions){
+    const top=document.createElement('div'),menu=document.createElement('button');
+    top.className='ocBy';menu.type='button';menu.className='ocTail ocMore';menu.textContent='⋯';
+    menu.setAttribute('aria-label','Действия с сообщением от '+r.nick);
+    menu.setAttribute('aria-expanded',String(expandedId===r.id));actions.hidden=expandedId!==r.id;
+    menu.onclick=function(){
+      const previous=el('ocList').querySelector('.ocMore[aria-expanded=true]');
+      if(previous&&previous!==menu)previous.click();
+      actions.hidden=!actions.hidden;expandedId=actions.hidden?'':r.id;
+      menu.setAttribute('aria-expanded',String(!actions.hidden));
+      if(!actions.hidden)actions.scrollIntoView({block:'nearest'});
+    };
+    top.append(title,meta,menu);row.prepend(top);row.append(actions);row.dataset.message=String(r.id);
+  }
   function noticeMessages(messages){
     var ids=new Set(messages.map(function(m){return String(m.id||'');}).filter(Boolean));
     if(seenMessages===null){seenMessages=ids;return;}
@@ -18448,15 +20123,19 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if(!fresh.length)return;
     if(!box.hidden&&tab==='chat'){markRead();return;}
     unread+=fresh.length;btn.textContent='Чат · '+unread;btn.classList.add('ocUnread');btn.setAttribute('aria-label','Чат: '+unread+' новых сообщений');
-    var last=fresh[fresh.length-1];msgToast.querySelector('strong').textContent=last.nick+' · новое сообщение';msgToast.querySelector('span').textContent=last.text||'';msgToast.hidden=false;
+    const call=fresh.slice().reverse().find(isCall),last=call||fresh[fresh.length-1];
+    if(!call&&callId&&!msgToast.hidden)return;
+    callId=call?call.id:'';
+    msgToast.querySelector('strong').textContent=call?last.nick+' зовёт вас в чат':last.nick+' · новое сообщение';
+    msgToast.querySelector('span').textContent=call?'Нажмите, чтобы открыть общий чат':last.text||'';msgToast.hidden=false;
     if(msgTimer)clearTimeout(msgTimer);msgTimer=setTimeout(function(){msgToast.hidden=true;msgTimer=0;},8000);
   }
-  function status(s){el('ocStatus').textContent=s;}
-  function payload(action,extra){return Object.assign({oc:1,action:action,token:token,request:hex(16),nick:S.hname||'',platform:platform,ver:window.GAME_VERSION||'v248',lvl:S.level,depth:LV&&LV.depth||1},extra||{});}
+  function status(s){el('ocStatus').textContent=s==='Подключено · общий чат VK и itch.io'?'':s;}
+  function payload(action,extra){return Object.assign({oc:1,action:action,token:token,request:hex(16),nick:S.hname||'',platform:platform,ver:'v'+String(window.GAME_VERSION||'248').replace(/^v/i,''),cls:S.cls,lvl:S.level,depth:LV&&LV.depth||1},extra||{});}
   async function get(query){var ac=new AbortController(),timer=setTimeout(function(){ac.abort();},15000);try{var r=await fetch(endpoint+'?oc=1&'+query,{signal:ac.signal,cache:'no-store',credentials:'omit'});var d=await r.json();if(d.protocol!==1)throw Error('not_ready');if(Number.isInteger(d.chatMax)&&d.chatMax>=280&&d.chatMax<=10000){chatMax=d.chatMax;updateChatCounter();}return d;}finally{clearTimeout(timer);}}
   var readyPromise=null;
   function ensureReady(){if(!readyPromise)readyPromise=get('ready=1').catch(function(e){readyPromise=null;throw e;});return readyPromise;}
-  var errors={self_report:'На собственное сообщение пожаловаться нельзя.',filter:'Сообщение отклонено: ругань или ссылка.',rate:'Слишком часто. Подождите немного.',nickname:'Ник не прошёл фильтр чата.',banned:'Доступ к ОЧ ограничен модератором.',length:'Введите от 1 до 280 символов.',busy:'Сервис занят. Повторите позже.',missing:'Сообщение уже удалено.',server:'Ошибка сервиса. Попробуйте позже.'};
+  var errors={self_report:'На собственное сообщение пожаловаться нельзя.',filter:'Сервер отклонил сообщение. Если есть ссылка, сервер чата ещё не обновлён.',link:'Можно отправить одну полную ссылку с https:// за сообщение.',language:'Проверьте лексику сообщения.',external_link:'В общем чате разрешены ссылки на игру и группу ВК. Другие адреса может отправлять автор.',absent:'Игрок уже вышел.',cooldown:'Между ссылками и обращениями подождите 30 секунд.',rate:'Слишком часто. Подождите немного.',nickname:'Ник не прошёл фильтр чата.',banned:'Доступ к ОЧ ограничен модератором.',length:'Введите от 1 до 280 символов.',busy:'Сервис занят. Повторите позже.',missing:'Сообщение уже удалено.',server:'Ошибка сервиса. Попробуйте позже.'};
   async function post(data){
     await ensureReady(); // Never send a token to the legacy universal ranking writer.
     var ac=new AbortController(),timer=setTimeout(function(){ac.abort();},15000);
@@ -18467,29 +20146,42 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function failure(e){status(e.message==='length'?'Сервер принимает до '+chatMax+' символов. Черновик сохранён.':e.message==='not_ready'?'ОЧ ещё не подключён: автору нужно обновить Apps Script.':e.message==='unconfirmed'?'Нет подтверждения доставки. Текст сохранён; повторная отправка не создаст копию.':errors[e.message]||'Нет связи с ОЧ. Игра и сохранения работают независимо.');}
   var snapshot={online:[],messages:[]}, ownId='';
   try{if(window.crypto&&crypto.subtle&&window.TextEncoder)crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)).then(function(buf){ownId=Array.from(new Uint8Array(buf),function(x){return ('0'+x.toString(16)).slice(-2);}).join('').slice(0,24);if(!box.hidden)render();}).catch(function(){});}catch(e){}
-  function ownMessage(m){return !!((ownId&&m.player===ownId)||(S.hname&&m.nick===S.hname&&m.platform===platform));}
+  function ownMessage(m){return ownId?m.player===ownId:!!(S.hname&&m.nick===S.hname&&m.platform===platform);}
   function saveHiddenMessages(){try{localStorage.setItem('sunset-oc-hidden-messages',JSON.stringify(hiddenMessages.slice(-200)));}catch(e){}}
-  function clearOwnMute(){var ids=[];if(ownId)ids.push(ownId);snapshot.messages.forEach(function(m){if(S.hname&&m.nick===S.hname&&m.platform===platform&&m.player)ids.push(m.player);});if(!ids.length)return;var before=blocked.length;blocked=blocked.filter(function(id){return ids.indexOf(id)<0;});if(blocked.length!==before)try{localStorage.setItem('sunset-oc-muted',JSON.stringify(blocked));}catch(e){}}
+  function clearOwnMute(){var ids=[];if(ownId)ids.push(ownId);else snapshot.messages.forEach(function(m){if(S.hname&&m.nick===S.hname&&m.platform===platform&&m.player)ids.push(m.player);});if(!ids.length)return;var before=blocked.length;blocked=blocked.filter(function(id){return ids.indexOf(id)<0;});if(blocked.length!==before)try{localStorage.setItem('sunset-oc-muted',JSON.stringify(blocked));}catch(e){}}
   function render(){
     clearOwnMute();
     var list=el('ocList'),bottom=list.scrollHeight-list.scrollTop-list.clientHeight<50,oldTop=list.scrollTop;list.textContent='';
     el('ocOnline').textContent='Недавно в игре · '+snapshot.online.length;el('ocForm').hidden=tab!=='chat'||!joined;el('ocRestore').hidden=tab!=='chat'||!hiddenMessages.length;
     el('ocOnline').classList.toggle('on',tab==='online');el('ocChat').classList.toggle('on',tab==='chat');
     var rows=tab==='online'?snapshot.online:snapshot.messages.filter(function(m){return Date.now()-(+m.at||0)<86400000&&blocked.indexOf(m.player)<0&&hiddenMessages.indexOf(String(m.id))<0;});
-    if(tab==='online'){var note=document.createElement('small');note.textContent='Сервер видел этих игроков за последние 3 минуты. Список обновляется примерно каждые 10 секунд.';list.appendChild(note);}
+    if(tab==='online'){var note=document.createElement('small');note.className='ocHint';
+      const details=document.createElement('button');details.type='button';details.id='ocDetails';
+      details.textContent=showVersions?'Скрыть':'Подробнее';details.setAttribute('aria-expanded',String(showVersions));
+      details.onclick=()=>{showVersions=!showVersions;render();el('ocDetails').focus({preventScroll:true})};
+      note.append('Игроки за 3 минуты. «Тык» виден всем в чате.',details);list.appendChild(note);}
     if(!rows.length){var empty=document.createElement('p');empty.textContent=tab==='online'?'Пока нет недавно активных игроков.':'Пока нет сообщений.';list.appendChild(empty);}
     rows.forEach(function(r){
-      var row=document.createElement('div');row.className='ocRow';var title=document.createElement('strong');title.textContent=r.nick+' · #'+String(r.player||r.id).slice(-4)+(tab!=='online'?'':ownId && r.id===ownId?' · вы':arrivals.has(r.id)?' · недавно в игре':'');row.appendChild(title);
-      var meta=document.createElement('small');meta.style.display='block';meta.textContent=tab==='online'?r.platform+' · '+r.ver+' · ур. '+r.lvl+' · глубина '+r.depth:r.platform+' · '+new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.appendChild(meta);
-      if(tab==='chat'){
-        var text=document.createElement('p');text.textContent=r.text;row.appendChild(text);
+      var row=document.createElement('div');row.className='ocRow';var title=document.createElement('strong');title.textContent=r.nick+(tab==='online'&&!showVersions?'':' · #'+String(r.player||r.id).slice(-4))+(tab!=='online'?'':ownId && r.id===ownId?' · вы':arrivals.has(r.id)?' · недавно в игре':'');row.appendChild(title);
+      var meta=document.createElement('small');row.appendChild(meta);
+      if(tab==='online'){
+        row.classList.add('ocPlayer');
+        const label=document.createElement('b'),ver=/^v?\d+(?:\.\d+){1,2}$/i.test(r.ver)?r.ver:'';
+        label.textContent=' · '+playerClass(r);title.append(label);
+        meta.style.display='block';
+        meta.textContent=[r.platform,'ур. '+r.lvl,'глубина '+r.depth,showVersions&&(ver?'Версия '+ver.replace(/^v/i,''):'Версия неизвестна')].filter(Boolean).join(' · ');
+        addPoke(row,r);
+      }else{
+        meta.textContent=r.platform+' · '+new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+        var text=document.createElement('p');publicText(text,r.text);row.appendChild(text);
+        if(isCall(r))row.classList.add('ocCall');
         if(ownMessage(r))row.classList.add('ocMine');
         var actions=document.createElement('div');actions.className='ocTools';
         var hide=document.createElement('button');hide.className='btn sm';hide.textContent='Скрыть у себя';hide.onclick=function(){hiddenMessages.push(String(r.id));if(hiddenMessages.length>200)hiddenMessages=hiddenMessages.slice(-200);saveHiddenMessages();render();};actions.appendChild(hide);
         if(!ownMessage(r)){
           var mute=document.createElement('button');mute.className='btn sm';mute.textContent='Скрыть игрока';mute.onclick=function(){if(blocked.indexOf(r.player)<0)blocked.push(r.player);try{localStorage.setItem('sunset-oc-muted',JSON.stringify(blocked));}catch(e){}render();};actions.appendChild(mute);
-          if(joined){var report=document.createElement('button');report.className='btn sm';report.textContent='Пожаловаться';report.onclick=async function(){report.disabled=true;try{await post(payload('report',{message:r.id}));status('Жалоба отправлена автору.');}catch(e){failure(e);report.disabled=false;}};actions.appendChild(report);}row.appendChild(actions);
-        }row.appendChild(actions);
+          if(joined){var report=document.createElement('button');report.className='btn sm';report.textContent='Пожаловаться';report.onclick=async function(){report.disabled=true;try{await post(payload('report',{message:r.id}));status('Жалоба отправлена автору.');}catch(e){failure(e);report.disabled=false;}};actions.appendChild(report);}
+        }messageMenu(row,r,title,meta,actions);
       }list.appendChild(row);
     });
     list.scrollTop=tab==='chat'&&bottom?list.scrollHeight:oldTop;
@@ -18579,6 +20271,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   }
   function openSocial(from) {
     if (box.hidden) {
+      expandedId='';
       focusFrom = from;
       wasPaused = S.paused;
       S.paused = true;
@@ -18591,7 +20284,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (from === presence) { tab = 'online'; hideJoin(); }
     else if (unread) { tab = 'chat'; markRead(); }
     render();
-    if (tab === 'online') el('ocList').scrollTop = 0;
+    el('ocList').scrollTop = tab==='online'?0:el('ocList').scrollHeight;
     if (joined) {
       if (lastSnapshot && !failures) status('Подключено · общий чат VK и itch.io');
       refresh();
@@ -18603,18 +20296,24 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   el('ocClose').onclick = function(e){e.stopPropagation();close()};
   document.addEventListener('visibilitychange', resumePresence);
   window.addEventListener('online', resumePresence);
-  async function beat(){if(!joined||!S.hname||document.hidden||Date.now()-lastBeat<60000)return;lastBeat=Date.now();try{await post(payload('beat'));}catch(e){if(!box.hidden)failure(e);}}
+  async function beat(){if(!joined||!S.hname||document.hidden||Date.now()-lastBeat<60000)return;lastBeat=Date.now();try{var ack=await post(payload('beat'));if(ack.id)ownId=ack.id;}catch(e){if(!box.hidden)failure(e);}}
   async function autoJoin(){if(joined||joining||document.hidden||!S.hname||Date.now()<nextJoinAttempt)return;joining=true;showPresence();try{var first=await get('t='+Date.now());knownPlayers=new Set(first.online.map(function(r){return r.id;}).filter(Boolean));snapshot=first;noticeMessages(first.messages||[]);var hello=await post(payload('beat'));if(hello&&hello.id)ownId=hello.id;joined=true;lastBeat=Date.now();if(!box.hidden)render();refresh(true);}catch(e){failures++;showPresence();nextJoinAttempt=Date.now()+30000;if(!box.hidden)failure(e);}finally{joining=false;}}
   function close(){
     if(box.hidden)return;
+    showVersions=false;expandedId='';
     box.hidden=true;S.paused=wasPaused;
     if(focusFrom?.isConnected)focusFrom.focus({preventScroll:true});
   }
 
-  msgToast.onclick=function(){tab='chat';btn.click();markRead();};
+  msgToast.onclick=function(){
+    tab='chat';openSocial(btn);markRead();
+    const list=el('ocList'),row=callId&&Array.from(list.children).find(r=>r.dataset.message===callId);
+    if(row)row.scrollIntoView({block:'center'});else list.scrollTop=list.scrollHeight;
+    callId='';
+  };
   box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){var controls=Array.from(box.querySelectorAll('button,input,textarea')).filter(function(x){return !x.disabled&&x.getClientRects().length;});var first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
   box.addEventListener('keyup',function(e){e.stopPropagation();});box.addEventListener('pointerdown',function(e){e.stopPropagation();});box.addEventListener('click',function(e){if(e.target===box)close();});
-  el('ocOnline').onclick=function(){tab='online';render();refresh();};el('ocChat').onclick=function(){tab='chat';markRead();render();refresh();};
+  el('ocOnline').onclick=function(){tab='online';render();refresh();};el('ocChat').onclick=function(){tab='chat';markRead();render();el('ocList').scrollTop=el('ocList').scrollHeight;refresh();};
   el('ocRestore').onclick=function(){hiddenMessages=[];saveHiddenMessages();render();};
   el('ocForm').onsubmit=async function(e){
     e.preventDefault();
@@ -19891,6 +21590,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     var sentPets='',petTimer;
     function petSnapshot(){
+      if(S.petCloak)return [];
       return [S.petAct].concat(S.petTm||[]).map(i=>S.pets[i]).filter(Boolean).slice(0,3).map(p=>{
         var kind=PET_SP[p.s].id;
         return {kind:kind,color:p.c||0,...(kind==='dragon'?{stage:petStage(p)}:{}),size:+(petSize(p)*(kind==='dragon'?1:.75)).toFixed(3)};
@@ -19927,6 +21627,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     function roomAction(type, code, isPublic) {
       var pets=petSnapshot();sentPets=JSON.stringify(pets);
       send({ device:matchMedia('(pointer: coarse)').matches?'phone':'pc', pets:pets, type: type, code: code, public: isPublic, name:String(S.hname||'Странник').slice(0,16), waiting:background,
+        cls:S.cls, gen:S.gen, appearance:validLook(S.appearance),
         level: S ? S.level : 1,
         depth: LV ? LV.depth : 1 });
     }
@@ -19941,7 +21642,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       scene3.add(new THREE.HemisphereLight(0xffeddb, 0x9390a4, 1.12));
       var sun = new THREE.DirectionalLight(0xffdfae, .88);
       sun.position.set(-12, 14, 8);
-      renderer.outputEncoding=THREE.sRGBEncoding;
+      renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
       if(!isMobile){
         renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
         sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
@@ -19955,6 +21656,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         village: null, focus: new THREE.Vector3(0, 2, 0), frame: 0, renderedAt: 0, width: 0, height: 0 };
     }
     function disposeGroup(group) {
+      // Detach borrowed meshes before releasing this scene's owned buffers.
+      group.traverse(object=>{
+        const entry=outfits.get(object);
+        if(entry){outfits.delete(object);entry.dispose()}
+        if(object.userData.qiAura)object.userData.qiAura.map.dispose();
+      });
       group.traverse(function (object) {
         if (object.geometry && !object.userData.coopSharedGeometry) object.geometry.dispose();
         if (object.material && !object.userData.coopSharedMaterial) object.material.dispose();
@@ -19980,7 +21687,26 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       object.position.y = world.village.height(object.position.x, object.position.z);
     }
     var heroAsset;
-    function attachWayfarer(actor, sceneOwner) {
+    // Use the solo weapon meshes and grip orientations, without touching saved equipment.
+    function partyGear(frame,cls){
+      const kit={monk:[],wanderer:['sword'],mage:['staff'],archer:['bow'],rogue:['knife','knife'],
+        warrior:['sword','shield'],guardian:['sword','shield'],priest:['scepter','book']};
+      kit[cls].forEach((kind,i)=>{
+        const left=i||kind==='bow', hand=frame.getObjectByName(left?'hand_l':'hand_r');
+        if(!hand)return;
+        const grip=new THREE.Group(), item=forge(kind,{id:cls==='guardian'?3:1});
+        if(kind==='knife'||kind==='sword'){
+          if(left)grip.quaternion.set(.6814,.0061,-.6031,.4147).normalize();
+          else grip.quaternion.set(.5542,.1266,.5796,.5839).normalize();
+          item.rotation.y=left?-1.24:1.34;
+        }else if(kind==='bow')grip.rotation.set(0,.24,-.14);
+        else if(kind==='shield'){grip.position.z=.044;grip.rotation.z=-.12}
+        else if(kind==='book'){grip.position.z=.07;grip.rotation.z=.2}
+        else grip.rotation.z=kind==='staff'?-.127:.19;
+        hand.add(grip);grip.add(item);
+      });
+    }
+    function attachWayfarer(actor, sceneOwner, local, player) {
       if (!THREE.GLTFLoader) return;
       if (!heroAsset) heroAsset = new Promise(function (resolve, reject) {
         new THREE.GLTFLoader().load('./assets/hero.glb', resolve, undefined, reject);
@@ -20007,7 +21733,18 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         actor.fallback.forEach(disposeGroup);
         actor.fallback = []; actor.legs = [];
         actor.group.add(frame);
+        const profile=local?S:player;
+        if(Object.hasOwn(heroStyles,profile.cls)){
+          const sword=model.getObjectByName('Longsword_Equipped');
+          if(sword)sword.visible=false;
+          dressHero(frame,profile);
+          if(profile.cls==='monk')monkDetails(frame);
+          partyGear(frame,profile.cls);
+        }
         actor.mixer = new THREE.AnimationMixer(model);
+        const attack=THREE.AnimationClip.findByName(gltf.animations,'km_attack_thrust');
+        if(profile.cls==='monk')actor.martial=frame;
+        else if(attack)actor.hit=actor.mixer.clipAction(attack).setLoop(THREE.LoopOnce,1).setDuration(.4);
         actor.idle = actor.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, 'idle_sword'));
         actor.walk = actor.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, 'km_walk_forward_sword'));
       }).catch(function () {});
@@ -20031,7 +21768,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       group.position.set((player.x - 0.5) * fieldWidth, 0, (player.y - 0.5) * fieldLength);
       world.scene.add(group);
       var actor = { group: group, legs: legs, fallback: group.children.filter(function (part) { return part !== marker; }) };
-      attachWayfarer(actor, world);
+      attachWayfarer(actor, world, local, player);
       return actor;
     }
     function syncObjects(records, models, create, update) {
@@ -20102,19 +21839,28 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         actor.group.position.x += dx * 0.29;
         actor.group.position.z += dz * 0.29;
         land(actor.group);
-        if (moving) actor.group.rotation.y = Math.atan2(dx, dz);
+        if(player.strike&&player.strike!==actor.strike){
+          actor.strike=player.strike;actor.hitUntil=now+400;
+          if(actor.martial){
+            actor.lead=!actor.lead;
+            startMartialMove(actor.martial,actor.lead?'jab':'cross',actor.lead?1:-1,monkContact,.39);
+          }
+          if(Number.isFinite(player.facing))actor.group.rotation.y=player.facing;
+        }else if (moving) actor.group.rotation.y = Math.atan2(dx, dz);
         actor.group.visible = player.hp !== 0;
         drawPets(actor,player,dt,now);
         actor.legs.forEach(function (leg, index) {
           leg.rotation.x = moving ? Math.sin(now * 0.015 + Math.PI * index) * 0.47 : 0;
         });
         if (actor.mixer) {
-          var pose = moving ? actor.walk : actor.idle;
+          var pose = actor.hit&&now<actor.hitUntil?actor.hit:moving?actor.walk:actor.idle;
           if (pose && actor.pose !== pose) {
             if (actor.pose) actor.pose.fadeOut(0.12);
             pose.reset().fadeIn(0.12).play(); actor.pose = pose;
           }
+          if(actor.martial)releaseMartialPose(actor.martial,player.hp===0);
           actor.mixer.update(dt);
+          if(actor.martial)advanceMartialPose(actor.martial,dt,moving,false);
         }
       });
       syncObjects(mobs, world.enemies, makeMob, function (object, mob) {
@@ -20246,7 +21992,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         if (data.type === 'joined') {
           activeCode = data.code;
           petTimer=setInterval(function(){
-            if(!background)return;
             var pets=petSnapshot(),raw=JSON.stringify(pets);
             if(raw!==sentPets){send({type:'pets',pets:pets});sentPets=raw}
           },1000);
@@ -20260,8 +22005,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
             if(!world)return;
             var u=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
             var v=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
-            if(u||v){goal=target=null;var k=.74/Math.hypot(u,v)/Math.hypot(14,10);
-              send({type:'move',x:p.x+(14*u+10*v)*k/fieldWidth,y:p.y+(14*v-10*u)*k/fieldLength});return}
+            if(u||v){goal=target=null;var k=.74/Math.hypot(u,v)/Math.hypot(10,4);
+              send({type:'move',x:p.x+(10*u+4*v)*k/fieldWidth,y:p.y+(10*v-4*u)*k/fieldLength});return}
             if(!target&&keys.KeyQ)chooseNearest('attack',mobs);
             var destination = goal;
             if (target) {
@@ -20283,7 +22028,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
             badge.textContent=(roster.length>1?'Войти · ':'Открытая · ')+roster.length+'/4';
             return;
           }
-          var line=roster.map((p,i)=>(p.id===ownId?'Вы':p.name||'Игрок '+(i+1))+' ♥ '+p.hp).join('   ·   ');
+          var line=roster.map((p,i)=>(p.id===ownId?'Вы':p.name||'Игрок '+(i+1))+(Object.hasOwn(CLS_INFO,p.cls)?' · '+CLS_INFO[p.cls].n:'')+' ♥ '+p.hp).join('   ·   ');
           if(lastTeam!==line){party.textContent=lastTeam=line;}
           teamMap.hidden = roster.length < 2;
           if (!teamMap.hidden) drawTeamMap();

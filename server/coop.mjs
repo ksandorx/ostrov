@@ -168,6 +168,18 @@ function simulate(room, now) {
 }
 // Village presence is separate from four-person combat parties.
 const villages = new Set();
+// Cosmetic data is optional for clients from earlier releases.
+const roomClasses = new Set(['wanderer','monk','warrior','guardian','mage','rogue','priest','archer']);
+const appearanceLimits = {face:4,cut:4,locks:5,beard:3,suit:3,dye:6,color:6,tone:6};
+function roomLook(msg) {
+  if (!roomClasses.has(msg.cls)) return {};
+  const appearance = {};
+  for (const [key,max] of Object.entries(appearanceLimits)) {
+    const n = msg.appearance?.[key];
+    if (Number.isInteger(n) && n > 0 && n <= max) appearance[key] = n;
+  }
+  return {cls:msg.cls, gen:msg.gen === 'f' ? 'f' : 'm', appearance};
+}
 const hubLimit = 8;
 function enterVillage(ws,msg) {
   let group = [...villages].find(g=>g.size<hubLimit);
@@ -257,7 +269,7 @@ sockets.on('connection', (ws,req) => {
       }
       const stat = n => Number.isSafeInteger(n) && n > 0 ? Math.min(n, 10000000) : 1;
       const index = [0, 1, 2, 3].find(i => ![...room.players.values()].some(p => p.index === i));
-      room.players.set(ws, { id: ws.id, index, device:msg.device==="phone"?"phone":msg.device==="pc"?"pc":"", pets:readPets(msg.pets), waiting:msg.waiting===true, name:typeof msg.name==='string'?msg.name.replace(/[<>\x00-\x1f]/g,'').trim().slice(0,16):'', level: stat(msg.level), depth: stat(msg.depth),
+      room.players.set(ws, { id: ws.id, index, look:roomLook(msg), device:msg.device==="phone"?"phone":msg.device==="pc"?"pc":"", pets:readPets(msg.pets), waiting:msg.waiting===true, name:typeof msg.name==='string'?msg.name.replace(/[<>\x00-\x1f]/g,'').trim().slice(0,16):'', level: stat(msg.level), depth: stat(msg.depth),
         x: 0.45 + 0.10 * (index % 2), y: 0.46 + 0.08 * Math.floor(index / 2),
         hp: 100, gold: 0, loot: [], attackAt: 0, moveAt: now });
       if (!room.wave) Object.assign(room, { level: weakestHero(room).level, depth: weakestHero(room).depth });
@@ -278,6 +290,7 @@ sockets.on('connection', (ws,req) => {
     } else if (msg.type === 'attack' && now >= player.attackAt) {
       const mob = room.mobs.find(m => m.id === msg.id);
       if (!mob || distance(player, mob) > 2.45) return;
+      player.facing = Math.atan2((mob.x-player.x)*30,(mob.y-player.y)*21);
       player.attackAt = now + 420;
       mob.hp = Math.max(0, mob.hp - 20);
       if (mob.hp) return;
@@ -304,7 +317,9 @@ const frames = setInterval(() => {
     const players = [...room.players.values()].map(p=>{
       followPets(p);
       const {id,x,y,hp,name,pets,device}=p;
-      return {id,x,y,hp,name,pets,device};
+      const action = p.attackAt > Date.now() ? {strike:p.attackAt} : {};
+      return {id,x,y,hp,name,pets,device,level:p.level,...p.look,...action,
+        facing:Math.round((p.facing || 0)*100)/100};
     });
     const state = { type: 'state', public:room.public, code: room.code, players, level: room.level, depth: room.depth,
       wave: room.wave, mobs: room.mobs };

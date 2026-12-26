@@ -1012,7 +1012,7 @@ body #stage .hud .quest b { min-width:0; max-width:100%; }
  body #artPop:not([hidden]) { top:70px!important; bottom:auto!important; height:calc(100vh - 82px)!important; max-height:calc(100vh - 82px)!important; overflow:auto; }
 }
 body #arenaStrip #arenaHud:not([hidden]) { display:block!important; font-size:11px; background:#20140fee; border:1px solid #ad7946; }
-body #hudQuick #hudQuick-rebirth { grid-column:1/-1; display:flex; justify-content:center; gap:7px; color:#ffe3a2; background:linear-gradient(#543219,#322015); }
+body #hudQuick #hudQuick-rebirth,body #hudQuick #restoreSkillBar { grid-column:span 2; display:flex; justify-content:center; gap:7px; color:#ffe3a2; background:linear-gradient(#543219,#322015); }
 #hudQuick button { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .quickGhost { position:fixed; z-index:100000; transform:translate(-50%,-50%); pointer-events:none; padding:9px; color:#ffe9b6; background:#301d12ed; border:1px solid #ffc978; border-radius:8px; }
 #menu #menuBox .menuActions { display:grid; grid-template-columns:1fr 1fr; margin:6px 0; }
@@ -1127,7 +1127,53 @@ img.skillArt{display:block;width:100%;height:100%;object-fit:contain;pointer-eve
 .qiTree b{color:#ffcb78}
 .qiTree ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));padding:0;list-style:none;margin:5px 0}
 .qiTree .qiLocked{color:#c6a999}
-#create #cGen{padding-bottom:14px;border-bottom:1px solid #735336;margin-bottom:5px}
+/* Character workshop */
+#create .creatorTitle,#create .lookRow,#create .lookColors{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#create .creatorTitle{min-height:44px}
+#create #cGen .btn,#cCamera [data-turn]{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;padding:0}
+#create svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#create #nickNote{margin:0!important}
+#create .creatorModes{display:flex;border-bottom:1px solid #67442d;margin-bottom:4px;gap:4px}
+#create .creatorModes button{background:none;color:#dac2ab;flex:1;cursor:pointer;padding:9px 0;font:600 14px var(--font-body);border:0;border-bottom:2px solid transparent}
+#create .creatorModes [aria-pressed=true]{color:#ffbd75;border-color:#ff9949}
+#create:not([data-edit=class]) :is(#cCls,#cCls2,#cDesc),#create[data-edit=class] #cOptions{display:none}
+#create #cOptions{display:grid;gap:10px}
+#create #cOptions h3{margin:0;color:#ffdd9c;font:600 17px var(--font-display)}
+#create .lookRow{background:#271811b3;border:1px solid #765333;border-radius:10px;text-align:center;padding:3px}
+#create .lookRow small{display:block;color:#dbb17d;font-size:12px;margin-bottom:2px}
+#create .lookRow b{font-size:15px}
+#create .lookRow button,#cCamera button{background:#21150eed;border:1px solid #94643b;color:#ffe7c0;cursor:pointer;border-radius:8px;width:40px;height:40px;font:22px Georgia}
+#create .lookRow button:hover,#cCamera button:hover{background:#60381e}
+#create .lookColors{flex-wrap:wrap;font-size:14px}
+#create .lookColors div{display:flex;gap:5px}
+#create .lookColors button{padding:0;cursor:pointer;box-sizing:border-box;width:32px;height:32px;border:3px solid #20150f;box-shadow:0 0 0 1px #75553f;border-radius:50%;background:var(--swatch);color:#fff;font-size:19px;text-shadow:0 1px 3px #000}
+#create .lookColors [aria-pressed=true]{box-shadow:0 0 0 2px #ffc277}
+#create .lookHint{font-size:13px;color:#dac2ab;line-height:1.35;margin:0}
+#create .cnav{bottom:-18px;z-index:2}
+#cCamera{display:flex;align-items:center;gap:10px;position:absolute;left:var(--cam-x);top:var(--cam-y);transform:translate(-50%,-100%);pointer-events:auto}
+#cCamera #cZoom{display:flex;gap:7px;align-items:center;justify-content:center;min-width:145px;border-radius:22px;font:600 14px var(--font-body)}
+#cCamera #cZoom svg{width:19px;height:19px}
+#cPending{position:absolute;white-space:nowrap;bottom:140%;left:50%;transform:translateX(-50%);background:#1e110ee8;color:#ffe1ad;border-radius:14px;padding:7px 14px;font-size:14px}
+#cPending[hidden]{display:none}
+@media(max-width:760px){
+ #create .cbox{height:56dvh;max-height:56dvh;justify-content:flex-start;box-sizing:border-box;gap:6px;padding:10px 12px}
+ #create .cnav{bottom:-10px}
+ #create .creatorTitle h2{font-size:21px}
+ #create .creatorModes button{font-size:13px}
+ #create #cCls button{padding:7px 3px}
+ #create .ccls{gap:5px}
+ #create .lookColors button{width:29px;height:29px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #create{align-items:stretch;justify-content:flex-end}
+ #create .cbox{width:52%;height:100%;max-height:100%;padding:8px}
+ #create .cnav{bottom:-8px}
+}
+@media(max-width:580px) and (orientation:landscape){
+ #cCamera{gap:4px}
+ #cCamera #cZoom{min-width:40px}
+ #cCamera #cZoom span{display:none}
+}
 
 /* Pause menu: one set of controls at a time, large targets on touch devices. */
 body #menu #menuBox{width:min(95vw,438px)!important;box-sizing:border-box;max-height:calc(var(--game-height,100dvh) - 30px)!important;padding:12px!important;overflow-y:auto;scrollbar-width:thin;background:linear-gradient(160deg,#281c17,#18120ff7);border:1px solid #986738;box-shadow:0 10px 38px #0009}
@@ -1159,3 +1205,13 @@ body #menu #menuBox .settings-tabs{grid-template-columns:repeat(5,minmax(0,1fr))
 @media(max-height:500px) and (min-width:625px){body #menu #menuBox{width:min(94vw,740px)!important;display:grid;grid-template-columns:1fr 1.3fr;gap:0 10px}#menu #menuBox h2{grid-column:1/-1}#menu #menuBox>*{grid-column:1}#menu #menuBox details.msec:first-of-type{grid-column:2;grid-row:2/8;align-self:start;margin:0}}
 
 body:has(#menu:not([hidden])) #b-sound{display:none!important}
+
+#storyIntro .storyCard .skipAll,#tutBrief .briefBox .skipAll{display:block;cursor:pointer;min-height:32px;min-width:0;width:auto;font:600 13px var(--font-body);color:#e1c398;background:none;box-shadow:none;padding:6px 12px;border:1px solid #865c35;border-radius:20px;margin:12px auto 0}
+#storyIntro .storyCard .skipAll{float:right;margin:-5px 0 6px 8px}
+#tutBrief .briefBox .skipAll[hidden]{display:none}
+#storyIntro .storyCard .skipAll:hover,#tutBrief .briefBox .skipAll:hover{color:white;border-color:#ffc069}
+body.creating #floaters,body.creating #edgeXP{display:none!important}
+@media(min-width:761px) and (min-height:570px){
+  #create .cbox{justify-content:flex-start;padding-top:clamp(18px,4vh,42px)}
+  #create .cnav{margin-top:auto}
+}
