@@ -124,11 +124,12 @@ function nextWave(room, now) {
   });
   room.nextWaveAt = 0;
 }
-const species=new Set(['slime','rabbit','wolf','owl','fox','turtle','dragon']);
+const species=new Set(['slime','rabbit','wolf','owl','fox','turtle','dragon','lynx','stag','raccoon']);
 function readPets(input){
   if(!Array.isArray(input))return [];
   return input.slice(0,3).filter(p=>p && species.has(p.kind)).map(p=>({
     kind:p.kind,color:Number.isInteger(p.color)&&p.color>=0&&p.color<=11?p.color:0,
+    ...(p.kind==='dragon'&&Number.isInteger(p.stage)&&p.stage>=0&&p.stage<=3?{stage:p.stage}:{}),
     size:Number.isFinite(p.size)?Math.max(.15,Math.min(2.7,p.size)):1
   }));
 }

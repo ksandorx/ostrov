@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ru"><head><script src="./src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.4.3</title>
+<title>Остров Заката — версия 1.5.0</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Rubik:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.4.3">
+<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.5.0">
 <link rel="stylesheet" id="inventory-v260" href="./css/inventory.css">
 
 <link rel="stylesheet" id="inventory-v263" href="./css/slots.css">
@@ -132,13 +132,25 @@
     <header><h2>Навыки</h2><span class="skmeta"><span id="skCount"></span><span id="skGold"></span></span><button class="x" type="button" data-close="1" aria-label="Закрыть">&#10005;</button></header>
     <div class="skgrid">
       <div class="skleft">
-        <div class="sktools" id="skTools"></div>
-        <div class="sktabs" id="skGroups"></div>
-        <div class="skbar" id="skBar"></div>
-        <div class="sktabs" id="skTabs"></div>
+        <div id="skTabs"></div>
+        <div id="atlasJumps" aria-label="Перейти к рангу"></div>
         <div class="skcards" id="skGrid"></div>
+        <button type="button" data-skact="bars" class="atlasMobile">Навык и ячейки →</button>
       </div>
-      <div class="skdetail" id="skDetail"></div>
+      <aside id="atlasSide">
+        <button type="button" data-skact="back" class="atlasMobile">← К навыкам</button>
+        <div id="atlasMonk"></div>
+        <div class="atlasBar"><strong id="atlasBarName"></strong><div class="sktabs" id="skGroups"></div></div>
+        <div class="skbar" id="skBar"></div>
+        <div id="skTools"></div>
+        <div id="skDetail" aria-live="polite"></div>
+        <details class="atlasGuide"><summary>Как читать атлас</summary>
+          <p>Выбери школу и действие. Чем ниже ряд, тем выше ранг силы. Нажми на число от 1 до 10, чтобы перейти к ряду. Пустые ранги затемнены.</p>
+          <p>Ранг оценивает основной эффект одного применения с учётом уровня и редкости. Урон рассчитан по одной цели до её защиты. Для серии показана сумма всех попаданий, для щита — запас защиты. Сравнивай похожие эффекты с учётом отката.</p>
+          <p>Уровень навыка растёт до 30. Цвет ободка показывает редкость книги. Замок означает, что навык ещё не изучен. Цифра на значке указывает ячейку.</p>
+          <p>Выбери ячейку, затем изученный навык. Новые ячейки открываются книгами расширения. Монах получает 12 Ци за попадание рукой.</p>
+        </details>
+      </aside>
     </div>
   </section>
 
@@ -217,7 +229,7 @@
         <h3>Навыки</h3>
         <p>Книги навыков падают из лагерей. Сначала открыты 3 ячейки; книгу новой ячейки можно получить с босса или из сундука. Изучи её, чтобы навсегда открыть следующий слот. Книги навыков учат и усиливают умения. Применяй навыки вручную.</p>
         <h3>Питомцы</h3>
-        <p>На некоторых глубинах бродит один зверёк. Подойди на 3 м и нажми «Приручить». Успех 100%. Выбери спутника в «Герой → Питомцы». Всего <b>7 питомцев</b>, у каждого своя роль и цвет: <b>💚 хилы</b> (Кролик, Черепаха) лечат героя, <b>⚔ бойцы</b> (Волк, Лиса, Дракончик) бьют врагов, <b>📦 грузчики</b> (Слизь, Сова) подбирают лут и открывают сундуки. В команде три окошка: Хил, Боец, Грузчик. Перетащи питомца в окошко его роли. Питомец растёт вместе с тобой до 100 уровня, а любого можно перекрасить в окне питомцев. С 100 уровня питомца можно оседлать (R): ты бежишь быстрее, а дракончик и сова ходят по воде.</p>
+        <p>На некоторых глубинах бродит один зверёк. Подойди на 3 м и нажми «Приручить». Успех 100%. Выбери спутника в «Герой → Питомцы». Всего <b>10 питомцев</b>, у каждого своя роль и цвет: <b>💚 хилы</b> (Кролик, Черепаха, Пятнистый олень) лечат героя, <b>⚔ бойцы</b> (Волк, Лиса, Дракончик, Рысь) бьют врагов, <b>📦 грузчики</b> (Слизь, Сова, Енот) подбирают лут и открывают сундуки. В команде три окошка: Хил, Боец, Грузчик. Перетащи питомца в окошко его роли. Питомец растёт вместе с тобой до 100 уровня, а любого можно перекрасить в окне питомцев. С 100 уровня питомца можно оседлать (R): ты бежишь быстрее, а дракончик и сова ходят по воде.</p>
         <h3>Кровавые врата и арена</h3>
         <p>На некоторых картах открываются <b>Кровавые врата</b> (красная подпись). Подойди к ним: выбери <b>сложность от 1 до 10</b> и длину арены: 10, 30, 100 или 1000 волн. Волны идут без остановки, после каждой выпадает дождь сундуков, в конце бонус. Выйти можно в любой момент, добыча остаётся у тебя.</p>
         <h3>Драконы и рыцари-боссы</h3>
@@ -257,10 +269,11 @@
 <link rel="stylesheet" id="clarity-1246" href="./css/clarity.css">
 
 <link rel="stylesheet" href="./css/characters.css">
+<link rel="stylesheet" href="./css/skills.css?v=1.5.0">
 
 <div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p id="charSaveStatus" role="status"></p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
 
-<script src="./game.js?v=1.4.3"></script>
+<script src="./game.js?v=1.5.0"></script>
 </body>
 </html>
 
