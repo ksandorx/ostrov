@@ -19,7 +19,7 @@
   document.documentElement.classList.toggle('phone-ui', phoneUI);
   var isMobile = Math.min(window.innerWidth, window.innerHeight) < 700 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   var dpr = window.devicePixelRatio || 1;
-  var pr = isMobile ? Math.min(dpr, 1.5) : Math.min(Math.max(dpr, 1.25), 2);
+  var pr = Math.min(dpr, 1.5);
   renderer.setPixelRatio(pr);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -807,7 +807,64 @@
   var colCache = {};
   function colObj(h) { return colCache[h] || (colCache[h] = new THREE.Color(h)); }
   function track(o) { worldDisposables.push(o); return o; }
-  function W(o) { worldRoot.add(o); return o; }
+  function W(o) {
+    worldRoot.add(o);
+    if(o.isInstancedMesh && o.count && (o.userData.gk || o.count>=100)){
+      (worldRoot.userData.scenery ||= []).push(o);
+    }
+    return o;
+  }
+  // Keep the source order for tree occlusion. Pack only the visible instances
+  // (and their colours) for WebGL, without changing collision or navigation.
+  const scenerySource=new WeakMap(),viewVolume=new THREE.Frustum(),viewMatrix=new THREE.Matrix4();
+  const viewBall=new THREE.Sphere(),instanceTransform=new THREE.Matrix4();
+  function visibleScenery(){
+    camera.updateMatrixWorld();
+    viewVolume.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const n of villageNpcs){
+      const rig=n.g.userData.drawRig;
+      if(!rig)continue;
+      viewBall.center.copy(n.g.position);viewBall.center.y+=1;
+      viewBall.radius=GFX.shadow?3.5:2;
+      rig.visible=viewVolume.intersectsSphere(viewBall);
+    }
+    const root=worldRoot?.userData;
+    if(!root?.scenery)return;
+    if(root.lastView?.equals(viewMatrix)&&!root.dirtyView)return;
+    (root.lastView ||= new THREE.Matrix4()).copy(viewMatrix);root.dirtyView=false;
+    for(const mesh of root.scenery){
+      const matrix=mesh.instanceMatrix,color=mesh.instanceColor;
+      let src=scenerySource.get(mesh);
+      if(!src){
+        const geo=mesh.geometry;
+        if(!geo.boundingSphere)geo.computeBoundingSphere();
+        const n=mesh.count,bounds=new Float32Array(4*n);
+        for(let i=0;i<n;i++){
+          mesh.getMatrixAt(i,instanceTransform);
+          viewBall.copy(geo.boundingSphere).applyMatrix4(instanceTransform);
+          viewBall.center.toArray(bounds,i*4);bounds[i*4+3]=viewBall.radius;
+        }
+        src={n,bounds,mat:matrix.array.slice(),colors:color?.array.slice(),indices:new Int32Array(n).fill(-1)};
+        scenerySource.set(mesh,src);
+      }
+      let count=0,changed=false;
+      const margin=mesh.castShadow&&GFX.shadow?4:.7;
+      for(let i=0;i<src.n;i++){
+        if(src.hidden?.[i])continue;
+        viewBall.center.fromArray(src.bounds,i*4);
+        viewBall.radius=src.bounds[i*4+3]+margin;
+        if(!viewVolume.intersectsSphere(viewBall))continue;
+        if(src.indices[count]!==i){
+          src.indices[count]=i;changed=true;
+          for(let j=0;j<16;j++)matrix.array[16*count+j]=src.mat[16*i+j];
+          if(color)for(let j=0;j<3;j++)color.array[3*count+j]=src.colors[3*i+j];
+        }
+        count++;
+      }
+      mesh.count=count;
+      if(changed){matrix.needsUpdate=true;if(color)color.needsUpdate=true}
+    }
+  }
   function mkInst(geo, mat, n) {
     var im = new THREE.InstancedMesh(geo, mat, Math.max(n, 1)); im.count = n; im.frustumCulled = false; track(geo); track(mat);
     return im;
@@ -919,8 +976,9 @@
       if(hide===!!s.hidden)continue;
       s.hidden=hide;
       for(var mesh of batch.parts){
-        mesh.instanceMatrix.array[i*16+13]+=hide?-120:120;
-        mesh.instanceMatrix.needsUpdate=true;
+        const src=scenerySource.get(mesh);
+        if(src)(src.hidden ||= new Uint8Array(src.n))[i]=+hide;
+        worldRoot.userData.dirtyView=true;
       }
     }
   }
@@ -1267,13 +1325,13 @@
     var mat = new THREE.MeshStandardMaterial({ vertexColors: true, map:soilTex, flatShading: false, roughness: 0.95, metalness: 0 });
     var terrain = new THREE.Mesh(g, mat);
     if(land){g.setAttribute('landMask',new THREE.BufferAttribute(land,2));terrainMaterial(mat,!!meadow);}
-    terrain.receiveShadow = true; terrain.castShadow = !isMobile && !document.body.classList.contains('lite');
+    terrain.receiveShadow = true; terrain.castShadow = b.kind!=='island' && !isMobile && !document.body.classList.contains('lite');
     track(g); track(mat); W(terrain);
   }
   function buildLiquid() {
     liquidMesh = null; liquidMat = null;
     var L = P.b.liquid; if (!L) return;
-    var seg = isMobile ? Math.round(L.seg * 0.7) : L.seg;
+    var seg = Math.min(isMobile ? Math.round(L.seg * 0.7) : L.seg, P.b.kind==='island' ? (isMobile?52:80) : L.seg);
     var g = new THREE.PlaneGeometry(L.size, L.size, seg, seg); g.rotateX(-Math.PI / 2);
     liquidMat = new THREE.MeshPhongMaterial({ color: L.color, specular: L.spec, shininess: 75, flatShading: false, transparent: true, opacity: L.op, emissive: L.emis || 0x000000 });
     if(L.emis){
@@ -2779,7 +2837,7 @@
       if(portrait===1){rig.scale.x*=.93;rig.scale.y*=1.055;}
       if(portrait===0)rig.scale.x*=.93;
       root.children.forEach(function(m){m.visible=false;});
-      root.add(rig);rig.name='resident-'+role;
+      root.add(rig);rig.name='resident-'+role;root.userData.drawRig=rig;
       if(mira)fitMiraPortrait(rig,root,owner,resources);
       if(identity==='Рада')new THREE.GLTFLoader().load('./assets/rada/Female_Peasant.gltf',a=>{
         const suit=a.scene;
@@ -2805,7 +2863,7 @@
           bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,(i?1:-1)*1.28));
           const elbow=suit.getObjectByName('lowerarm_'+side);const bend=new THREE.Vector3(1,0,0).applyQuaternion(elbow.parent.getWorldQuaternion(new THREE.Quaternion()).invert());elbow.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(bend,-.24));return {bone,axis,rest:bone.quaternion.clone()};
         });
-        root.add(suit);suit.name='Quaternius';
+        root.add(suit);suit.name='Quaternius';root.userData.drawRig=suit;
         rig.visible=false;const portraitMesh=suit.getObjectByName('RadaHead');
         const act=root.userData.act;let t=0;
         root.userData.act=function(dt,next){
@@ -4024,19 +4082,30 @@
     var girl=worldRoot.getObjectByName('VillageGuest');
     var resume=S.villageJournal?.trail;
     if(!girl||(!resume&&(S.villageJournal?.mira||firstSteps()?.[0]!=='Мира'||S.kills||S.level>1)))return;
-    var best=12,spot;
-    for(var x=-HALF+7;x<HALF-7;x+=3)for(var z=-HALF+7;z<HALF-7;z+=3){
-      var dist=Math.hypot(x-FIRE.x,z-FIRE.z);
-      if(dist<21||dist>35||!dragOk(x,z)||!dragOk(x-2,z)||nearAnyCamp(x,z,10))continue;
-      var score=Math.min(dist,...goblins.map(g=>Math.hypot(g.x-x,g.z-z)),...villageNpcs.map(n=>Math.hypot(n.x-x,n.z-z)));
-      if(score>best){spot={x:x,z:z};best=score;}
+    const candidates=[],long=HALF>42;
+    const end=LV.miraHome||FIRE;
+    for(let x=-HALF+6;x<HALF-6;x+=3)for(let z=-HALF+6;z<HALF-6;z+=3){
+      const dist=Math.hypot(x-FIRE.x,z-FIRE.z);
+      if(dist<24||dist>(long?62:36)||!dragOk(x,z)||!dragOk(x-2,z)||nearAnyCamp(x,z,11))continue;
+      let gap=20;
+      for(const g of goblins)gap=Math.min(gap,Math.hypot(g.x-x,g.z-z));
+      if(gap<12)continue;
+      // Prefer grass and a quiet approach to the village over a bare beach.
+      let danger=0;
+      for(let i=1;i<=5;i++){
+        const f=i/6,px=x+(end.x-x)*f,pz=z+(end.z-z)*f;
+        if(goblins.some(g=>Math.hypot(px-g.x,pz-g.z)<12))danger+=12;
+      }
+      candidates.push({x,z,score:gap-Math.abs(dist-(long?56:33))-danger-(H(x,z)<1.56?24:0)});
     }
+    const spot=candidates.sort((a,b)=>b.score-a.score).find(p=>findPath(p.x-2,p.z,end.x,end.z)?.length);
     if(!spot)return;
     LV.glade=true;
     $('hint').style.visibility='hidden';
     player.x=spot.x;player.z=spot.z;player.y=H(spot.x,spot.z);
     girl.position.set(spot.x-2,H(spot.x-2,spot.z),spot.z);
     scatter('pine',16,null,{x:spot.x,z:spot.z,radius:9,clearing:true});
+    if(long)scatter('pine',9,null,{x:spot.x*.67+end.x*.33,z:spot.z*.67+end.z*.33,radius:9,clearing:true});
     $('ttl').textContent='Лесная поляна';if(resume)trailStart(girl);
   }
   function miraAdvice(){
@@ -4046,7 +4115,7 @@
       loot:isMonk()?'Это боевые бинты! Нажми «Собрать».':'Это клинок дозорного! Нажми «Собрать», пока мы рядом.',
       gear:isMonk()?'Открой «Герой» и надень боевые бинты.':'Открой «Герой», выбери клинок в рюкзаке и нажми «Надеть».',
       ready:S.eq.weapon?.plus?'Отлично заточен! Пойдём, я покажу дорогу.':isMonk()?'Можешь усилить бинты у кузнеца или просто следуй за мной.':'Хочешь заточить клинок? В «Герое» нажми на оружие в правой руке и выбери «Заточить». Или просто иди за мной.',
-      fight:'Гоблин! Нажми на меч или на самого разведчика.',
+      fight:'Бей разведчика кнопкой «Атака». Увидишь рыжий круг под ногами — отступи!',
       home:'Получилось! Идём к костру, там нас ждёт староста.'
     })[S.villageJournal?.trail]||'Покажи ключ старосте у костра.';
   }
@@ -4095,12 +4164,19 @@
       var a=pts[i-1],b=pts[i],f=(t-(a.len||0))/(b.len-(a.len||0));
       return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f};
     }
-    var box=at(len*.32);box.y=H(box.x,box.z);var r=LV.trail={at,len,pos:0,box};
+    var box=at(len*.31);box.y=H(box.x,box.z);var r=LV.trail={at,len,pos:0,box};
     if(!q.trail)q.trail='walk';
     if(['walk','chest'].includes(q.trail)){
       var d=spawnChest(box.x,box.z,1);d.guide=true;d.tag.textContent='Сундук дозорного';
     }else if(q.trail==='loot')spawnDrop(box.x,box.z,q.trailBlade);
     if(q.trail==='fight')q.trail='ready';
+    // Restore the last safe checkpoint on reload. Don't walk the whole road twice.
+    if(q.trail!=='walk'){
+      r.pos=len*(q.trail==='home'?.58:.26);
+      const here=at(r.pos),near=at(Math.max(0,r.pos-1.6));
+      p.set(here.x,H(here.x,here.z),here.z);
+      player.x=near.x;player.z=near.z;player.y=H(near.x,near.z);
+    }
   }
   function trailTick(girl,dt){
     var r=LV.trail,q=S.villageJournal,p=girl.position;
@@ -4111,16 +4187,19 @@
     }
     var stop=['walk','chest','loot','gear'].includes(stage) ? .26 : stage==='home' ? 1 : .58;
     var before=r.pos;
-    if(dist<5.5)r.pos=Math.min(r.len*stop,r.pos+dt*2.85);
+    if(dist<5.5)r.pos=Math.min(r.len*stop,r.pos+dt*(r.len>42?3.45:2.85));
     var a=r.at(r.pos),run=r.pos>before;
     girl.rotation.y=run?Math.atan2(a.x-p.x,a.z-p.z):Math.atan2(player.x-p.x,player.z-p.z);
     p.set(a.x,H(a.x,a.z),a.z);girl.userData.act?.(dt,run?'run':'rest');
     if(r.pos<r.len*stop||dist>4.5)return;
     if(stage==='walk')trailStep('chest','Видишь синий сундук? Подойди и нажми на него.');
     if(stage==='ready'){
-      var b=r.at(r.len*.72);
-      var g=spawnGoblin(b.x,b.z,false,-1,1,{type:'scout',minion:true,ease:.55});
-      g.guideScout=true;g.state='chase';g.dmg=Math.min(g.dmg,3);
+      // Keep the ambush in sight even on the extended road.
+      const b=r.at(Math.min(r.len*.72,r.pos+5.8));
+      const g=spawnGoblin(b.x,b.z,false,-1,1,{type:'scout',minion:true});
+      g.guideScout=true;g.state='chase';g.aggro=12;
+      g.maxHp=g.hp=92;g.dmg=12;g.atkCd=1;
+      g.name='Гоблин-разведчик · ур. 1';
       trailStep('fight','Разведчик! Нажми «Атака» или Q. Я подожду здесь.');
     }
     if(stage==='home'){
@@ -4142,6 +4221,28 @@
       q.armory?'✓ Бран · '+q.armory:'Кузница · выбери оружие и комплект',
       q.books?'✓ Элиан · '+q.books.join(', '):'По желанию · выбери две книги у Элиана'];
   }
+  function starterBookInfo(id){
+    const d=skDef(id),known=S.skills[id]||0,lv=Math.min(SK_MAX,known+1);
+    const reach=fx1(d.a*skDK(lv)),seconds=fx1(d.b*skDK(lv));
+    const hit=Math.round(skBase(lv)*d.mul*skillHitFactor(d));
+    const hp=Math.round(S.maxHp*d.a*skFK(lv));
+    const qi=isTechnique(id),cost=skMpOf(d);
+    let effect;
+    switch(d.shape){
+      case 'arc':effect='Удар по дуге перед собой до '+reach+' м. Около '+hit+' урона каждой цели.';break;
+      case 'spin':effect='До '+castUnits(d,lv)+' ударов за '+seconds+' с по всем в радиусе '+reach+' м. Около '+hit+' урона за удар.';break;
+      case 'shield':effect='Щит поглотит до '+hp+' урона. Держится до '+seconds+' с.';break;
+      case 'dash':effect='Рывок на '+reach+' м. Отбрасывает врагов на пути и наносит каждому около '+hit+' урона.';break;
+      case 'haste':effect='На '+reach+' с урон +50%, скорость атак +35%, бег +15%.'+(qi?' Даёт 25 Ци.':' Отталкивает врагов рядом.');break;
+      case 'regen':effect='Постепенно восстановит до '+hp+' здоровья за '+seconds+' с.';break;
+      case 'heal':effect='Сразу вернёт до '+Math.round(S.maxHp*(Math.min(1,d.a*skFK(lv))+.08))+' здоровья с бонусом Света.';break;
+      case 'bolt':effect='Около '+hit+' урона ближайшему врагу до '+reach+' м. '+(d.el===1?'Поджигает на 3 с.':'Замедляет на 2,5 с.');break;
+      case 'aura':effect='Следует за тобой '+seconds+' с. Каждые 0,8 с наносит около '+hit+' урона в радиусе '+reach+' м и отталкивает обычных врагов.';break;
+      default:effect=skText(d,lv);
+    }
+    const unlock=known?'Ур. '+known+' → '+lv:qi?'Без книги с ур. '+starterLevels[d.name]:'Новый навык';
+    return [effect,(cost?cost+(qi?' Ци':' маны'):'Бесплатно')+' · Повтор через '+fx1(skCdOf(d,lv))+' с · '+unlock];
+  }
   function offerVillageHelp(kind,card,eyebrow,name,text,leave){
     var q=S.villageJournal,smith=kind==='armory',chosen=[];
     var weapons=[
@@ -4151,23 +4252,20 @@
       ['Лук','Стрельба с расстояния до 10 м',3],
       ['Посох','Больше маны и +30% к силе навыков',4]
     ];
-    var books=[
-      ['Порыв','Скорость атак +35%, движение +15%'],
-      ['Огненный шар','Поражает врага издалека'],
-      ['Исцеление','Восстанавливает часть здоровья'],
-      ['Шторм клинков','Круговая атака по врагам рядом'],
-      ['Ледяная стрела','Ледяной снаряд для дальнего боя'],
-      ['Аура шквала','Движется с тобой и отбрасывает врагов каждые 0,8 с']
-    ];
+    var books=(isMonk()?techniques.filter(t=>t[8]===0).map(t=>t[0]):
+      ['Порыв','Огненный шар','Исцеление','Шторм клинков','Ледяная стрела','Аура шквала']).map(name=>[name]);
     if(isMonk())weapons=[['Карате','Быстрые удары и повышенный шанс крита',6],['Кунг-фу','Удар задевает второго врага',7],['Капоэйра','Вращение поражает врагов вокруг',8]];
-    if(isMonk()&&!smith){
-      books=techniques.filter(t=>t[8]===0).map(t=>[t[0],starterLevels[t[0]]+' ур. без книги · '+t[5]+' Ци']);
-    }
     var options=smith?weapons:books;
     eyebrow.textContent=smith?'КУЗНИЦА · ПОМОЩЬ ДЕРЕВНИ':'МАГ · ПОМОЩЬ ДЕРЕВНИ';
     text.textContent=smith?isMonk()?'Выбирай стиль боя. Добавлю доспехи и уберу старые бинты в рюкзак.':'Выбирай оружие. Добавлю доспехи в пустые ячейки. Прежнее оружие уберу в рюкзак. Класс останется прежним.':'Выбери две книги. Изучим их сразу. Знакомые навыки усилим, а новые поставим в свободные ячейки.';
     card.style.cssText='max-height:88dvh;overflow-y:auto;box-sizing:border-box;padding:16px;touch-action:pan-y';
     card.append(eyebrow,name,text);
+    const list=document.createElement('div');
+    if(!smith){
+      card.classList.add('bookChoice');
+      text.textContent='Выбери две книги. Новые навыки откроются сразу, знакомые станут на уровень сильнее.'+(isMonk()?' Обычные удары дают Ци.':'');
+    }
+    list.className='villageOptions';card.append(list);
     var apply=document.createElement('button'),rows=[],status=document.createElement('div');
     status.setAttribute('role','status');status.style.cssText='color:#ffc580;margin:6px 0';
     function paint(){
@@ -4187,12 +4285,17 @@
       row.textContent=option[0];
       var info=document.createElement('span');
       info.style.cssText='display:block;color:#e3d3bd;font:13px Arial;margin-top:3px';
-      info.textContent=option[1];row.appendChild(info);
+      info.textContent=option[1]||'';row.appendChild(info);
       if(!smith){
         var id=SK_CAT.findIndex(function(t,j){return isMonk()===isTechnique(j)&&t[0]===option[0]});
         option[2]=id;
         if(id<0||S.skills[id]>=SK_MAX){row.disabled=true;info.textContent='Недоступно';}
-        else if(S.skills[id])info.textContent+=' · +1 уровень';
+        else{
+          const [effect,details]=starterBookInfo(id);
+          info.textContent=effect;
+          const meta=document.createElement('span');meta.className='bookCost';meta.textContent=details;
+          row.append(meta);
+        }
       }
       row.onclick=function(){
         status.textContent='';
@@ -4202,7 +4305,7 @@
         else status.textContent='Сними выбор с одной книги, чтобы заменить её.';
         paint();
       };
-      rows.push(row);card.appendChild(row);
+      rows.push(row);list.appendChild(row);
     });
     leave.textContent='Решу позже';leave.style.cssText='background:none;border:0;color:#ffe1b0;padding:10px';
     card.append(status,apply,leave);paint();
@@ -5211,7 +5314,9 @@
     var largeCoastalRegion = (frontierMission || completedStoryRegion) && crystalIndex === 0;
     if (largeCoastalRegion) b = Object.assign({}, BIOMES[0], { id:'gray-frontier', title:crystalStage.name, sub:completedStoryRegion?'Кристалл найден. Земли очищены. Переходи через портал.':crystalStage.sub, names:['Затопленная дорога','Старая пристань','Сосновый край','Разбитый дозор','Серые дюны','Каменный пляж','Гоблинский частокол'] });
     rand = mulberry(depth * 7919 + 20261025);
-    HALF = ARENA_REQ ? 48 : largeCoastalRegion ? 56 : castleScene ? 40 : 42;
+    // Keep the original seed layout for characters already exploring the old map.
+    const longTrail=depth===1 && S.prologueStage>=1 && S.villageJournal?.forestRoute===2;
+    HALF = ARENA_REQ ? 48 : (largeCoastalRegion||longTrail) ? 56 : castleScene ? 40 : 42;
     var n = (castleScene || completedStoryRegion) ? 0 : (largeCoastalRegion ? (isMobile ? 6 : 7) : GAME_MODE !== 'travel' && !ARENA_REQ && !isDragonDepth(depth) ? 5 : (depth === 1 ? 1 : Math.min(isMobile ? 5 : 7, depth))), mobTotal = (castleScene || completedStoryRegion) ? 0 : (depth === 1 ? 12 + Math.floor(rand() * 5) : Math.min(46, 8 + n * 4 + Math.floor(rand() * 8))); 
     var totals = []; for (i = 0; i < n; i++) totals.push(Math.floor(mobTotal / n) + (i < mobTotal % n ? 1 : 0));
     P = { totals: totals, mobTotal: mobTotal, b: b, depth: depth, castle: castleScene, frontierMission: frontierMission, largeRegion: largeCoastalRegion, crystalIndex: crystalIndex, outpostMission: outpostMission, nx: rand() * 100, nz: rand() * 100, hills: [], pools: [], plats: [], roads: [], sites: [], hub: { x: 0, z: 0 }, mine: null, portal: null, dock: null, walkMin: -9, liqLevel: -99, reach: null };
@@ -7049,13 +7154,27 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function updateHudText(el,value){
     if(el.textContent!==value)el.textContent=value;
   }
+  let hudPercent=false;
+  function updateMeter(fill,txt,value,max,round,label=''){
+    const k=max>0?clamp(value/max,0,1):0,now=round(clamp(value,0,max));
+    const scale=Math.round(k*100000)/100000;
+    if(fill._scale!==scale){ fill._scale=scale; fill.style.transform='scaleX('+scale+')'; }
+    const bar=fill.parentElement,exact=now+' / '+max;
+    if(bar.title!==exact){
+      bar.title=exact;
+      bar.setAttribute('aria-valuenow',now);
+      bar.setAttribute('aria-valuemax',max);
+    }
+    const pct=k>0&&k<1?clamp(Math.round(k*100),1,99):k*100;
+    const pair=VW<520 && exact.length>15 ? shortNum(String(now))+' / '+shortNum(String(max)) : exact;
+    updateHudText(txt,label+(hudPercent?pct+'%':pair));
+  }
   function updateHud(dt) {
-    hpFill.style.height = (S.hp / S.maxHp * 100).toFixed(1) + '%'; mpFill.style.height = (S.mp / S.maxMp * 100).toFixed(1) + '%';
-    if(hpTxt.title!==(Math.ceil(S.hp)+" / "+S.maxHp))hpTxt.title=Math.ceil(S.hp)+" / "+S.maxHp; updateHudText(hpTxt,isMobile || VW<1150 || S.maxHp>=10000 ? shortNum(String(Math.ceil(S.hp))) : Math.ceil(S.hp) + ' / ' + S.maxHp);
-    if(mpTxt.title!==(Math.ceil(S.mp)+" / "+S.maxMp))mpTxt.title=Math.ceil(S.mp)+" / "+S.maxMp; updateHudText(mpTxt,isMobile || VW<1150 || S.maxMp>=10000 ? shortNum(String(Math.floor(S.mp))) : Math.floor(S.mp) + ' / ' + S.maxMp);
-    xpFill.style.width = (S.xp / xpNeed() * 100).toFixed(1) + '%'; updateHudText(lvlTxt,className() + ' · ур. ' + S.level + ' · ' + S.xp + ' / ' + xpNeed());
-    var edgeBar=$('edgeXP');
-    if(edgeBar){edgeBar.firstChild.style.width=xpFill.style.width;if(edgeBar.lastChild.textContent!==lvlTxt.textContent)edgeBar.lastChild.textContent=lvlTxt.textContent;}
+    const need=xpNeed();
+    updateMeter(hpFill,hpTxt,Math.max(0,S.hp),S.maxHp,Math.ceil);
+    updateMeter(mpFill,mpTxt,S.mp,S.maxMp,Math.floor);
+    updateMeter(xpFill,lvlTxt,S.xp,need,Math.floor,className()+' · ур. '+S.level+' · ');
+
 
     updateSkillBar();
     var t = player.target || input.hover;
@@ -7809,6 +7928,59 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     });
   }
   const outfits=new WeakMap();
+  // Closed, wrapped fists are attached to the animated hand joints. The
+  // weapon grip in the source GLB has a through-hole for the sword handle.
+  function martialHands(base,own,items,skin,slim){
+    const bake=villagePainter(own),flesh=new THREE.Color(skin).multiply(new THREE.Color(0x985e43)).getHex();
+    for(const side of ['r','l']){
+      const s=side==='r'?-1:1,hand=base.getObjectByName('hand_'+side);
+      const fist=bake(hand,.006*s,.019,-.008,(oval,box,shape)=>{
+        // Each section runs from wrist to knuckles or around a curled finger.
+        function sweep(rows,color){
+          const xyz=[],idx=[],tint=[],N=isMobile?9:13;
+          rows.forEach(([x,y,z,w,h,shade],j)=>{
+            const a=rows[Math.max(j-1,0)],b=rows[Math.min(j+1,rows.length-1)];
+            const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+            for(let k=0;k<N;k++){
+              const u=k*2*Math.PI/N,r=Math.sin(u)*w,t=Math.cos(u)*h;
+              xyz.push(x-r*Math.sin(angle),y+r*Math.cos(angle),z+t);
+              tint.push(shade*(.91+.09*Math.sin(u)));
+              if(j){
+                const m=j*N+k,n=j*N+(k+1)%N;
+                idx.push(m-N,m,n,n,n-N,m-N);
+              }
+            }
+          });
+          const geo=new THREE.BufferGeometry();
+          geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+          geo.setIndex(idx);geo.computeVertexNormals();geo.userData.tint=tint;
+          shape(geo,color,0,0,0,1,1,1);
+        }
+        sweep([[-.006,.065,-.028,.03,.032,.64],[-.004,.029,-.014,.033,.036,.78],
+          [.002,.009,-.007,.036,.044,1],[.006,-.018,-.003,.036,.047,.98],
+          [.004,-.034,-.003,.032,.044,.86],[0,-.046,-.003,.019,.032,.74],
+          [0,-.048,-.003,0,0,.68]],flesh);
+        for(let i=0;i<4;i++){
+          const z=.032-i*.022,dy=[.002,0,.004,.011][i],w=i===3?.0105:.0122;
+          sweep([[.023,-.01+dy,z,.012,w,.89],[.026,-.028+dy,z,.015,w,1],
+            [.024,-.042+dy,z,.014,w,1],[.016,-.05+dy,z,.012,w,.9],
+            [-.005,-.052+dy,z,.011,w,.86],[-.018,-.049+dy,z,.011,w,.76],
+            [-.026,-.04+dy,z,.011,w,.87],[-.026,-.023+dy,z,.01,w*.9,.74],
+            [-.018,-.016+dy,z,.005,.006,.56]],flesh);
+        }
+        // Thumb folds across the index and middle fingers, outside the fist.
+        oval(flesh,-.015,.002,.025,.020,.027,.019,0,0,-.38);
+        oval(flesh,-.031,-.013,.026,.013,.024,.014,.41,.1,-.49);
+        oval(flesh,-.037,-.026,.007,.011,.012,.023,-.39,.19,.08);
+        for(let i=0;i<3;i++)shape(new THREE.CylinderGeometry(.038-i*.001,.039-i*.001,.011,18),
+          [0x654332,0xaa794f,0x523328][i],-.003,.01+i*.009,-.008-i*.004,1,1,1.14,-.38,0,.09);
+      });
+      fist.name='MonkFist_'+side;
+      fist.scale.setScalar(slim?.93:1);fist.scale.x*=s;
+      items.push(fist);
+    }
+  }
+
   function dressHero(frame,profile=S){
     const cls=Object.hasOwn(heroStyles,profile.cls)?profile.cls:'wanderer', female=profile.gen==='f', look=validLook(profile.appearance);
     const signature=JSON.stringify([cls,profile.gen,look]);
@@ -7873,11 +8045,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         Leather:suit===1?0xc99a74:suit===3?0x969da8:0xfad9bc,Plate:armored?trim:0x9b8064,Skin:skin};
       clothes.scene.traverse(src=>{
         if(!src.isMesh||!dyes[src.name])return;
+        if(cls==='monk'&&src.name==='Skin')return;
         const m=part(src,dyes[src.name]);
-        if(cls==='monk'&&src.name==='Skin'){
-          m.geometry=own(src.geometry.clone());
-          mirrorHand(m.geometry,true);
-        }
         if(!robes&&['Leather','Cloth','Plate'].includes(src.name)){
           m.geometry=own(src.geometry.clone());
           retainResidentParts(m,(b,i)=>src.name==='Plate'?b!==0||m.geometry.attributes.position.getY(i)<1.56:b!==1);
@@ -7898,6 +8067,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           return [x*(1-.33*waist-.08*seam),y,z*(1-.19*waist)];
         });
       });
+      if(cls==='monk')martialHands(base,own,items,skin,female);
       const gauss=(v,w)=>Math.exp(-((v/w)**2));
       // Fold the scarf behind the chin, following the shoulders.
       if(!robes){
@@ -8645,11 +8815,29 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       sun(0,y,.221,chest?.053:.036);
     }else if(kind==='shoulders'){
-      for(let i=0;i<3;i++){
-        put(new THREE.SphereGeometry(1,14,7,0,Math.PI*2,0,1.65),i%2?ink:steel,0,.025-i*.043,0,.143-i*.009,.091,.149-i*.01);
-        rim(gold,0,.019-i*.043,0,.143-i*.009,.006,1.04,Math.PI/2);
+      // A leather guard around the upper sleeve. Its lip sits below the
+      // shoulder joint, so raising the arm doesn't push a cap into the neck.
+      const cloth=slot===1,main=cloth?0x462315:0x253342,border=cloth?0x9e5e28:0x956b45;
+      const N=32;
+      function point(i,t){
+        const a=i*Math.PI*2/N,x=Math.sin(a),z=Math.cos(a);
+        const outer=Math.max(0,x),y=-.022-.055*t+outer*(.026-.059*t);
+        const r=.094+.054*y+.002*Math.sin(t*Math.PI);
+        return [.018-.27*y+x*r,y,z*(r+.006)-.002];
       }
-      jewel(gem,0,.004,.146,.024,1.5);
+      const cuts=[0,.055,.15,.23,.78,.85,.945,1];
+      for(let j=1;j<cuts.length;j++){
+        const color=j===2||j===6?border:j===4?main:0x251610;
+        for(let i=0;i<N;i++){
+          const a=cuts[j-1],b=cuts[j],light=.84+.1*Math.cos(4*Math.PI*i/N);
+          quad(point(i,a),point(i,b),point(i+1,b),point(i+1,a),color,light,light);
+        }
+      }
+      for(const i of [3,8,13]){
+        const [x,y,z]=point(i,.5);
+        put(new THREE.SphereGeometry(.005,8,5),brass,x,y,z);
+        if(tier>0&&i!==8)jewel(gem,x,y,z,.009,1.24);
+      }
     }else{
       const boot=kind==='boots',r=boot?.092:.062;
       rod(ink,0,.111,r*.94,r);
@@ -8672,7 +8860,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       g.setAttribute('uv',new THREE.Float32BufferAttribute(faceUV,2));
     }
     const blade=['sword','great','knife'].includes(kind);
-    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:blade?.29:map?.52:.38,metalness:blade?.27:.16,map}));
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:kind==='shoulders'?.81:blade?.29:map?.52:.38,metalness:kind==='shoulders'?.05:blade?.27:.16,map}));
     if(map)m.material.addEventListener('dispose',()=>map.dispose());
     if(polishPoints)m.userData.polishPoints=polishPoints;
     m.name='Equipped_'+kind;return m;
@@ -8700,8 +8888,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
           // The right wrist has its own joint, the left hand is directly on the forearm.
           const axis=knightModel.getObjectByName(side==='r'?'wrist_r':'hand_l').position.clone();
           wrap.position.copy(axis).multiplyScalar(side==='r'?.97:.76);
+          if(isMonk()){
+            wrap.position.set(side==='r'?-.119:.046,side==='r'?-.231:-.255,side==='r'?.161:.079);
+            axis.set(side==='r'?-.30:.075,-1,side==='r'?.53:.18);
+          }
           wrap.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),axis.normalize());
-          wrap.scale.setScalar(.91);
+          wrap.scale.setScalar(isMonk()&&wt===7?.87:.91);
         }
         if(wt>=0&&wt<6){const blade=mount([knightSword,knightSword,knightDagger,knightBow,knightStaff,knightScepter][wt],['sword','great','knife','bow','staff','scepter'][wt]);if(wt<3)blade.rotation.y=1.34;}
       }else if(slot==='off'){
@@ -8711,6 +8903,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         const i=RING_KEYS.indexOf(slot),left=i>=2;
         const m=mount(left?'hand_l':'hand_r','ring',left?.024:-.035,(i%2?.016:-.014),left?.003:.029,i);
         m.rotation.set(Math.PI/2,0,left?-1.1:1.1);
+        if(isMonk()){
+          m.position.set(left?.03:-.03,-.011,i%2?-.020:.002);
+          m.rotation.set(Math.PI/2,0,left?-Math.PI/2:Math.PI/2);m.scale.setScalar(.81);
+        }
       }else if(slot==='amulet')mount('spine',slot,0,isMonk()?-.035:0,.024);
       else if(slot==='armor')mount('spine',slot,0,-.015,0);
       else if(slot==='pants')mount('pelvis',slot,0,.016,0);
@@ -8720,11 +8916,21 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       }
       else for(const s of ['l','r']){
         const l=s==='l';
-        if(slot==='shoulders')mount('upperarm_'+s,slot);
+        if(slot==='shoulders'){
+          const m=mount('upperarm_'+s,slot,0,0,0,isMonk()?1:0);
+          m.scale.x=l?1:-1;
+        }
         if(slot==='boots')mount('shin_'+s,slot,l?.015:-.015,-.285,-.011);
         if(slot==='gloves'){
-          const m=mount('lowerarm_'+s,slot,l?.06:-.082,-.194,l?.092:.119);
-          m.rotation.x=-.59;m.rotation.z=l?.32:-.38;
+          const m=mount('lowerarm_'+s,slot);
+          const axis=knightModel.getObjectByName(l?'hand_l':'wrist_r').position.clone();
+          m.position.copy(axis).multiplyScalar(l?.50:.65);
+          if(isMonk()){
+            m.position.set(l?.044:-.067,l?-.176:-.146,l?.062:.095);
+            axis.set(l?.075:-.307,-1,l?.18:.53);
+          }
+          m.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),axis.normalize());
+          m.scale.set(1.11,.81,1.11);
         }
       }
     }
@@ -14745,20 +14951,43 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   function perfErr(w, e) { var m = w + ': ' + (e && e.message || e); perf.errN = (perf.errN || 0) + 1; if (!perf.errs) perf.errs = {}; perf.errs[m] = (perf.errs[m] || 0) + 1; if (S.tele) S.tele.errs = perf.errs; }
   function perfBegin() { perf.t0 = performance.now(); }
   function perfMid() { perf.u = performance.now() - perf.t0; }
-  var gpuBuf = new Uint8Array(4), gpuT = 0, gpuF = 0;
-  function perfGpu() { gpuF++; if (gpuF % 30) return; try { var gl = renderer.getContext(), t = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, gpuBuf); gpuT = performance.now() - t; if (gpuT > perf.gpuMax) perf.gpuMax = Math.round(gpuT); } catch (e) {} }
+  // Sample GPU time without waiting for a pixel readback on the main thread.
+  // Leave unsupported measurements blank instead of reporting a spurious 0 ms.
+  let gpuT=null, gpuF=0, gpuQuery=null, gpuTimer=null;
+  const gpuGL=renderer.getContext();
+  function resetGpuTimer(){
+    gpuT=gpuQuery=null;
+    gpuTimer=renderer.capabilities.isWebGL2 && gpuGL.getExtension('EXT_disjoint_timer_query_webgl2');
+  }
+  resetGpuTimer();
+  renderer.domElement.addEventListener('webglcontextrestored',resetGpuTimer);
+  function perfGpuBegin(){
+    if(!gpuTimer || ++gpuF%30 || gpuGL.isContextLost())return false;
+    if(gpuQuery){
+      if(!gpuGL.getQueryParameter(gpuQuery,gpuGL.QUERY_RESULT_AVAILABLE))return false;
+      if(!gpuGL.getParameter(gpuTimer.GPU_DISJOINT_EXT)){
+        gpuT=gpuGL.getQueryParameter(gpuQuery,gpuGL.QUERY_RESULT)/1e6;
+        perf.gpuMax=Math.max(perf.gpuMax,Math.round(gpuT));
+      }else gpuT=null;
+      gpuGL.deleteQuery(gpuQuery);
+    }
+    gpuQuery=gpuGL.createQuery();
+    if(!gpuQuery)return false;
+    gpuGL.beginQuery(gpuTimer.TIME_ELAPSED_EXT,gpuQuery);
+    return true;
+  }
   function perfEnd() {
     var now = performance.now(), r = now - perf.t0 - perf.u, gap = perf.last ? now - perf.last : 0; perf.last = now; perf.r = r;
     if (gap > 0) { perf.acc += gap; perf.n++; if (perf.n >= 20) { perf.fr = 1000 / (perf.acc / perf.n); perf.sumFps += perf.fr; perf.cntFps++; perf.acc = 0; perf.n = 0; } }
     if (gap > 110 && perf.hid > perf.last - gap) { perf.hidN++; perf.last = now; return; }
     if (gap > 110 && gap < 5000 && !document.hidden) {
       var ph = perf.u > gap * 0.5 ? 'логика игры' : r > gap * 0.4 ? 'отправка кадра (CPU)' : 'вне кадра: страница, звук, браузер';
-      var c = perfCounts(); c.ms = Math.round(gap); c.logic = Math.round(perf.u); c.render = Math.round(r); c.why = ph; c.gpu = Math.round(gpuT); c.t = Math.round(S.tele.play); c.depth = LV.depth; var tc = {}; goblins.forEach(function (q) { if (!q.dead) { var k = (q.boss ? 'босс:' : '') + q.type; tc[k] = (tc[k] || 0) + 1; } }); c.types = Object.keys(tc).map(function (k) { return k + '×' + tc[k]; }).join(' ');
+      var c = perfCounts(); c.ms = Math.round(gap); c.logic = Math.round(perf.u); c.render = Math.round(r); c.why = ph; c.gpu = gpuT===null ? null : Math.round(gpuT); c.t = Math.round(S.tele.play); c.depth = LV.depth; var tc = {}; goblins.forEach(function (q) { if (!q.dead) { var k = (q.boss ? 'босс:' : '') + q.type; tc[k] = (tc[k] || 0) + 1; } }); c.types = Object.keys(tc).map(function (k) { return k + '×' + tc[k]; }).join(' ');
       c.vis = document.visibilityState; c.wk = wkGap(Date.now() - gap - 1500); try { c.heap = Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e3) {} c.sk = window.__lastSk || '';
       c.dbg = dbgStr(); perf.spikes.push(c); if (perf.spikes.length > 12) perf.spikes.shift(); if (gap > perf.worst) perf.worst = Math.round(gap);
     }
   }
-  function perfSummary() { return { tabPauses: perf.hidN, gpuMaxMs: perf.gpuMax, geom: renderer.info.memory.geometries, avgFps: perf.cntFps ? Math.round(perf.sumFps / perf.cntFps) : 0, worstMs: perf.worst, lite: LITE, longTasks: perf.longs, loaf: perf.loaf, nofx: NOFX, spikes: perf.spikes }; }
+  function perfSummary() { return { tabPauses: perf.hidN, gpuMaxMs: gpuT===null ? null : perf.gpuMax, geom: renderer.info.memory.geometries, avgFps: perf.cntFps ? Math.round(perf.sumFps / perf.cntFps) : 0, worstMs: perf.worst, lite: LITE, longTasks: perf.longs, loaf: perf.loaf, nofx: NOFX, spikes: perf.spikes }; }
   function lightsLite() { scene.traverse(function (o) { if (o.isPointLight && o !== playerLight) o.visible = !LITE; }); }
   function setLite(on, boot) {
     LITE = !!on; document.body.classList.toggle('lite', LITE); try { localStorage.setItem('sunset-lite', LITE ? '1' : '0'); } catch (e) {}
@@ -14766,7 +14995,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     scene.traverse(function (o) { if (o.material) { var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m) { m.needsUpdate = true; }); } });
     sun.castShadow = !LITE;
     if (!boot || !gfxHad) { GFX.shadow = !LITE; GFX.lights = !LITE; GFX.near = LITE; gfxSave(); } gfxApply(); return;
-    pr = LITE ? (isMobile ? Math.min(dpr, 1.25) : 1) : (isMobile ? Math.min(dpr, 1.5) : Math.min(Math.max(dpr, 1.25), 2)); renderer.setPixelRatio(pr); resize();
+    pr = LITE ? (isMobile ? Math.min(dpr, 1.25) : 1) : Math.min(dpr, 1.5); renderer.setPixelRatio(pr); resize();
   }
   (function () {
     var box = document.createElement('div'); box.id = 'perfBox'; box.hidden = true;
@@ -14921,7 +15150,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (o.isPointLight && o !== playerLight) o.visible = GFX.lights;
       if (o.isInstancedMesh && o.userData.gk) o.visible = o.userData.gk === 'cover' ? GFX.cover : GFX.props;
     });
-    var npr = GFX.res > 0 ? GFX.res : (LITE ? (isMobile ? Math.min(dpr, 1.25) : 1) : (isMobile ? Math.min(dpr, 1.5) : Math.min(Math.max(dpr, 1.25), 2)));
+    if(worldRoot)worldRoot.userData.dirtyView=true;
+    var npr = GFX.res > 0 ? GFX.res : (LITE ? (isMobile ? Math.min(dpr, 1.25) : 1) : Math.min(dpr, 1.5));
+    if(!GFX.res && autoScale)npr=Math.min(npr,autoScale);
     if (Math.abs(npr - pr) > 0.01) { pr = npr; renderer.setPixelRatio(pr); resize(); }
   }
   (function () {
@@ -15506,7 +15737,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var crew = new Set([S.petAct].concat(S.petTm || []));
     crew.forEach(function (i) { if (S.pets[i]) petAddXp(S.pets[i], Math.max(1,Math.round(n*(S.pets[i].charm===1?.12:.1)))); });
   }
-  function petSetActive(i) { S.petAct = i; var k = (S.petTm || []).indexOf(i); if (k >= 0) S.petTm.splice(k, 1); saveDirty = true; renderOpen(); }
   var SLOT_N = { heal: '💚 Хил', atk: '⚔ Боец', loot: '📦 Грузчик' }, SLOT_K = ['heal', 'atk', 'loot'];
   function petSlots() {
     var sl = { heal: -1, atk: -1, loot: -1 }, crew = []; if (S.petAct >= 0) crew.push(S.petAct); (S.petTm || []).forEach(function (v) { crew.push(v); });
@@ -15518,16 +15748,32 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (ids.indexOf(S.petAct) < 0) S.petAct = ids.length ? ids[0] : -1;
     S.petTm = ids.filter(function (v) { return v !== S.petAct; }); saveDirty = true;
   }
-  function petSlotSet(role, i) {
-    var p = S.pets[i], sl = petSlots(); if (!p) return;
-    if(p.charm===0){S.petSel=i;toast('Сначала надень оберег в окне питомца');return}
-    if (PET_SP[p.s].role !== role) { try { toast(PET_SP[p.s].n + ': ' + ROLE_N[PET_SP[p.s].role] + '. Ему место в окошке «' + SLOT_N[PET_SP[p.s].role].replace(/^\S+\s/, '') + '»', '#ffb070'); } catch (eT) {} return; }
-    SLOT_K.forEach(function (k) { if (sl[k] === i) sl[k] = -1; });
-    p.r = role; sl[role] = i; petCrewSet(sl);finishCompanion();saveGame();
+  function canChangeLead() {
+    if (S.ride) rideSet(false);
+    return !S.ride;
   }
-  function petSlotClear(i) { var sl = petSlots(); SLOT_K.forEach(function (k) { if (sl[k] === i) sl[k] = -1; }); petCrewSet(sl); }
-  function petUse(i) { if (S.pets[i]) petSlotSet(S.pets[i].r, i); }
-  var petDrag = -1;
+  function petSlotSet(role, i) {
+    const p = S.pets[i], sl = petSlots();
+    if (!p) return;
+    S.petSel = i;
+    if (p.charm === 0) return toast('Сначала надень оберег в окне питомца');
+    if (PET_SP[p.s].role !== role) return toast(PET_SP[p.s].n + ' подходит для ячейки «' + SLOT_N[PET_SP[p.s].role] + '»', '#ffb070');
+    if (sl[role] === i) return;
+    const replaceLead = sl[role] >= 0 && sl[role] === S.petAct;
+    if (replaceLead && !canChangeLead()) return;
+    if (replaceLead) S.petAct = i;
+    p.r = role; sl[role] = i;
+    petCrewSet(sl); finishCompanion(); saveGame();
+  }
+  function petSlotClear(i, removeCharm = false) {
+    const p = S.pets[i], sl = petSlots();
+    if (!p || (i === S.petAct && !canChangeLead())) return;
+    if (sl[p.r] === i) sl[p.r] = -1;
+    if (removeCharm) p.charm = 0;
+    S.petSel = i;
+    petCrewSet(sl); refreshQuest(); saveGame();
+  }
+  let petDrag = null, suppressPetClick = false;
   function myPetSync() {
     var p = S.pets[S.petAct];
     if (!p) { if (myPet) { petDispose(myPet.mesh); myPet = null; } return null; }
@@ -15554,7 +15800,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   // One small faceted pendant attached to the animated chest, never to the saddle.
   function showCharm(m,p){
     const u=m.mesh.userData;
-    if(!u.body||p.charm<=0||!p.charm)return;
+    if(u.pendant)u.pendant.visible=p.charm>0;
+    if(!u.body||!(p.charm>0))return;
     if(!u.pendant||u.pendant.parent!==u.body){
       const gem=new THREE.Mesh(petJewel,new THREE.MeshStandardMaterial({metalness:.28,roughness:.26,emissiveIntensity:.42}));
       const id=u.sp.id;
@@ -15931,26 +16178,35 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     petImgC[key] = res; return res;
   }
   function petFace(p) { var si=p.s, u = petImg(si, p.c, PET_SP[si].id==='dragon'?petStage(p):0); return u ? '<img src="' + u + '" alt="">' : PET_SP[si].ic; }
-  function petTile(p, i, cls) { return '<button type="button" class="pt ' + cls + '" data-pact="sel" data-pdrag="' + i + '" draggable="true" data-v="' + i + '" style="--c:#' + ('000000' + petHex(p.s, p.c).toString(16)).slice(-6) + '" title="' + petName(p.s, p.c) + ' · ур. ' + p.l + '">' + petFace(p) + '<i>' + p.l + '</i></button>'; }
+  function petTile(p, i, cls) { return '<button type="button" class="pt ' + cls + '" data-pact="sel" data-pdrag="' + i + '" draggable="false" data-v="' + i + '" style="--c:#' + ('000000' + petHex(p.s, p.c).toString(16)).slice(-6) + '" title="' + petName(p.s, p.c) + ' · ур. ' + p.l + '">' + petFace(p) + '<i>' + p.l + '</i></button>'; }
   function renderPets() {
+    if (petDrag) return;
     var tb = S.petTab | 0; $('petColl').hidden = tb === 1; $('achList').hidden = tb !== 1; $('ptab0').classList.toggle('on', tb === 0); $('ptab1').classList.toggle('on', tb === 1);
     if (tb === 1) { renderAch(); return; }
     var tot = PET_SP.length, h = '', i, j;
     $('petCount').textContent = 'Коллекция ' + S.pets.length + ' / ' + tot;
     var si = S.pets[S.petSel] ? S.petSel : (S.pets[S.petAct] ? S.petAct : -1), p = S.pets[si], d = '';
     var slN = petSlots(), sh = '<div class="pslots">';
-    SLOT_K.forEach(function (k) { var q = S.pets[slN[k]]; sh += '<div class="pslot' + (q ? ' on' : '') + (slN[k] === si && q ? ' sel' : '') + '" data-pact="slot" data-slot="' + k + '" data-v="' + slN[k] + '"' + (q ? ' data-pdrag="' + slN[k] + '" draggable="true"' : '') + '><b>' + SLOT_N[k] + '</b>' + (q ? '<span class="pt" style="--c:#' + ('000000' + petHex(q.s, q.c).toString(16)).slice(-6) + '">' + petFace(q) + '<i>' + q.l + '</i></span><small>' + PET_SP[q.s].n + '</small><button type="button" class="px" data-pact="sclr" data-v="' + slN[k] + '" title="Убрать">✕</button>' : '<span class="pe">+</span><small>перетащи или тапни</small>') + '</div>'; });
-    sh += '</div>';
-    sh+='<button type="button" class="btn sm'+(S.petCloak?' go':'')+'" data-pact="cloak" aria-pressed="'+!!S.petCloak+'">Плащ невидимости · '+(S.petCloak?'Показать питомцев':'Скрыть питомцев')+'</button><p class="note">Скрытые спутники продолжают помогать. Верхом ты видишь своего скакуна.</p>';
+    SLOT_K.forEach(function (k) { var q = S.pets[slN[k]]; sh += '<div class="pslot' + (q ? ' on' : '') + (slN[k] === si && q ? ' sel' : '') + '" data-pact="slot" data-slot="' + k + '" data-v="' + slN[k] + '"' + (q ? ' data-pdrag="' + slN[k] + '" draggable="false"' : '') + '><b>' + SLOT_N[k] + '</b>' + (q ? '<span class="pt" style="--c:#' + ('000000' + petHex(q.s, q.c).toString(16)).slice(-6) + '">' + petFace(q) + '<i>' + q.l + '</i></span><small>' + PET_SP[q.s].n + '</small><button type="button" class="px" data-pact="sclr" data-v="' + slN[k] + '" title="Убрать">✕</button>' : '<span class="pe">+</span><small>перетащи или тапни</small>') + '</div>'; });
+    $('petTeam').innerHTML = sh + '</div>';
+    sh='<button type="button" class="btn sm'+(S.petCloak?' go':'')+'" data-pact="cloak" aria-pressed="'+!!S.petCloak+'">Плащ невидимости · '+(S.petCloak?'Показать питомцев':'Скрыть питомцев')+'</button><p class="note">Скрытые спутники продолжают помогать. Верхом ты видишь своего скакуна.</p>';
     sh+='<div class="note">Рысь · 5-я глубина · Олень · 9-я · Енот · 12-я. Повторные встречи через 21 глубину.</div>';
     var cr0 = S.petChR | 0; if(slN.loot>=0)sh += '<div class="pchr"><span>Автооткрытие сундуков</span>' + CHEST_RANGES.map(function (a) { return '<button type="button" class="btn sm' + (cr0 === a[0] ? ' go' : '') + '" data-pact="chr" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
     if (!p) d = '<div class="note">' + (S.pets.length ? 'Выберите питомца в коллекции.' : 'Спроси Миру о питомцах в деревне. Найди дикого зверя, нажми на него, затем надень оберег и возьми спутника в команду.') + '</div>';
     else {
       var sp = PET_SP[p.s], col = { c: petHex(p.s, p.c) }, act = si === S.petAct, need = petNeed(p.l), pc = p.l >= PET_MAXL ? 100 : Math.round(p.x / need * 100);
       d = '<div class="pdh"><div class="pt big" style="--c:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petFace(p) + '</div><div><div class="pdn" style="color:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petName(p.s, p.c) + '</div><div class="note" style="margin:0">' + ROLE_N[sp.role] + ' · сила ×' + sp.pw + ' · уровень ' + p.l + ' / ' + PET_MAXL + '</div></div></div>';
+      const inTeam = slN[sp.role] === si;
+      if(p.charm!==0){
+        d+='<div class="prole">';
+        if(inTeam && !act)d+='<button type="button" class="btn sm go" data-pact="tmain" data-v="'+si+'">Сделать главным</button>';
+        const action = inTeam ? 'Вернуть в коллекцию' : slN[sp.role] >= 0 ? 'Заменить · '+PET_SP[S.pets[slN[sp.role]].s].n : 'Взять в команду';
+        d+='<button type="button" class="btn sm'+(inTeam?'':' go')+'" data-pact="'+(inTeam?'sclr':'use')+'" data-v="'+si+'">'+action+'</button></div>';
+      }
       const bonus={heal:'лечение',atk:'урон',loot:'радиус сбора'}[sp.role];
       d+='<div class="note">'+(p.charm===0?'Перед походом надень один из двух бесплатных оберегов.':'Оберег можно сменить бесплатно.')+'</div><div class="prole">'+
         ['Янтарь · опыт ×1,2','Сапфир · '+bonus+' +10%'].map((name,k)=>'<button type="button" data-pact="charm" data-v="'+si+':'+(k+1)+'" class="btn sm'+(p.charm===k+1?' go':'')+'" aria-pressed="'+(p.charm===k+1)+'">'+(p.charm===k+1?'✓ ':'Надеть · ')+name+'</button>').join('')+'</div>';
+      if(p.charm>0)d+='<button type="button" class="btn sm" data-pact="uncharm" data-v="'+si+'">Снять оберег'+(inTeam?' и вернуть в коллекцию':'')+'</button>';
       d += '<div class="pcol"><span>Цвет:</span>' + PET_PAL.map(function (hx, ci) { return '<button type="button" class="pcb' + ((p.c | 0) === ci ? ' on' : '') + '" data-pact="col" data-v="' + si + ':' + ci + '" title="' + (ci ? 'Перекрасить' : 'Родной цвет') + '" style="background:#' + ('000000' + (hx || sp.col).toString(16)).slice(-6) + '">' + (ci ? '' : '↺') + '</button>'; }).join('') + '</div>';
       d += '<div class="pbar"><i style="width:' + pc + '%"></i><span>' + (p.l >= PET_MAXL ? 'Максимальный уровень' : p.x + ' / ' + need + ' опыта') + '</span></div>';
       var ps = petStage(p), next = ps < (sp.id === 'dragon' ? 3 : 2) ? PET_STAGES[ps] : null;
@@ -15960,9 +16216,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (ps === 3) d += '<p class="note">Крылатый дракон взлетает при движении и опускается при остановке. Маршрут идёт над проходимой поверхностью.</p>';
       var eff = (p.r === 'atk' ? '⚔ Боец. ' : p.r === 'heal' ? '💚 Хил. ' : '📦 Грузчик. ') + (p.r === 'atk' ? 'Кусает врагов: ' + Math.round(petFrac(p, 'atk') * 100) + '% твоего урона раз в 1.3 с.' : p.r === 'heal' ? 'Лечит тебя на ' + Math.round(petFrac(p, 'heal') * 100) + '% здоровья, когда оно ниже 85% (раз в 7 с).' : 'Сам подбирает вещи в радиусе ' + Math.round(petLootR(p)) + ' м' + (S.petChR===-1?' и открывает сундуки по всей карте.':(S.petChR | 0) > 0 ? ' и открывает сундуки в радиусе ' + S.petChR + ' м от тебя.' : ' (автооткрытие выключено).'));
       d += '<p class="note"><b>' + eff + '</b></p>';
-      var inTm = (S.petTm || []).indexOf(si) >= 0;
-      if(p.charm!==0)d += '<div class="prole">' + (act ? '<button type="button" class="btn" data-pact="drop" data-v="0">Убрать питомца</button>' : inTm ? '<button type="button" class="btn go" data-pact="tmain" data-v="' + si + '">Сделать главным</button><button type="button" class="btn" data-pact="tdrop" data-v="' + si + '">Убрать из команды</button>' : '<button type="button" class="btn go" data-pact="use" data-v="' + si + '">' + (S.petAct < 0 ? 'Взять с собой' : 'В команду') + '</button>') + '</div>';
-      d += '<p class="note">Команда: до <b>3 питомцев</b> сразу. Перетащи питомца в окошко «Хил», «Боец» или «Грузчик» вверху (или выбери питомца и тапни окошко). Седлать можно главного (первого в команде).</p>';
       if (ps >= 2) d += '<p class="note"><b>Верховая езда открыта:</b> скорость ×' + ((1.35 + (sp.mods[3] - 1) * 0.8) * (sp.id === 'dragon' ? 1.25 : 1)).toFixed(2) + (WATER_SP[sp.id] ? ', по воде ходит' : ', по воде не ходит') + '. ' + (act ? 'Клавиша R.' : 'Возьмите питомца с собой.') + '</p>' + (act ? '<div class="prole"><button type="button" class="btn go" data-pact="ride" data-v="0">' + (S.ride ? 'Слезть' : 'Оседлать') + '</button></div>' : '');
       else d += '<p class="note">🔒 Верховая езда откроется на 40-м уровне питомца после посещения 15-й глубины.</p>';
     }
@@ -15972,9 +16225,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       PET_SP.forEach(function (sp2, i2) { if (sp2.role !== rl[0]) return; tt++; var k2 = map[i2]; if (k2 !== undefined) { own++; row += petTile(S.pets[k2], k2, ((k2 === S.petAct || (S.petTm || []).indexOf(k2) >= 0) ? 'act ' : '') + (k2 === si ? 'sel' : '')); } else row += '<div class="pt un" title="' + sp2.n + ' (ещё не приручён)">?</div>'; });
       h += '<div class="prow"><div class="prh">' + rl[1] + ' <small>' + own + ' / ' + tt + '</small></div><div class="ptiles">' + row + '</div></div>';
     });
-    $('petDetail').innerHTML = sh + d; $('petList').innerHTML = h;
+    $('petDetail').innerHTML = d + sh;
+    $('petList').innerHTML = h + (S.petAct < 0 ? '' : '<div class="petReturn">Перетащи сюда из команды, чтобы вернуть в коллекцию</div>');
   }
   $('petPanel').addEventListener('click', function (e) {
+    if(suppressPetClick && e.detail){suppressPetClick=false;return}
     var tbb = e.target.closest('[data-ptab]'); if (tbb) { S.petTab = +tbb.getAttribute('data-ptab'); renderPets(); return; }
     var b = e.target.closest('[data-pact]'); if (!b) return; sfxInit();
     var a = b.getAttribute('data-pact'), v = b.getAttribute('data-v');
@@ -15987,29 +16242,107 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       const [id,choice]=v.split(':').map(Number);
       if(!S.pets[id]||![1,2].includes(choice))return;
       S.pets[id].charm=choice;S.petSel=id;saveDirty=true;refreshQuest();saveGame();
-    }else if (a === 'sel') { var i0 = +v; if (S.petSel === i0 && S.pets[i0] && S.petAct !== i0 && (S.petTm || []).indexOf(i0) < 0) { petUse(i0); renderPets(); return; } S.petSel = i0; }
-    else if (a === 'use') { petUse(+v); S.petSel = +v; }
-    else if (a === 'tdrop') { petSlotClear(+v); }
-    else if (a === 'sclr') { petSlotClear(+v); }
-    else if (a === 'chr') { changeChestRange(+v); }
-    else if (a === 'slot') { var sr = b.getAttribute('data-slot'), cur = S.pets[S.petSel] ? S.petSel : -1, inSl = +v; if (cur >= 0 && cur !== inSl) petSlotSet(sr, cur); else if (inSl >= 0) S.petSel = inSl; }
-    else if (a === 'tmain') { var oldM = S.petAct; S.petAct = +v; S.petTm = S.petTm.filter(function (q) { return q !== +v; }); if (oldM >= 0 && oldM !== +v) S.petTm.push(oldM); S.petSel = +v; saveDirty = true; }
+    }else if (a === 'sel') S.petSel = +v;
+    else if (a === 'use') petSlotSet(S.pets[+v].r, +v);
+    else if (a === 'sclr' || a === 'uncharm') petSlotClear(+v, a === 'uncharm');
+    else if (a === 'chr') changeChestRange(+v);
+    else if (a === 'slot') {
+      const current = S.pets[S.petSel] ? S.petSel : S.petAct;
+      if (+v >= 0) S.petSel = +v;
+      else if (current >= 0) petSlotSet(b.dataset.slot, current);
+      else toast('Выбери питомца в коллекции');
+    }
+    else if (a === 'tmain' && S.petTm.includes(+v) && canChangeLead()) {
+      const sl = petSlots();
+      S.petAct = S.petSel = +v;
+      petCrewSet(sl); saveGame();
+    }
     else if (a === 'col') { var cp = v.split(':'), cpp = S.pets[+cp[0]]; if (cpp) { cpp.c = +cp[1] | 0; saveDirty = true; } }
     else if (a === 'ride') { rideToggle(); }
-    else if (a === 'drop') { petSlotClear(S.petAct); }
-    else if (a === 'role') { var pr = v.split(':'), pp = S.pets[+pr[0]]; if (pp) { if (+pr[0] === S.petAct || S.petTm.indexOf(+pr[0]) >= 0) petSlotSet(pr[1], +pr[0]); else { pp.r = pr[1]; saveDirty = true; } } }
     renderPets();
   });
-  $('petPanel').addEventListener('dragstart', function (e) { var t = e.target.closest && e.target.closest('[data-pdrag]'); if (!t) return; petDrag = +t.getAttribute('data-pdrag'); try { e.dataTransfer && e.dataTransfer.setData('text/plain', 'pet'); } catch (x) {} });
-  $('petPanel').addEventListener('dragover', function (e) { var t = e.target.closest && e.target.closest('.pslot'); document.querySelectorAll('.pslot.over').forEach(function (x) { if (x !== t) x.classList.remove('over'); }); if (t && petDrag >= 0) { e.preventDefault(); t.classList.add('over'); } });
-  $('petPanel').addEventListener('drop', function (e) { var t = e.target.closest && e.target.closest('.pslot'); if (!t || petDrag < 0) return; e.preventDefault(); petSlotSet(t.getAttribute('data-slot'), petDrag); S.petSel = petDrag; petDrag = -1; renderPets(); });
-  $('petPanel').addEventListener('dragend', function () { petDrag = -1; document.querySelectorAll('.pslot.over').forEach(function (x) { x.classList.remove('over'); }); });
+  // Keep the pointer on the panel even when the pet card is rebuilt.
+  const petPanel = $('petPanel');
+  function petTarget(e) {
+    return document.elementFromPoint(e.clientX,e.clientY)?.closest('.pslot,#petList');
+  }
+  function finishPetDrag(e, commit = false) {
+    const drag = petDrag;
+    if (!drag || (e?.pointerId != null && drag.id !== e.pointerId)) return;
+    petDrag = null;
+    if (!drag.ghost) return;
+    drag.ghost.remove();
+    drag.target?.classList.remove('over','wrong');
+    if (petPanel.hasPointerCapture(drag.id)) petPanel.releasePointerCapture(drag.id);
+    suppressPetClick = true;
+    if (!petPanel.getClientRects().length) return;
+    const dest = commit && petTarget(e);
+    if (dest && dest.dataset.slot) petSlotSet(dest.dataset.slot, drag.i);
+    else if (dest === $('petList') && drag.fromTeam) petSlotClear(drag.i);
+    renderPets();
+  }
+  // Some touch browsers suppress the compatibility click right after a drag.
+  // Handle a stationary tap once, leaving multi-touch and scrolling to the browser.
+  let petTap = null;
+  petPanel.addEventListener('touchstart', e => {
+    const control = e.target.closest('[data-pact]');
+    petTap = e.touches.length === 1 && control ? {control, touch:e.touches[0]} : null;
+  }, {passive:true});
+  petPanel.addEventListener('touchmove', e => {
+    if (!petTap) return;
+    const t=e.touches[0], a=petTap.touch;
+    if (e.touches.length!==1 || Math.hypot(t.clientX-a.clientX,t.clientY-a.clientY)>=6) petTap=null;
+  }, {passive:true});
+  petPanel.addEventListener('touchcancel', () => {petTap=null;});
+  petPanel.addEventListener('touchend', e => {
+    const tap=petTap;
+    petTap=null;
+    if (!tap || !e.cancelable || e.touches.length || !tap.control.isConnected) return;
+    const t=e.changedTouches[0];
+    if (document.elementFromPoint(t.clientX,t.clientY)?.closest('[data-pact]')!==tap.control) return;
+    e.preventDefault();
+    tap.control.click();
+  }, {passive:false});
+  petPanel.addEventListener('dragstart', e => { if(e.target.closest('[data-pdrag]')) e.preventDefault(); });
+  petPanel.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || petDrag) return;
+    suppressPetClick = false;
+    const node = e.target.closest('[data-pdrag]');
+    if (!node || e.target.closest('.px')) return;
+    petDrag = {id:e.pointerId,x:e.clientX,y:e.clientY,i:+node.dataset.pdrag,fromTeam:node.matches('.pslot')};
+  });
+  window.addEventListener('pointermove', e => {
+    const drag = petDrag;
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) return;
+      if (!petPanel.getClientRects().length) return finishPetDrag(e);
+      petPanel.setPointerCapture(drag.id);
+      drag.ghost = document.createElement('div');
+      drag.ghost.className = 'petGhost';
+      drag.ghost.innerHTML = petFace(S.pets[drag.i]);
+      document.body.appendChild(drag.ghost);
+    }
+    drag.ghost.style.transform = 'translate('+(e.clientX-22)+'px,'+(e.clientY-45)+'px)';
+    const target = petTarget(e);
+    if (target === drag.target) return;
+    drag.target?.classList.remove('over','wrong');
+    drag.target = target;
+    if (!target || (!drag.fromTeam && target === $('petList'))) return;
+    const p = S.pets[drag.i];
+    target.classList.add(target === $('petList') || (p.charm !== 0 && p.r === target.dataset.slot) ? 'over' : 'wrong');
+  });
+  window.addEventListener('pointerup', e => finishPetDrag(e,true));
+  window.addEventListener('pointercancel', e => finishPetDrag(e));
+  petPanel.addEventListener('lostpointercapture', e => { if(e.target===petPanel)finishPetDrag(e); });
+  window.addEventListener('blur', () => finishPetDrag());
+  window.addEventListener('keydown', e => {if(e.key==='Escape')finishPetDrag();});
   $('b-pets').addEventListener('click', function () { sfxInit(); togglePanel('petPanel'); });
   (function () {
     var src = null, timer = 0, sx = 0, sy = 0, drag = false, ghost = null, lastT = null, blockClick = 0;
     function fire(type, el) { if (!el) return; var ev = new Event(type, { bubbles: true, cancelable: true }); try { el.dispatchEvent(ev); } catch (x) {} return ev; }
     function cleanup() { clearTimeout(timer); if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost); ghost = null; src = null; drag = false; lastT = null; }
-    function srcOf(t) { return t.closest && t.closest('[data-sel^="b:"],[data-sel^="s:"],[data-skp],[data-skslotpick],[data-pdrag]'); }
+    function srcOf(t) { return t.closest && t.closest('[data-sel^="b:"],[data-sel^="s:"],[data-skp],[data-skslotpick]'); }
     document.addEventListener('dragstart', function (e) { if (e.isTrusted && src) e.preventDefault(); }, true);
     document.addEventListener('touchstart', function (e) {
       if (e.touches.length !== 1) { cleanup(); return; }
@@ -16021,7 +16354,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         var ev = fire('dragstart', src);
         if (ev && ev.defaultPrevented) { cleanup(); return; }
         drag = true;
-        ghost = src.cloneNode(true); ghost.removeAttribute('data-sel'); ghost.removeAttribute('data-skp'); ghost.removeAttribute('data-skslotpick'); ghost.removeAttribute('data-pdrag');
+        ghost = src.cloneNode(true); ghost.removeAttribute('data-sel'); ghost.removeAttribute('data-skp'); ghost.removeAttribute('data-skslotpick');
         var r = src.getBoundingClientRect();
         ghost.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;opacity:.85;width:' + r.width + 'px;height:' + r.height + 'px;left:' + (sx - r.width / 2) + 'px;top:' + (sy - r.height / 2) + 'px;transform:scale(1.15);box-shadow:0 0 14px #ffd36a';
         document.body.appendChild(ghost);
@@ -16076,7 +16409,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   (function () {
     var KEY = 'sunset-ui-v2', cfg = { win: 100, dock: 100 };
     var smallScr = Math.min(innerWidth, innerHeight) < 520; if (smallScr) { cfg.win = 90; cfg.dock = 100; }
-    try { var raw = JSON.parse(localStorage.getItem(KEY) || '{}'); if (raw.win) cfg.win = raw.win; if (raw.dock) cfg.dock = raw.dock; } catch (e) {}
+    try { var raw = JSON.parse(localStorage.getItem(KEY) || '{}'); if (raw.win) cfg.win = raw.win; if (raw.dock) cfg.dock = raw.dock; hudPercent=cfg.percent=raw.percent===true; } catch (e) {}
     var st = document.createElement('style'); document.head.appendChild(st);
     function apply() {
       var w = cfg.win / 100, d = cfg.dock / 100;
@@ -16089,10 +16422,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     box.innerHTML = '<div class="note" style="margin:0"><b>Интерфейс</b> (запоминается на этом устройстве)</div>' +
       '<label class="note" style="margin:0;display:flex;gap:8px;align-items:center">Окна и шрифт <input type="range" id="uiWin" min="55" max="140" step="5" style="flex:1"><b id="uiWinV" style="min-width:42px;text-align:right"></b></label>' +
       '<label class="note" style="margin:0;display:flex;gap:8px;align-items:center">Нижняя панель <input type="range" id="uiDock" min="50" max="150" step="5" style="flex:1"><b id="uiDockV" style="min-width:42px;text-align:right"></b></label>' +
+      '<label class="note" style="margin:0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="uiPercent"> Здоровье, мана и опыт в процентах</label>' +
       '<label class="note" style="margin:0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="uiJoinNotify"> Уведомления о входе игроков</label>' +
       '<button class="btn sm" type="button" id="uiReset">Сбросить размеры</button>';
     menu.parentNode.insertBefore(box, menu.nextSibling);
     function sync() { $('uiWin').value = cfg.win; $('uiDock').value = cfg.dock; $('uiWinV').textContent = cfg.win + '%'; $('uiDockV').textContent = cfg.dock + '%'; try { $('uiJoinNotify').checked = localStorage.getItem('sunset-join-notify') !== '0'; } catch (e) { $('uiJoinNotify').checked = true; } }
+    $('uiPercent').checked=hudPercent;
+    $('uiPercent').addEventListener('change',function(){hudPercent=cfg.percent=this.checked;save()});
     $('uiJoinNotify').addEventListener('change', function () { try { localStorage.setItem('sunset-join-notify', this.checked ? '1' : '0'); } catch (e) {} });
     $('uiWin').addEventListener('input', function () { cfg.win = +this.value; apply(); save(); sync(); });
     $('uiDock').addEventListener('input', function () { cfg.dock = +this.value; apply(); save(); sync(); });
@@ -16687,7 +17023,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     sync();
   })();
   let skipTraining;
-  /* ===== v261: одно сообщение при создании героя ===== */
+  /* Памятка открывается только из меню. Через лес ведёт Мира. */
   (function () {
     var KEY = 'sunset-tut-v1';
     var st = { done: false, started: false };
@@ -16754,24 +17090,17 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       '<p>Сначала осмотрись. Собирай сундуки и надевай снаряжение. Мира в деревне научит находить и приручать зверей.</p>' +
       '<p>Книги открывают и усиливают навыки — изучи их и поставь навыки в ячейки.</p>' +
       '<p>Улучшай вещи и умения, прежде чем идти к сильным врагам.</p>' +
-      '<button type="button">Понятно</button><button type="button" class="skipAll" title="Пропустить всё обучение и начать в деревне">Skip all</button></div>';
+      '<button type="button">Понятно</button></div>';
     document.body.appendChild(card);
-    var openNow = false, autoOpen = false, wasPaused = false;
-    function show(manual) {
-      if (openNow) return;
-      openNow = true; autoOpen = !manual;
-      if (!manual) { st.started = true; save(); }
-      wasPaused = !!S.paused; S.paused = true;
-      card.hidden = false;
-      card.querySelector('.skipAll').hidden=manual;
+    var openNow=false,wasPaused=false;
+    function show(){
+      if(openNow)return;
+      openNow=true;wasPaused=!!S.paused;S.paused=true;card.hidden=false;
       card.querySelector('button').focus();
     }
-    function close() {
-      if (!openNow) return;
-      card.hidden = true; openNow = false;
-      if (autoOpen) { st.done = true; st.started = true; save(); }
-      S.paused = wasPaused;
-      autoOpen = false;
+    function close(){
+      if(!openNow)return;
+      card.hidden=true;openNow=false;S.paused=wasPaused;
     }
     skipTraining=function(){
       close();st.done=st.started=true;save();
@@ -16782,7 +17111,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       $('hint').classList.add('gone');$('screenTip')?.remove();
       saveDirty=true;saveGame();startLevel(1,false);
     };
-    card.querySelector('.skipAll').addEventListener('click',skipTraining);
     card.querySelector('button').addEventListener('click', close);
     document.addEventListener('keydown', function (e) {
       if (!openNow || e.key !== 'Escape') return;
@@ -16795,20 +17123,15 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     window.tutIsDone = function () { return !!st.done; };
 
     var mt = $('mTut');
-    if (mt) mt.addEventListener('click', function () { showMenu(false); show(true); });
+    if (mt) mt.addEventListener('click', function () { showMenu(false); show(); });
     document.addEventListener('click', function (e) {
       if (!e.target.closest || !e.target.closest('#cGo')) return;
-      st.done = false; st.started = false; save();
+      st.done = st.started = true; save();
       starterChest = null; starterPending = true;
       try { localStorage.setItem(CHEST_KEY, '1'); } catch (e) {}
     }, true);
     setInterval(function () {
-      if (starterPending && st.done && !S.paused) ensureStarterChest();
-      if (openNow || st.done || S.paused || S.dead) return;
-      var welcome = $('welcome'), create = $('create'), menu = $('menu');
-      if (!welcome.hidden || !create.hidden || !menu.hidden || document.body.classList.contains('creating')) return;
-      if (!S.cls && !S.hname) return;
-      show(false);
+      if(starterPending && !S.paused && !LV?.glade && !transitioning && saveReady)ensureStarterChest();
     }, 250);
 
     /* Полный сброс по-прежнему удаляет сохранение героя и отметку о памятке. */
@@ -16962,9 +17285,6 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       '#menuBox{max-height:88vh;overflow:auto}#menuBox .crow{gap:4px}#menuBox .crow .btn{padding:4px 8px}';
     document.head.appendChild(quickStyle);
     var T = [
-      ['hp', 'Здоровье', function () { return document.querySelector('.orb.hp'); }],
-      ['mp', 'Мана', function () { return document.querySelector('.orb.mp'); }],
-      ['skills', 'Полоса опыта', function () { return document.querySelector('.dock .xp'); }],
       ['skBottom', 'Нижняя панель умений', function () { return $('skBottom'); }],
       ['btns', 'Кнопки внизу', function () { return tg; }, true],
       ['light', 'Закат / Ночь', function () { return seg && seg.parentNode === tools ? seg : null; }],
@@ -16995,7 +17315,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       var id = 'hudQuick-' + item[0];
       T.push([id, item[2], function () { return $(id); }]);
     });
-    ['cameraView','miniQuest','miniAuto','miniFull','edgeXP','jumpHero','avoidHit','nb-social', 'mobileAttack', 'm-tog', 'm-next', 'm-copy', 'ocCount', 'qtog'].forEach(function (id) {
+    ['cameraView','miniQuest','miniAuto','miniFull','jumpHero','avoidHit','nb-social', 'mobileAttack', 'm-tog', 'm-next', 'm-copy', 'ocCount', 'qtog'].forEach(function (id) {
       T.push([id, id, function () { return $(id); }]);
     });
     function el(id) { for (var i = 0; i < T.length; i++) if (T[i][0] === id) return T[i][2](); return null; }
@@ -17504,7 +17824,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var LIST = [
       ['charPanel', 'Инвентарь', function () { closePanels(); }, ['#heroCard', '#eqList', '#statGrid', '#lookRow', '#charPanel .goldline', '#selActs', '#bagActs', '#bagFilt', '#bagGrid', '#stashHead', '#stashGrid', '#pickFilt', '#heroDetail']],
       ['skillPanel', 'Навыки', function () { closePanels(); }],
-      ['petPanel', 'Питомцы', function () { closePanels(); }, ['#petDetail', '#petList']],
+      ['petPanel', 'Питомцы', function () { closePanels(); }, ['#petTeam', '#petDetail', '#petList']],
       ['menuBox', 'Меню', function () { var b = document.getElementById('mClose'); if (b) b.click(); }], ['evoPanel', 'Эволюция', null], ['arenaMod', 'Врата', function () { var b = document.querySelector('#arenaMod [data-am="no"]'); if (b) b.click(); else document.getElementById('arenaMod').hidden = true; }], ['supCbox', 'Поддержка', function () { var b = document.getElementById('supClose'); if (b) b.click(); }],
       ['apPop', 'Прохождение', null], ['bfPop', 'Баффы', null], ['artPop', 'Артефакты', null], ['lookWin', 'Облики', null], ['autoPop', 'Авто', null], ['nBt', 'Бой', null], ['lvPop', 'Уровень', null]
     ];
@@ -17825,7 +18145,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       body #mobileAttack[hidden],body:has(#welcome:not([hidden])) #mobileAttack,body:has(.panel:not([hidden])) #mobileAttack{display:none!important}
       @media(pointer:fine),(hover:hover){body .moveAction{display:none!important}}
       @media(pointer:coarse){body #mobileAttack{bottom:calc(165px + env(safe-area-inset-bottom))!important}}
-      body #cameraView,body #hudGear{bottom:calc(21px + env(safe-area-inset-bottom))!important}
+      body #cameraView,body #hudGear{bottom:calc(var(--stat-height) + 6px)!important}
       @media(pointer:coarse) and (max-width:560px) and (min-height:461px){
         body #mobileAttack{right:25px!important;bottom:calc(220px + env(safe-area-inset-bottom))!important}
         body #jumpHero,body #avoidHit{bottom:calc(166px + env(safe-area-inset-bottom))!important}
@@ -17840,14 +18160,9 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       #miniTools #miniQuest{color:#ffdc48;font-size:25px}
       #miniTools button:active{background:#834827}
       #miniTools button[hidden],body:has(#welcome:not([hidden])) #miniTools,body:has(.panel:not([hidden])) #miniTools{display:none!important}
-      .dock .xp{visibility:hidden!important;pointer-events:none!important}
-      body #edgeXP{position:fixed!important;inset:auto 0 0 0!important;width:100%!important;height:15px!important;transform:none!important;box-sizing:border-box;pointer-events:auto!important;touch-action:none;z-index:32;border:0;border-top:1px solid #946634;border-radius:0;background:#160e0be8;overflow:hidden}
-      #edgeXP span{font:600 11px/14px Arial;color:#fff4d9;text-shadow:0 1px 2px #000,0 0 3px #000}
       @media(max-width:600px){#miniTools{right:57px;gap:3px;top:8px}#miniTools button{width:31px;height:33px}}
     `;
     document.head.append(minimal);
-    const edge=document.createElement('div');edge.className='xp';edge.id='edgeXP';edge.innerHTML='<i></i><span></span>';
-    $('stage').append(edge);
     const tools=document.createElement('div');tools.id='miniTools';
     function tool(id,text,title,action){
       const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;b.title=title;b.setAttribute('aria-label',title);
@@ -18432,7 +18747,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (!g.convoy && dp > (isMobile || LITE ? 42 : 60)) { g.mesh.visible = false; if (g.state === 'chase') { g.state = 'return'; g.pth = null; g.pathCd = 0; } if (g.state !== 'return') continue; }
       else g.mesh.visible = !(GFX.near && dp > 30);
       g.moving = false; extPassive(g, dt); g.atkCd -= dt; if (g.swing > 0) g.swing -= dt; if (g.flash > 0) g.flash -= dt;
-      var safe = !g.convoy && !g.guideScout && !g.passRaid && !g.lvlBoss && Math.hypot(player.x - FIRE.x, player.z - FIRE.z) < SAFE_R; if (g.hitT > 0) g.hitT -= dt;
+      var safe = !g.convoy && !g.guideScout && !g.passRaid && !g.lvlBoss && (Math.hypot(player.x - FIRE.x, player.z - FIRE.z) < SAFE_R); if (g.hitT > 0) g.hitT -= dt;
       if ((S.dead || safe) && g.state === 'chase') { g.state = 'return'; g.pth = null; g.pathCd = 0; }
       var pulled = !S.dead && !g.dragon && S.art && artOn('aura');
       if (g.dodgeWait>0)g.dodgeWait-=dt;
@@ -18471,7 +18786,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
         g.windup-=dt;
         if(g.windup<=0){
           g.swing=.3;
-          if(dp<=1.5*g.baseScale+.42+(heroScale()-1)*.4&&Math.cos(Math.atan2(dxp,dzp)-g.face)>.18)
+          if(g.guideScout ? Math.hypot(dxp-.85*Math.sin(g.face),dzp-.85*Math.cos(g.face))<=1.08 :
+              dp<=1.5*g.baseScale+.42+(heroScale()-1)*.4&&Math.cos(Math.atan2(dxp,dzp)-g.face)>.18)
             damagePlayer(g.dmg,g.lvl,g.pierce);
         }
       }else if(g.counterTime>0){
@@ -18532,6 +18848,10 @@ var BAG_CAP = 300, STASH_MAX = 1000;
             if(!g.boss&&['grunt','brute','scout','assassin'].includes(g.type)){
               g.windup=g.type==='brute'?.62:g.type==='scout'?.18:.32;
               g.windupMax=g.windup;
+              if(g.guideScout){
+                g.windup=g.windupMax=.58;
+                addRing(g.x+.85*Math.sin(g.face),g.y+.1,g.z+.85*Math.cos(g.face),0xff8126,1.08,g.windup);
+              }
               if(g.type==='grunt'){
                 g.windup=g.windupMax=.46;
                 addRing(g.x+.85*Math.sin(g.face),g.y+.1,g.z+.85*Math.cos(g.face),0xe69449,.93,.46);
@@ -18899,6 +19219,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var sFps = $('s-fps');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var coopSceneActive = false;
+  var autoScale=0;
   function frame() {
     requestAnimationFrame(frame);
     if(nestFrame){nestFrame(Math.min(clock.getDelta(),.05),clock.elapsedTime);return}
@@ -18980,9 +19301,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if(!S.paused)separateVillageActors();
     placeCamera();
     sun.castShadow = renderer.shadowMap.enabled && !arenaLightEffects();
+    visibleScenery();
     if(wFrame%4===0)clearSight();
     if(!$('charPanel').hidden)refreshPortrait();
-    perfMid(); renderer.render(scene, camera); perfGpu();
+    perfMid();
+    const measureGpu=perfGpuBegin();
+    renderer.render(scene, camera);
+    if(measureGpu)gpuGL.endQuery(gpuTimer.TIME_ELAPSED_EXT);
 
     updateHud(dt); perfEnd();
     /* радар убран */
@@ -18991,7 +19316,12 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     if (statT > 0.5) {
       sFps.textContent = Math.round(fpsN / fpsAcc);
       var curFps = fpsN / fpsAcc;
-      if (t > 4 && curFps < 26 && pr > 1) { slow++; if (slow >= 3) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); resize(); slow = 0; } } else slow = 0;
+      // Only dynamic resolution adapts. Ignore loading, hidden tabs and menus.
+      if(!GFX.res && !document.hidden && !S.paused && !transitioning && rawDt<.35 && t>4 && curFps<30 && pr>.75){
+        if(++slow>=4){
+          autoScale=pr=Math.max(.75,pr-.25);renderer.setPixelRatio(pr);resize();slow=0;
+        }
+      }else slow=0;
       fpsAcc = 0; fpsN = 0; statT = 0;
     }
   }
@@ -19486,7 +19816,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     cr.querySelector('.creatorModes').onclick=e=>{
       const mode=e.target.closest('button')?.dataset.edit;
       if(!mode)return;
-      cr.dataset.edit=mode;lookPanel();zoomHero(mode==='look');cr.querySelector('.cbox').scrollTop=0;
+      crGo(creatorPages.indexOf(mode)+1);
     };
     $('cOptions').onclick=e=>{
       const b=e.target.closest('button');if(!b)return;
@@ -19519,8 +19849,20 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       if (apply) { try { if (layPreset) layPreset(d); if (uiSetScale) uiSetScale(d === 'ph' ? 90 : 100, 100); } catch (eD) {} $('create').querySelectorAll('[data-ui]').forEach(function (x) { x.classList.remove('on'); }); }
     }
     $('cDev').addEventListener('click', function (e) { var b = e.target.closest('[data-dev]'); if (b) devSet(b.getAttribute('data-dev'), true); });
-    var crStep = 1;
-    function crGo(n) { crStep = Math.max(1, Math.min(2, n)); cr.setAttribute('data-step', String(crStep)); var t = $('cStepT'); cr.querySelector('.cbox').scrollTop=0; if(crStep===2)zoomHero(false); if (t) t.textContent = 'Шаг ' + crStep + ' из 2 · ' + ['создание героя', 'устройство и интерфейс'][crStep - 1]; $('cName').blur(); }
+    const creatorPages=['class','look','wear','device'];
+    var crStep=1;
+    function crGo(n){
+      crStep=clamp(n,1,creatorPages.length);
+      const mode=creatorPages[crStep-1];
+      cr.dataset.step=mode==='device'?'2':'1';
+      cr.dataset.edit=mode;
+      $('cStepT').textContent='Шаг '+crStep+' из 4 · '+['имя и класс','внешность','костюм','устройство и интерфейс'][crStep-1];
+      $('cNext').textContent=['Внешность →','Костюм →','Интерфейс →',''][crStep-1];
+      $('cName').blur();
+      zoomHero(mode==='look');
+      if(mode==='device')$('cOptions').replaceChildren();else lookPanel();
+      cr.querySelector('.cbox').scrollTop=0;
+    }
     $('cNext').addEventListener('click', function () { crGo(crStep + 1); });
     $('cBack').addEventListener('click', function () { if (crStep > 1) return crGo(crStep - 1);
       cr.hidden = true; document.body.classList.remove('creating');
@@ -19528,7 +19870,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
       resize(); renderCharacterGate(); });
     $('cName').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') $('cNext').click(); });
     $('cName').addEventListener('keyup', function (e) { e.stopPropagation(); });
-    function crOpen() { cr.dataset.edit='class'; S.appearance=validLook(); creatorAngle=.14;zoomHero(false); crGo(1); w.hidden = true; cr.hidden = false; document.body.classList.add('creating'); radius0 = radius; radius = 8; try { resize(); } catch (eR) {} if (!dev) devSet(isMobile ? 'ph' : 'pc', isMobile); else devSet(dev, false); crRender(); heroPick(cg, cc, c2); }
+    function crOpen() { S.appearance=validLook(); creatorAngle=.14; crGo(1); w.hidden = true; cr.hidden = false; document.body.classList.add('creating'); radius0 = radius; radius = 8; try { resize(); } catch (eR) {} if (!dev) devSet(isMobile ? 'ph' : 'pc', isMobile); else devSet(dev, false); crRender(); heroPick(cg, cc, c2); }
     $('cGen').addEventListener('click', function (e) { var b = e.target.closest('[data-g]'); if (!b) return; cg = b.getAttribute('data-g'); crRender(); heroPick(cg, cc, c2); });
     $('cCls').addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (!b) return; cc = b.getAttribute('data-c'); if (c2 === cc || cc === 'wanderer'||cc==='monk') c2 = ''; crRender(); heroPick(cg, cc, c2); });
     $('cCls2').addEventListener('click', function (e) { var b = e.target.closest('[data-c2]'); if (!b) return; c2 = b.getAttribute('data-c2'); crRender(); heroPick(cg, cc, c2); });
@@ -19539,8 +19881,8 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     var storyIntro = null, storyPage = 0;
     var storyPages = [
       { tag: 'ПОСЛЕДНИЙ ВЕЧЕР В НАШЕМ МИРЕ', title: 'Ты запускаешь игру.', text: 'Обычный вечер. Ты садишься за компьютер и открываешь «Остров Заката». Но экран вдруг вспыхивает изнутри — и тянет тебя к себе.' },
-      { tag: 'РИТУАЛ ПРИЗЫВА ПРЕРВАН', title: 'По ту сторону экрана', text: 'Королевский маг пытался призвать защитника. Гоблины ворвались в башню и исказили заклинание. Вместо замка ты падаешь у пограничной деревни.' },
-      { tag: 'ПРОЛОГ · ГЛАВА 1', title: 'Деревня под ударом', text: 'Гоблины уже прорвали защиту. Твой белый комплект подобран под класс. Найди Миру и помоги жителям отбить нападение. Позже она научит тебя приручать зверей.' }
+      { tag: 'РИТУАЛ ПРИЗЫВА ПРЕРВАН', title: 'По ту сторону экрана', text: 'Королевский маг пытался призвать защитника. Гоблины ворвались в башню и исказили заклинание. Ты приходишь в себя в лесу. За деревьями слышны шаги.' },
+      { tag: 'ПРОЛОГ · ГЛАВА 1', title: 'Деревня под ударом', text: 'На поляне тебя ждёт Мира. Поговори с ней. Она знает тропу в деревню, но у дороги замечен гоблин-разведчик.' }
     ];
     function storyShow() {
       if (!storyIntro) {
@@ -19565,7 +19907,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     }
     function grantStarterLoadout() {
       // Basic class weapon stays available when the player skips the village.
-      S.villageJournal={};
+      S.villageJournal={forestRoute:2};
       monkLearn(true);derive(); S.hp = S.maxHp; S.mp = S.maxMp;
       try { heroGearBuild(); } catch (eG) {}
     }
@@ -19683,7 +20025,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '1.5.1';
+   var VERSION = '1.5.2';
   $('welcomeVersion').textContent='Версия: '+VERSION;
   var VK_GROUP = 'https://vk.ru/craftgamescg';
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
@@ -19701,6 +20043,13 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     toast('<b>Большое обновление!</b> ' + groupLink('Новости игры в группе ВК'), '#ffdc91');
   });
   var LOG = [
+    ['1.5.2 · Лесная тропа', 'Первые шаги и интерфейс', [
+      'При создании героя отдельно выбираются внешность и костюм. Мира встречает тебя на дальней поляне. У Элиана видно, что даёт каждая книга.',
+      'Здоровье, мана и опыт собраны внизу экрана. Проценты можно включить в меню на вкладке «Экран».',
+      'У Монаха и Монахини появились сжатые кулаки и кожаные наплечники. Питомца можно перетащить из команды обратно в коллекцию.',
+      'Разведчик стал крепче. Когда увидишь круг на земле, выйди за его край до удара.',
+      'Игра пропускает отрисовку деревьев, травы и жителей за краем экрана.'
+    ]],
     ['1.5.1 · Герои Острова', 'Внешность, бой и общение', [
       'При создании героя можно приблизить лицо, выбрать причёску, оттенок волос и костюм. В инвентаре виден свой герой с надетыми вещами.',
       'У Странника новая модель головы. Обновили внешность жителей и работу кузнеца Брана у наковальни.',
@@ -20419,7 +20768,7 @@ var BAG_CAP = 300, STASH_MAX = 1000;
     cn.parentNode.insertBefore(note, cn.nextSibling);
     function check(e) { var bad = !nickOk(cn.value); if (!bad) return; e.stopImmediatePropagation(); e.preventDefault(); note.style.color = '#ff8a7a'; note.innerHTML = 'Нужен ник: 2–16 символов, без оскорблений. Это твоё имя в Рейтинге сил.'; try { cn.focus(); } catch (x) {} }
     cn.addEventListener('input', function () { note.textContent = nickHint; note.style.color = '#ffd58a'; });
-    ['cNext', 'cGo'].forEach(function (id) { var b = $$(id); if (b) b.addEventListener('click', function (e) { if (id === 'cNext' && cn.offsetParent === null) return; check(e); }, true); });
+    ['cNext', 'cGo'].forEach(function (id) { var b = $$(id); if (b) b.addEventListener('click', function (e) { if(!nickOk(cn.value) && cn.offsetParent===null){if(id==='cGo')$$('cBack').click();document.querySelector('#create button[data-edit=class]').click();} check(e); }, true); });
   }
   var go = $$('cGo');
   if (go) go.addEventListener('click', function () { setTimeout(function () { send(true); }, 2000); });
@@ -20741,6 +21090,11 @@ var BAG_CAP = 300, STASH_MAX = 1000;
   var displayControls = mk('div', 'mgrid');
   ['mGfx', 'mFull'].forEach(function (id) { take(displayControls, id); });
   graphics.appendChild(displayControls);
+  const meterChoice = g('uiPercent')?.closest('label');
+  if (meterChoice) {
+    meterChoice.style.minHeight='36px';
+    graphics.appendChild(meterChoice);
+  }
   take(graphics,'noticeWindowSetting',1);take(graphics,'lootNoticeSetting',1);
   take(graphics,'mSkillPanels');
   take(autoEntryRow,'mCharacters');

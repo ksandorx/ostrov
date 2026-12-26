@@ -1,16 +1,21 @@
 <!doctype html>
 <html lang="ru"><head><script src="./src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — версия 1.5.1</title>
+<title>Остров Заката — версия 1.5.2</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Rubik:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
-<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.5.1">
+<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.5.2">
 <link rel="stylesheet" id="inventory-v260" href="./css/inventory.css">
 
 <link rel="stylesheet" id="inventory-v263" href="./css/slots.css">
 <link rel="stylesheet" id="inventory-presence-1256" href="./css/auto.css">
 <div id="stage">
+  <div id="edgeXP" role="group" aria-label="Показатели героя">
+    <div class="life" role="meter" aria-label="Здоровье"><i id="hpFill"></i><span id="hpTxt"></span></div>
+    <div class="mana" role="meter" aria-label="Мана"><i id="mpFill"></i><span id="mpTxt"></span></div>
+    <div class="progress" role="progressbar" aria-label="Опыт"><i id="xpFill"></i><span id="lvl"></span></div>
+  </div>
   <canvas id="gl" aria-label="Интерактивная 3D-игра: шахта, уходящая всё глубже, гоблины и порталы"></canvas>
   <div id="fallback">Не удалось запустить WebGL в этом браузере. Попробуйте открыть страницу в другом браузере.</div>
   <div id="floaters"></div>
@@ -61,12 +66,7 @@
       </div>
 
       <div class="dock">
-        <div class="orb hp" aria-label="Здоровье"><div class="liquid" id="hpFill"></div><span id="hpTxt">100</span></div>
-        <div class="mid">
-          <div class="xp" aria-label="Опыт"><i id="xpFill"></i><span id="lvl">Уровень 1</span></div>
-          <div class="skills" id="skBottom"></div>
-        </div>
-        <div class="orb mp" aria-label="Мана"><div class="liquid" id="mpFill"></div><span id="mpTxt">50</span></div>
+        <div class="mid"><div class="skills" id="skBottom"></div></div>
       </div>
     </div>
   </div>
@@ -81,7 +81,7 @@
   <section class="panel inv skp" id="petPanel" hidden aria-label="Питомцы">
     <header><h2>Питомцы</h2><span class="skmeta"><span id="petCount"></span></span><button class="x" type="button" data-close="1" aria-label="Закрыть">&#10005;</button></header>
     <div class="pettabs"><button type="button" class="btn" data-ptab="0" id="ptab0">Коллекция</button><button type="button" class="btn" data-ptab="1" id="ptab1">🏆 Достижения</button></div>
-    <div class="petgrid" id="petColl"><div class="petd" id="petDetail"></div><div class="petl" id="petList"></div></div>
+    <div class="petgrid" id="petColl"><div id="petTeam"></div><div class="petl" id="petList"></div><div class="petd" id="petDetail"></div></div>
     <div class="achl" id="achList" hidden></div>
   </section>
 
@@ -194,7 +194,7 @@
         <button type="button" class="btn" data-g="f" title="Женщина" aria-label="Женщина"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6.4"/><path d="M12 14.5V22m-4-4h8"/></svg></button>
       </div>
     </header>
-    <div class="cstep" id="cStepT">Шаг 1 из 2</div>
+    <div class="cstep" id="cStepT">Шаг 1 из 4</div>
     <input type="text" id="cName" maxlength="16" placeholder="Имя героя (по желанию)" data-st="1" autocomplete="off">
     <div class="creatorModes" data-st="1">
       <button type="button" data-edit="class" aria-pressed="true">Класс</button>
@@ -285,11 +285,11 @@
 <link rel="stylesheet" id="clarity-1246" href="./css/clarity.css">
 
 <link rel="stylesheet" href="./css/characters.css">
-<link rel="stylesheet" href="./css/skills.css?v=1.5.1">
+<link rel="stylesheet" href="./css/skills.css?v=1.5.2">
 
 <div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p id="charSaveStatus" role="status"></p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
 
-<script src="./game.js?v=1.5.1"></script>
+<script src="./game.js?v=1.5.2"></script>
 </body>
 </html>
 
