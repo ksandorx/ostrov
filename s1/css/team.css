@@ -1,0 +1,61 @@
+/* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
+body .watchTeam,body .watchWaiting,body .watchPanel,body #watchReport{
+  font:500 14px/1.4 system-ui,sans-serif;color:#ffe8c8;
+  border:1px solid #bf8958;border-radius:12px;background:linear-gradient(145deg,#30201aef,#191316f5);
+  box-shadow:0 6px 26px #0f09084d
+}
+body .watchTeam,body .watchWaiting{position:fixed;top:max(env(safe-area-inset-top),8px);left:50%;transform:translateX(-50%);z-index:100005;padding:7px 14px;cursor:pointer}
+body .watchWaiting{top:26%;padding:14px 20px;max-width:90vw;pointer-events:none;text-align:center}
+body .watchGlow{color:#2c160c;background:#ffca84}
+body #watchReport{float:right;padding:4px 9px;margin:0 5px;font-size:12px;cursor:pointer}
+body .watchPanel{position:fixed;padding:20px;box-sizing:border-box;width:min(430px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color-scheme:dark;user-select:text;touch-action:pan-y;margin:auto}
+body .watchPanel::backdrop{background:#0d0a11a6}
+body .watchPanel h2{color:#ffdcaa;font:600 23px/1.1 Georgia,serif;margin:4px 0 16px}
+body .watchPanel label,body .watchPanel a,body .watchPanel p{color:#efd3b2;display:block;margin:10px 0}
+body .watchPanel hr{border:0;border-top:1px solid #e7af693b;margin:14px 0}
+body .watchPanel textarea{width:100%;resize:vertical;min-height:84px;box-sizing:border-box;border:1px solid #9a6d44;background:#100d10;color:#fff4e5;user-select:text;font:15px/1.4 system-ui;padding:9px;border-radius:8px}
+body .watchPanel input{accent-color:#ffc47a;vertical-align:middle;margin:0 8px 0 0;width:17px;height:17px}
+body .watchPanel button{font:600 13px/1.35 system-ui;color:#ffddae;cursor:pointer;border:1px solid #976743;background:#231a15;border-radius:9px;padding:8px 12px;margin:3px 4px 3px 0}
+body .watchPanel .watchGold{background:linear-gradient(#ffda98,#e49659);color:#28160e}
+body .watchPanel button:hover,body .watchTeam:hover{border-color:#ffda8d;filter:brightness(1.13)}
+body .watchPanel .watchClose{float:right;color:#e3c69d;padding:5px 9px;margin:0}
+body .watchPanel a{color:#ffd693}
+body .watchMember{border-top:1px solid #bc96653b;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px}
+body .watchName{color:#b9ffea;background:#102221bf;padding:3px 5px;border-radius:6px;pointer-events:none}
+@media(max-width:670px){body .watchTeam{left:auto;top:max(52px,calc(env(safe-area-inset-top) + 45px));right:8px;transform:none;font-size:12px;padding:6px 9px}body .watchPanel{padding:15px}body #watchReport{font-size:11px}}
+body:has(#create:not([hidden])) .watchTeam{top:auto;bottom:max(4px,env(safe-area-inset-bottom));right:10px;left:auto;transform:none}
+body:has(#menu:not([hidden])) .watchTeam,body:has(#charPanel:not([hidden])) .watchTeam{display:none}
+
+body .watchExchange{width:min(560px,96vw)}
+body .watchExchange section{border:1px solid #674b37;padding:13px;border-radius:12px;background:#1a1212;margin-top:12px}
+body .watchExchange section strong{color:#ffd096;font-size:16px}
+body .watchExchange p{font-size:13px;margin:6px 0}
+body .watchExchange :is(select,input){display:block;font:inherit;width:100%;margin:5px 0 0;background:#100e10;color:#fff4d9;height:auto;border:1px solid #745437;border-radius:6px;padding:8px;box-sizing:border-box}
+body .watchExchange .watchTabs{display:flex;flex-wrap:wrap}
+body .watchTabs button{flex:auto}
+body button.watchStrike{position:fixed;right:12px;bottom:36%;z-index:500;color:#fff;border:1px solid #ffbd80;background:#602020;max-width:45vw;font-size:13px}
+body button.watchStrike[hidden],body:has(#menu:not([hidden])) button.watchStrike{display:none!important}
+body:has(.watchTeam) :is(#mCharacters,#mMeta,#mNew,#mWipe,#menuBox .mdanger){display:none!important}
+body .watchPanel .watchStatus{color:#f2bf75}
+
+body button.watchBoard{pointer-events:auto!important;font:600 12px system-ui!important;color:#ffe4a6!important;background:#241912d9!important;border:1px solid #e8af66!important;border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap;line-height:1.35!important}
+body:has(.watchTeam) #charPanel:not([hidden]) ~ button.watchTeam{display:none}
+body:has(.watchTeam) .watchBoard[hidden]{display:none!important}
+
+@media(min-width:760px){body .watchTeam{left:64%}}
+
+.harborChat{max-height:37vh;overflow:auto;overflow-wrap:anywhere;line-height:1.55}.harborChat strong{color:#edbd80}.harborChat>div{border-bottom:1px solid #fff1;padding:5px 0}
+
+.coastGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:7px}.watchExchange .coastGrid section{margin:0}.watchExchange .coastGrid .owned{background:#193433;border-color:#72c6aa}.watchExchange .coastGrid .opposed{background:#3e1d1c;border-color:#be6453}
+
+body .watchExchange .harborPlots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0}
+body .watchExchange .harborPlots button{min-width:0;min-height:56px;padding:5px;margin:0;font:600 clamp(12px,1.4vw,14px)/1.15 system-ui;overflow-wrap:anywhere;border:1px dashed #886548;background:#211e19;color:#d4be99}
+body .watchExchange .harborPlots button[data-type]{background:linear-gradient(130deg,#364036,#172825);color:#f9eacf;border:1px solid #536957}
+body .watchExchange .harborPlots button[aria-pressed=true]{border:1px solid #ffd080;box-shadow:inset 0 0 12px #e6a54447;color:#ffe1a9}
+body .watchExchange .harborMap section{min-height:112px;background:linear-gradient(105deg,#3b291e,#251f1c);padding:12px}
+body .watchExchange label{max-width:100%}
+body .watchExchange :is(input,button,select){max-width:100%;overflow-wrap:anywhere}
+body .watchExchange section{overflow-wrap:anywhere}
+
+.watchScroll:not([hidden]){position:fixed;z-index:135;top:15%;right:12px;width:min(330px,90vw);border:1px solid #b2844d;border-radius:12px;color:#ffe9bb;background:linear-gradient(150deg,#302318f5,#160f0cfa);padding:14px;box-shadow:0 6px 26px #0007;font:14px/1.45 system-ui;max-height:52vh;overflow:auto;box-sizing:border-box}
+.watchScroll p{margin:8px 0;white-space:pre-line}.watchScroll button{display:block;width:100%;margin-top:5px;border:1px solid #bb874c;background:#523524;color:#ffebca;font:inherit;border-radius:8px;padding:8px;cursor:pointer}

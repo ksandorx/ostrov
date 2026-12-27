@@ -1,0 +1,109 @@
+/* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* Слоты героев и святилище */
+
+#obeliskPanel{position:fixed;z-index:100;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:85vh;overflow:auto;background:rgba(22,15,12,.98);border:1px solid #d6a45c;border-radius:12px;padding:16px;box-shadow:0 20px 70px #000;color:#f6e9dc;font:14px Rubik,system-ui}
+#obeliskPanel[hidden],#characterGate[hidden]{display:none!important}#obeliskPanel h2,#characterGate h2{font:700 23px Philosopher,serif;color:#f2cd6a;margin:0 0 8px}#obeliskPanel p{color:#c9b8ab;margin:4px 0 12px;font-size:12px;line-height:1.4}
+#obeliskPanel input[type=number]{width:88px;padding:7px;background:#100b09;color:#fff;border:1px solid #8a6a3a;border-radius:6px}#obeliskPanel input[type=range]{width:100%;accent-color:#ff9a5c}
+#obeliskPanel button,#characterGate button{background:#38251a;color:#ffe8c8;border:1px solid #b98a4a;border-radius:6px;padding:7px 10px;margin:3px;cursor:pointer}#obeliskPanel button.primary,#characterGate button.primary{background:#ff9a5c;color:#2a1408;font-weight:700}
+#obeliskHistory{display:flex;flex-wrap:wrap;gap:4px;max-height:130px;overflow:auto;padding:5px;border:1px solid #59432c;border-radius:6px}
+#characterGate{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.88);display:grid;place-items:center;padding:12px}#characterGate .cgbox{width:min(520px,96vw);max-height:90vh;overflow:auto;background:#1c1612;border:1px solid #9a7441;border-radius:14px;padding:18px;text-align:center}#characterSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}#characterSlots button{display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:48px}#characterSlots button.selected{border-color:#ffb36b;background:#56331f}
+.phone-inventory { display: none; }
+.storage-warning {
+  position: fixed; top: 8px; left: 8px; right: 8px; z-index: 2147483647;
+  padding: 8px; background: #472816; color: #fff3dc;
+  font: 14px/1.3 sans-serif; pointer-events: none;
+}
+@media (max-width: 700px), (pointer: coarse) and (max-width: 1100px) {
+  .panel, #autoPop, #bfPop, #artPop, #apPop, #lvPop, .cbox {
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  #charPanel.panel.inv, #skillPanel.panel.inv, #petPanel.panel.inv {
+    top: 6px !important; right: 6px !important;
+    bottom: 6px !important; left: 6px !important;
+    inset: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+           max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)) !important;
+    width:auto !important;
+    max-width:none !important;
+    margin:0;
+    box-sizing:border-box;
+    padding:6px 8px 8px;
+    overflow-x:hidden;
+  }
+  #charPanel .phone-inventory {
+    display: flex; position: sticky; top: 0; z-index: 6;
+    gap: 4px; background: #21150f; padding: 4px 0;
+  }
+  #charPanel .phone-inventory button { flex:1; min-width:0; min-height:44px; padding:3px; font-size:12px; }
+  #charPanel .phone-inventory [aria-pressed="true"] { border-color: #ffb875; color: #ffd59b; }
+  #charPanel .invgrid { display: block; }
+  #charPanel .invgrid > .colE, #charPanel .invgrid > .colB, #charPanel .invgrid > .colD {
+    display: none; width: 100%; max-height: none; min-height: 0; overflow: visible;
+  }
+  #charPanel:not([data-inv-current]) .colB,
+  #charPanel[data-inv-current="bag"] .colB,
+  #charPanel[data-inv-current="gear"] .colE,
+  #charPanel[data-inv-current="compare"] .colD,
+  #charPanel[data-inv-current="actions"] .colD { display: block; }
+  /* The two tabs share the original action column and its event handlers. */
+  #charPanel[data-inv-current="compare"] #invAuto,
+  #charPanel[data-inv-current="compare"] #invQuick,
+  #charPanel[data-inv-current="actions"] #heroDetail,
+  #charPanel[data-inv-current="actions"] #selActs { display:none; }
+  #charPanel .invgrid > .colE, #charPanel .invgrid > .colB, #charPanel .invgrid > .colD { box-sizing:border-box; padding:5px; }
+  #charPanel .bag:not([hidden]) { max-height:none;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:3px; }
+  #charPanel .bagfilt { flex-wrap:wrap; }
+  #skillPanel .skgrid, #petPanel .petgrid { grid-template-columns:minmax(0,1fr) !important;gap:6px; }
+  #skillPanel header, #petPanel header { flex-wrap:wrap;gap:4px; }
+  #skillPanel h2, #petPanel h2 { font-size:19px; }
+}
+html:not(.startup-ready) #hudGear,html:not(.startup-ready) #mobileAttack {display:none!important}
+#characterGate {z-index:250;box-sizing:border-box;grid-template-columns:minmax(0,1fr);padding:8px}
+#characterGate .cgbox {width:100%;max-width:380px;box-sizing:border-box;padding:12px;max-height:calc(100vh - 20px)}
+#characterGate p {font-size:12px;margin:6px 0;color:#d9c6af}
+#characterGate button {font-size:13px;min-height:36px;margin:2px;padding:6px 8px}
+#characterGate button[hidden] {display:none!important}
+#characterGate .danger {color:#ffaf98;border-color:#985043}
+#characterSlots {grid-template-columns:minmax(0,1fr) auto;gap:3px;margin:8px 0}
+#characterSlots button {overflow-wrap:anywhere;min-width:0}
+#characterSlots:empty {display:none}
+#create[data-step="1"] #cBack {visibility:visible}
+body #stage .bottom {padding-bottom:12px}
+@media (max-width:600px) {
+  body #stage .bottom {padding-bottom:24px}
+  body #stage #nbar {margin-bottom:8px}
+  body #menuBox {padding:8px;max-height:82vh}
+  body #menuBox .crow .btn {padding:3px 6px;font-size:12px}
+}
+#menu .loot-notice-setting {display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+#menu #lootNoticeSetting {width:18px;height:18px;flex:none}
+html.phone-ui body #vkBoss,html.phone-ui body #vkChest {
+  top:64px;top:calc(64px + env(safe-area-inset-top, 0px));bottom:auto;left:auto;
+  right:8px;right:calc(8px + env(safe-area-inset-right, 0px));
+  min-width:36px;height:34px;padding:0 5px;font-size:12px;line-height:1;
+  border-radius:7px;transform:none;box-shadow:none;
+}
+html.phone-ui body #vkBoss {right:52px;right:calc(52px + env(safe-area-inset-right, 0px))}
+html:not(.startup-ready) body #vkBoss,html:not(.startup-ready) body #vkChest {display:none!important}
+@media (max-width:600px), (pointer:coarse) and (max-height:520px) {
+  html.phone-ui body #menu .cbox {
+    max-width:320px;width:calc(100vw - 20px);padding:10px;
+    max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);
+  }
+  html.phone-ui body #menu .crow {flex-wrap:wrap}
+  html.phone-ui body #menu .cbox>.crow:last-child {bottom:-10px}
+  html.phone-ui body #menu .crow .btn {min-height:34px;padding:4px 7px}
+  html.phone-ui body #menu h2 {font-size:18px;margin:0 0 6px}
+  html.phone-ui body .panel {
+    max-width:calc(100vw - 12px);max-height:calc(100vh - 16px);
+    max-height:calc(100dvh - 16px);box-sizing:border-box;overflow-y:auto;
+  }
+  html.phone-ui body #apPop,html.phone-ui body #autoPop,html.phone-ui body #bfPop,
+  html.phone-ui body #artPop,html.phone-ui body #lvPop,html.phone-ui body #nBt {
+    box-sizing:border-box;max-width:calc(100vw - 16px)!important;
+    max-height:calc(100vh - 24px)!important;max-height:calc(100dvh - 24px)!important;
+    padding:7px;font-size:12px;overflow-y:auto!important;
+  }
+  html.phone-ui body #apPop button,html.phone-ui body #autoPop button {min-height:32px}
+}

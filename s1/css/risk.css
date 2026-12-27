@@ -1,0 +1,75 @@
+/* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
+#lifeOath footer{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#lifeOath #lifeCancel{grid-column:span 2;grid-row:2;border:none;color:#dfc4a4;background:transparent;min-height:36px}
+#lifeOath footer button{font-size:15px;line-height:1.2;padding:10px 5px}
+#lifeOath footer button span{display:block;font:500 12px/1.3 system-ui;margin-top:3px}
+#lifeOath .riskInfo{color:#ffdc94;padding:9px 12px;background:#32221b;border-radius:8px;font-size:14px}
+#storyIntro.oathStory :is(#storyFight,#storyLife,.modeStory,.startShortcuts){display:none!important}
+#storyIntro.oathStory .choosePath{grid-template-columns:1fr!important}
+@media(max-height:700px){#lifeOath .hallArt{height:80px}#lifeOath section{padding:10px 16px}#lifeOath p{margin:7px 0}}
+@media(max-height:540px){#lifeOath .hallArt{display:none}#lifeOath h2{font-size:20px}#lifeOath section{font-size:13px}}
+
+#invAuto #qiSetup{border-color:#799c88;color:#c5f6de;background:#182b25}
+#tidePanel.qiPanel{width:min(490px,96vw);font-size:14px;line-height:1.42}
+.qiPanel p{margin:9px 0}
+.qiModes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.qiModes button{white-space:normal;min-height:44px;font-size:14px}
+#tidePanel .qiModes button[aria-pressed=true]{color:#10251c;background:#abd8bd;border-color:#ceffe0}
+.qiPanel summary{color:#ffd697;cursor:pointer;padding:9px 0}
+.qiPanel .qiWarn{color:#ffb384}
+#qiRows{max-height:36vh;overflow:auto}
+#qiRows div,#qiBag{padding:7px 0;border-top:1px solid #554035;color:#b9e3ce}
+#qiSave,#qiOnce,#qiConfirm{white-space:normal}
+#tidePanel.qiPanel [hidden]{display:none!important}
+
+#charPanel .colB #bagActs{display:flex;align-items:flex-start;flex-wrap:wrap}
+#charPanel #bagActs .packAll{font:700 14px/1.12 system-ui;min-height:36px;padding:7px 15px;color:#2e160c;border-color:#ffc783;background:linear-gradient(#ffce91,#ed9852);border-radius:8px;cursor:pointer}
+#charPanel #bagActs .invMore:not([open]){width:auto}
+#charPanel #bagActs .invMore>summary{min-height:36px}
+#tidePanel.packPanel{width:min(485px,96vw);font:14px/1.4 system-ui}
+#tidePanel.packPanel [hidden]{display:none!important}
+#packRows{margin:8px 0}
+#packRows>div{color:#b4a195}
+.packLine,.packTotal{display:flex;justify-content:space-between;align-items:center;gap:6px;border-bottom:1px solid #513a2b;padding:8px 0}
+#packRows summary{cursor:pointer;color:#ffe7c0}
+#packRows summary::-webkit-details-marker{display:none}
+#packRows summary span:before{content:'› ';color:#ffb972}
+#packRows details[open] summary span:before{content:'⌄ '}
+#packRows b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.packList{padding:5px 10px;color:#d4beaa;max-height:24vh;overflow:auto;font-size:13px;background:#120d09}
+.packTotal{font-size:13px;border:0;color:#ffdd93}
+.packTotal b{text-align:right}
+.packSafe,.packEmpty,.packAlert,#packHelp{margin:6px 0;font-size:13px;color:#d8bfa7}
+.packAlert{color:#ffac80}.packEmpty{color:#ffe7af}
+#tidePanel.packPanel #packQi{width:100%;min-height:37px;border-color:#6d927f;background:#202e27;color:#c5f6de}
+#tidePanel.packPanel .tideOptions{display:grid;grid-template-columns:1fr;gap:6px;margin:9px 0}
+#tidePanel.packPanel .tideOptions button{white-space:normal;min-height:41px}
+@media(max-height:720px),(max-width:500px){
+#tidePanel.packPanel{padding:14px 16px;font-size:13px}
+#tidePanel.packPanel .packLine{padding:6px 0}
+.packSafe,#packHelp{font-size:12px}
+}
+
+body #nbar #squareBtn{position:relative;padding:0;overflow:visible}
+#squareBtn svg{display:block;width:23px;margin:auto}
+#squareBtn .squareCount:not(:empty){position:absolute;top:-6px;right:-4px;min-width:16px;padding:2px 3px;border-radius:20px;background:#31584a;color:#ecffdf;border:1px solid #a2d4aa;font:700 11px/1 system-ui}
+#squareBtn.squarePing .squareCount{color:#2e160c;background:#ffc26d;border-color:#ffe6ac}
+#square .sqTop,#square form{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#square form[hidden],#squareBtn[hidden]{display:none!important}
+#square .sqTop h2{margin:0}
+#square input{min-width:0;flex:1;background:#110d0b;border:1px solid #98704d;border-radius:7px;color:#ffe7c0;font-size:16px;padding:9px;user-select:text}
+#square .sqView{height:clamp(110px,36vh,340px);overflow:auto;overscroll-behavior:contain;background:#130e0c;border:1px solid #65432b;border-radius:7px;padding:10px;margin:9px 0}
+#square .sqLine{padding:8px 0;overflow-wrap:anywhere;border-bottom:1px solid #483225}
+#square .sqLine b{color:#ffcb90}#square small{display:block;color:#ceba9b;line-height:1.35}
+#square .sqNotice:not(:empty){padding:6px 10px;background:#402819}
+#square .watchTabs{display:flex;margin:9px 0}#square .watchTabs button[aria-pressed=true]{background:#ffbf78;color:#321b11}
+#square a{color:#ffcf94}
+@media(max-width:500px){body #square{padding:12px}body #square button{padding:8px}}
+
+#giftYear{font-weight:bold;color:#ffdea3;margin-top:12px}
+#giftProgress{width:100%;height:9px;accent-color:#f6aa5d}
+#giftNext,.yearRoad{font-size:13px;line-height:1.45}
+.yearRoad summary{color:#ffd698;cursor:pointer;padding:7px 0}
+#giftMilestones{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:4px;font-size:12px}
+#giftMilestones span{padding:5px;border:1px solid #5b4332;border-radius:6px}
+#giftMilestones .earned{color:#abdeb7}#giftMilestones .next{color:#ffd583;border-color:#ffc47a}

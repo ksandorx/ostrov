@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ru"><head><script src="./src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Остров Заката — версия 1.5.4</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Rubik:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="./css/platform.css"><link rel="stylesheet" href="./css/main.css?v=1.5.4">
+<link rel="stylesheet" id="inventory-v260" href="./css/inventory.css">
+
+<link rel="stylesheet" id="inventory-v263" href="./css/slots.css">
+<link rel="stylesheet" id="inventory-presence-1256" href="./css/auto.css">
+<div id="stage">
+  <div id="edgeXP" role="group" aria-label="Показатели героя">
+    <div id="vitals">
+      <div class="life" role="meter" aria-label="Здоровье"><i id="hpFill"></i><span id="hpTxt"></span></div>
+      <div class="mana" role="meter" aria-label="Мана"><i id="mpFill"></i><span id="mpTxt"></span></div>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Опыт"><i id="xpFill"></i><span id="lvl"></span></div>
+  </div>
+  <canvas id="gl" aria-label="Интерактивная 3D-игра: шахта, уходящая всё глубже, гоблины и порталы"></canvas>
+  <div id="fallback">Не удалось запустить WebGL в этом браузере. Попробуйте открыть страницу в другом браузере.</div>
+  <div id="floaters"></div>
+  <div id="joy"><i id="joyKnob"></i></div>
+  <div id="hurt"></div>
+
+  <div class="hud">
+    <div class="top">
+      <div class="title">
+        <div class="locationLine">
+          <h1 id="ttl">Остров Заката</h1>
+          <button id="qtog" class="qtog" type="button" aria-controls="questBox" aria-label="Скрыть статистику локации" aria-expanded="true">&#9662;</button>
+        </div>
+        <button id="hudGoal" type="button" title="Открыть задания" aria-controls="questGuide">
+          <span id="nextSlot" aria-live="polite">—</span>
+        </button>
+        <div class="quest" id="questBox" aria-live="polite">
+          <span>Глубина</span><b id="depthN">1</b>
+          <span>Враги</span><b id="enemyLv">ур. 1–4</b>
+          <span>Убито гоблинов</span><b id="kills">0</b>
+          <span>Зачищено мест</span><b id="campsN">0 / 7</b>
+          <span id="findsLabel" hidden>Найдено улик</span><b id="findsN" hidden>0 / 3</b>
+          <span>Золото</span><b id="goldN" class="coin">0</b>
+          <div id="qmini"></div>
+        </div>
+      </div>
+      <div class="tr">
+        <canvas id="mini" width="4" height="4" hidden aria-hidden="true"></canvas>
+        <div class="player"><button id="m-tog" type="button" aria-pressed="true" aria-label="Пауза музыки">&#10074;&#10074;</button><button id="m-next" type="button" aria-label="Следующий трек">&#9197;</button><button id="m-copy" type="button" aria-label="Скопировать данные игры" title="Скопировать данные игры">&#10064;</button><span class="trackline" id="trackName">♪ —</span></div>
+        <div id="hudFps" class="stats" hidden>FPS <span id="s-fps">–</span></div>
+        <button id="ocCount" type="button" class="waiting" aria-label="Игроки онлайн" aria-haspopup="dialog" aria-controls="ocBox" hidden>–</button>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <div id="targetbar" hidden>
+        <div id="tname">Гоблин</div>
+        <div class="tbar"><i id="tfill"></i></div>
+      </div>
+      <div class="hint" id="hint">На телефоне: слева джойстик, справа камера. Нажмите на землю, чтобы идти, на гоблина, чтобы бить · 1 2 3 умения · C инвентарь и заточка · убейте гоблинов, призовите босса на алтаре, победите его и входите в портал · Пробел: собрать вещи</div>
+
+      <div class="tools">
+        <div class="grp">
+          <button class="btn" id="b-char" type="button">Инвентарь<kbd>C</kbd><span class="badge" id="evoBadge" hidden>!</span></button>
+          <button class="btn" id="b-loot" type="button">Собрать<kbd>E</kbd></button>
+          <button class="btn" id="b-skills" type="button">Навыки <kbd>K</kbd></button>
+          <button class="btn" id="b-pets" type="button">Питомцы <kbd>P</kbd></button>
+          <button class="btn" id="b-auto" type="button">Авто</button>
+          <button class="btn" id="b-lvl" type="button">Глубина</button>
+          <button class="btn" id="b-menu" type="button">Меню</button>
+          <button class="btn" id="b-quests" type="button" title="Текущие задания" aria-label="Открыть задания"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8.5 10 1.5 1.5L14.5 7.5"/><path d="M8.5 16h7M8.5 19h4"/></svg></button><button class="btn" id="b-rank" type="button" title="Рейтинг сил" aria-label="Открыть рейтинг сил"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A4.5 4.5 0 0 0 7.6 12M17 6h3v1.5A4.5 4.5 0 0 1 16.4 12"/><path d="M12 14v4M8 21h8M9.5 18h5"/></svg></button><button class="btn" id="b-map" type="button" title="Карта мира" aria-label="Открыть карту мира"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/><path d="M12 9c0 1.5-2 3.5-2 3.5S8 10.5 8 9a2 2 0 0 1 4 0z" fill="currentColor" stroke="none"/></svg></button><button class="btn" id="b-full" type="button" aria-label="Во весь экран">⛶</button>
+        </div>
+      </div>
+
+      <div class="dock">
+        <div class="mid"><div class="skills" id="skBottom"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="skstrip top itch-hidden" id="skTop"></div>
+  <div class="skstrip side left" id="skLeft"></div>
+  <div class="skstrip side right" id="skRight"></div>
+  <div id="toasts"></div>
+
+  <button class="btn" id="petTame" type="button" hidden></button>
+  <button class="btn" id="petRide" type="button" hidden></button>
+  <section class="panel inv skp" id="petPanel" hidden aria-label="Питомцы">
+    <header><h2>Питомцы</h2><span class="skmeta"><span id="petCount"></span></span><button class="x" type="button" data-close="1" aria-label="Закрыть">&#10005;</button></header>
+    <div class="pettabs"><button type="button" class="btn" data-ptab="0" id="ptab0">Коллекция</button><button type="button" class="btn" data-ptab="1" id="ptab1">🏆 Достижения</button></div>
+    <div class="petgrid" id="petColl"><div id="petTeam"></div><div class="petl" id="petList"></div><div class="petd" id="petDetail"></div></div>
+    <div class="achl" id="achList" hidden></div>
+  </section>
+
+  <section class="panel inv" id="charPanel" hidden aria-label="Инвентарь">
+    <header><h2 id="heroTitle">Инвентарь</h2><button class="x" type="button" data-close="1" aria-label="Закрыть">&#10005;</button></header>
+    <nav class="phone-inventory" aria-label="Разделы инвентаря">
+      <button type="button" class="btn" data-inv-page="bag" aria-pressed="true">Рюкзак</button>
+      <button type="button" class="btn" data-inv-page="gear" aria-pressed="false">Экипировка</button>
+      <button type="button" class="btn" data-inv-page="compare" aria-pressed="false">Сравнить</button>
+      <button type="button" class="btn" data-inv-page="actions" aria-pressed="false">Авто</button>
+    </nav>
+    <div class="invgrid">
+      <div class="colE">
+        <div class="heroName" id="heroName"></div><div class="heroCard" id="heroCard"></div>
+        <div class="eqgrid" id="eqList"></div>
+        <div class="statgrid" id="statGrid"></div>
+        <div id="lookRow"></div>
+      </div>
+      <div class="colB">
+        <div class="goldline"><span>Золото <b id="goldHero">0</b></span><span>Рюкзак <b id="bagCount">0 / 30</b></span></div>
+        <div class="acts bagacts" id="bagActs"></div>
+        <div class="bagfilt" id="bagFilt"></div><div class="bagfilt" id="bagSub" hidden></div>
+        <div class="bag" id="bagGrid"></div>
+        <div class="stashHead" id="stashHead" hidden></div><div class="bag stashGrid" id="stashGrid" hidden></div>
+        <div id="pickFilt" class="pickFilt"></div>
+      </div>
+      <div class="colD">
+        <div id="invAuto">
+          <div class="gaBar">
+            <button type="button" class="btn sm" data-act="gearToggle" id="invAutoToggle" aria-pressed="false">Авто · выкл</button>
+            <button type="button" class="btn sm" data-act="gearSettings" id="invAutoSettings" aria-controls="invAutoBody" aria-expanded="false">⚙ Настройки</button>
+            <button type="button" class="btn sm" data-act="gearHelp" id="invAutoHelp" aria-label="Как работает Авто" aria-controls="invAutoGuide" aria-expanded="false">?</button>
+          </div>
+          <div class="gaInfo" id="invAutoGuide" hidden>
+            <p>«Авто» разбирает рюкзак при применении настроек, затем обрабатывает добычу при подборе.</p>
+            <p>Изучение книг, расширение и продажа включаются отдельно. Для экипировки выбери группы и редкость, которые разрешено продавать.</p>
+            <p>🔒 На надетой вещи закрепляет слот. Авто сохранит вещь, даже если найдёт более сильную. Замок в рюкзаке защищает вещь от продажи, изучения и слияния.</p>
+            <p>Снятое с героя по умолчанию остаётся в рюкзаке. При полном рюкзаке для замены нужно место под снятую вещь или разрешение продать её.</p>
+          </div>
+          <div id="invAutoBody" hidden></div>
+        </div>
+        <div class="invQuick" id="invQuick"></div><div id="heroDetail"></div><div class="acts selacts" id="selActs"></div></div>
+    </div>
+    
+  </section>
+
+  <section class="panel inv skp" id="skillPanel" hidden aria-label="Навыки">
+    <header><h2>Навыки</h2><span class="skmeta"><span id="skCount"></span><span id="skGold"></span></span><button class="x" type="button" data-close="1" aria-label="Закрыть">&#10005;</button></header>
+    <div class="skgrid">
+      <div class="skleft">
+        <div id="skTabs"></div>
+        <div id="atlasJumps" aria-label="Перейти к рангу"></div>
+        <div class="skcards" id="skGrid"></div>
+        <button type="button" data-skact="bars" class="atlasMobile">Навык и ячейки →</button>
+      </div>
+      <aside id="atlasSide">
+        <button type="button" data-skact="back" class="atlasMobile">← К навыкам</button>
+        <div id="atlasMonk"></div>
+        <div class="atlasBar"><strong id="atlasBarName"></strong><div class="sktabs" id="skGroups"></div></div>
+        <div class="skbar" id="skBar"></div>
+        <div id="skTools"></div>
+        <div id="skDetail" aria-live="polite"></div>
+        <details class="atlasGuide"><summary>Как читать атлас</summary>
+          <p>Выбери школу и действие. Чем ниже ряд, тем выше ранг силы. Нажми на число от 1 до 10, чтобы перейти к ряду. Пустые ранги затемнены.</p>
+          <p>Ранг оценивает основной эффект одного применения с учётом уровня и редкости. Урон рассчитан по одной цели до её защиты. Для серии показана сумма всех попаданий, для щита — запас защиты. Сравнивай похожие эффекты с учётом отката.</p>
+          <p>Уровень навыка растёт до 30. Цвет ободка показывает редкость книги. Замок означает, что навык ещё не изучен. Цифра на значке указывает ячейку.</p>
+          <p>Выбери ячейку, затем изученный навык. Новые ячейки открываются книгами расширения. Монах получает 12 Ци за попадание рукой.</p>
+        </details>
+      </aside>
+    </div>
+  </section>
+
+  <section class="panel side" id="evoPanel" hidden aria-label="Эволюция героя">
+    <header><h2 id="evoTitle">Эволюция</h2></header>
+    <p class="note" id="evoNote"></p>
+    <div class="cards" id="evoCards"></div>
+    <div id="evoLooks"></div>
+    <div class="foot"><button class="btn go" type="button" data-act="evo-ok" id="evoOk">Эволюционировать</button></div>
+  </section>
+
+  <div id="lvlcard"><small id="lcSmall">Глубина 1</small><h2 id="lcTitle">Остров Заката</h2><p id="lcSub"></p></div>
+  <div id="death" hidden><h2>Вы пали</h2><p>Выберите, где продолжить путь</p><div id="deathChoices"></div></div>
+  <div id="confirm" hidden><div class="cbox"><h2>Начать новую игру?</h2><p>Весь прогресс будет удалён: уровень, вещи, золото, глубина, звёзды и тренировка. (Чтобы сохранить звёзды и тренировку, используйте «Перерождение».)</p><div class="crow"><button class="btn sm" type="button" id="cNo">Отмена</button><button class="btn sm warn" type="button" id="cYes">Да, начать заново</button></div></div></div>
+  <div id="autoPop" hidden></div>
+  <form id="lvPop" hidden aria-label="Переход между глубинами">
+    <header><label for="lvInput">Глубина</label><small id="lvCurrent"></small></header>
+    <input id="lvRange" type="range" aria-label="Выбрать глубину в пределах плюс-минус 10 000" step="1">
+    <footer><span id="lvLow"></span><span id="lvHigh"></span></footer>
+    <div><input id="lvInput" type="number" inputmode="numeric" min="1" max="100000" required step="1"><button type="submit" class="btn sm go" id="lvGo">Перейти</button></div>
+  </form>
+  <div id="menu" hidden><div class="cbox" id="menuBox"><h2>Меню</h2>
+    <label class="srow"><span>Музыка</span><input type="range" id="volM" min="0" max="100" value="60"><b id="volMv">60</b></label>
+    <label class="srow"><span>Звуки</span><input type="range" id="volS" min="0" max="100" value="100"><b id="volSv">100</b></label>
+    <label class="srow"><span>Окно оповещений</span><input type="checkbox" id="noticeWindowSetting"></label>
+    <label class="srow loot-notice-setting"><span>Уведомления о подборе</span><input type="checkbox" id="lootNoticeSetting"></label>
+    <div class="crow" style="margin-bottom:8px"><button class="btn sm" type="button" id="mFull">⛶ На весь экран</button><button class="btn sm" type="button" id="mLay">🎛 Расположение окон</button><button class="btn sm go" type="button" id="mTut">📖 Первые шаги</button></div>
+    <div class="crow"><button class="btn sm" type="button" id="mNext">Сменить трек</button><button class="btn sm warn" type="button" id="mNew">Новая игра</button></div>
+    <div class="crow" style="margin-top:6px"><button class="btn sm warn" type="button" id="mWipe">Стереть всё сохранение</button></div>
+    <div class="crow" style="margin-top:8px"><button class="btn sm go" type="button" id="mData">Сохранить данные</button><button class="btn sm" type="button" id="mRules">Правила</button><button class="btn sm" type="button" id="mDepth">↩ Глубины и возврат</button><button class="btn sm go" type="button" id="mCampaign">Карта кампании</button></div>
+    <div class="crow" style="margin-top:8px"><button class="btn sm" type="button" id="mDbg">Отладка: мобы и навыки</button></div>
+    <div class="crow" style="margin-top:8px"><button class="btn sm go" type="button" id="mSupBtn">♥ Поддержать игру</button></div>
+    <div class="crow" style="margin-top:10px"><button class="btn sm" type="button" id="mHome">В главное меню</button><button class="btn sm go" type="button" id="mClose">Продолжить</button></div></div></div>
+  <div id="campaignMap" hidden role="dialog" aria-modal="true" aria-labelledby="campaignMapTitle"><div class="campaignCard"><header><div><small>ПУТЬ КОРОЛЕВСТВА</small><h2 id="campaignMapTitle">Карта кампании</h2></div><button type="button" class="btn sm" id="campaignMapClose" aria-label="Закрыть карту">✕</button></header><p class="campaignLead">Собери защитные кристаллы и верни королевству безопасные земли.</p><div class="campaignSurface"><div class="campaignZoom"><button type="button" data-mapzoom="in" aria-label="Приблизить карту">+</button><button type="button" data-mapzoom="out" aria-label="Отдалить карту">−</button></div><div class="campaignWorld"><svg class="campaignMapArt" viewBox="0 0 1000 480" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="fogBlur" x="-12%" y="-12%" width="124%" height="124%"><feGaussianBlur stdDeviation="12"/></filter><linearGradient id="landFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#83704c"/><stop offset="1" stop-color="#42392d"/></linearGradient><pattern id="mapGrain" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 17 Q8 7 17 17 T34 17 M17 0 Q7 8 17 17 T17 34" fill="none" stroke="#d5b879" stroke-opacity=".08"/></pattern></defs><path d="M30 116 Q92 42 204 70 L285 40 400 94 484 58 585 100 695 56 806 90 948 54 977 172 925 254 965 347 862 425 734 402 638 448 514 397 392 435 284 386 169 426 59 342 83 255Z" fill="url(#landFill)" stroke="#c6a76c" stroke-opacity=".55" stroke-width="3"/><path d="M30 116 Q92 42 204 70 L285 40 400 94 484 58 585 100 695 56 806 90 948 54 977 172 925 254 965 347 862 425 734 402 638 448 514 397 392 435 284 386 169 426 59 342 83 255Z" fill="url(#mapGrain)"/><path d="M80 336 C130 320 180 130 250 115 S350 310 420 336 S530 130 590 115 S700 310 760 336 S860 140 920 115 S970 310 900 336 S800 130 710 115 S610 320 520 336 S300 130 80 115" fill="none" stroke="#d8bd83" stroke-width="5" stroke-dasharray="3 12" stroke-linecap="round" opacity=".8"/><path d="M180 110 l20 -43 20 43 M213 116 l24 -54 24 54 M565 132 l23 -48 23 48 M600 126 l20 -39 20 39 M802 348 l21 -45 21 45 M835 351 l22 -53 22 53" fill="none" stroke="#d9c99f" stroke-width="3" opacity=".42"/><path d="M118 180 Q175 190 205 242 T298 318 M448 100 Q474 151 457 209 T490 330 M700 123 Q673 180 707 241 T665 376" fill="none" stroke="#92a69a" stroke-width="4" opacity=".35"/><g class="campaignFog" data-fog="north" pointer-events="none"><path d="M-20 -20H1020V148C910 120 840 160 742 130S548 168 440 128 226 160 -20 132Z" fill="#bdc7c9" fill-opacity=".9" filter="url(#fogBlur)"/><path d="M25 42Q120 9 228 49T438 48T642 49T850 34L930 76" fill="none" stroke="#e1e4df" stroke-opacity=".45" stroke-width="34" filter="url(#fogBlur)"/></g><g class="campaignFog" data-fog="east" pointer-events="none"><path d="M600 115C730 154 824 102 1020 131V405C895 364 830 420 710 385S615 341 576 293Z" fill="#aeb9bd" fill-opacity=".88" filter="url(#fogBlur)"/><path d="M690 172Q790 212 884 170T1010 188M650 290Q770 260 885 305T1010 281" fill="none" stroke="#dde2df" stroke-opacity=".38" stroke-width="30" filter="url(#fogBlur)"/></g><g class="campaignFog" data-fog="frontier" pointer-events="none"><path d="M520 240C680 216 795 254 1018 230V498H454C545 420 470 329 520 240Z" fill="#b7c1c2" fill-opacity=".82" filter="url(#fogBlur)"/></g><g class="campaignFog" data-fog="isles" pointer-events="none"><path d="M-10 365C130 330 240 392 364 357S590 407 735 383 904 354 1010 383V500H-10Z" fill="#bdc5c6" fill-opacity=".84" filter="url(#fogBlur)"/><path d="M80 422Q180 380 280 426T490 426T700 440T920 418" fill="none" stroke="#e2e4df" stroke-opacity=".4" stroke-width="34" filter="url(#fogBlur)"/></g></svg><svg class="campaignRoutes" id="campaignRoutes" viewBox="0 0 1000 480" preserveAspectRatio="none" aria-hidden="true"></svg><div class="campaignNodes" id="campaignNodes"></div></div></div><div class="campaignLegend"><span><i class="done"></i> Пройдено</span><span><i class="open"></i> Открыто</span><span><i class="locked"></i> Впереди</span><span><i class="fog"></i> Туман войны</span></div><p id="campaignMapStatus" class="campaignStatus" aria-live="polite"></p><p id="campaignMapNextHint" class="campaignNextHint" aria-live="polite"></p><footer><span>Для перехода найди действующий портал в локации.</span><button type="button" class="btn sm go" id="campaignMapDone">Продолжить путь</button></footer></div></div>
+  <div id="questGuide" hidden role="dialog" aria-modal="true" aria-labelledby="questGuideTitle"><div class="questGuideCard"><header><h2 id="questGuideTitle">Задания</h2><button type="button" class="btn sm" id="questGuideClose" aria-label="Закрыть задания">✕</button></header><p id="questGuideChapter"></p><div class="questGuideObjective"><small>ТЕКУЩАЯ ЦЕЛЬ</small><strong id="questGuideGoal"></strong></div><p id="questGuideRoute"></p><div class="questGuideActions"><button type="button" class="btn sm" id="questGuideMap">Открыть карту</button><button type="button" class="btn sm go" id="questGuideTravel" hidden></button></div></div></div>
+  <link rel="stylesheet" id="campaignMapStyle" href="./css/map.css">
+  <div id="create" hidden><div class="cbox">
+    <header class="creatorTitle"><h2>Создай героя</h2>
+      <div class="cgen" data-st="1" id="cGen" role="group" aria-label="Пол героя">
+        <button type="button" class="btn on" data-g="m" title="Мужчина" aria-label="Мужчина"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="14.5" r="6.5"/><path d="M14 10 21 3m-7 0h7v7"/></svg></button>
+        <button type="button" class="btn" data-g="f" title="Женщина" aria-label="Женщина"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="6.4"/><path d="M12 14.5V22m-4-4h8"/></svg></button>
+      </div>
+    </header>
+    <div class="cstep" id="cStepT">Шаг 1 из 4</div>
+    <input type="text" id="cName" maxlength="16" placeholder="Имя героя (по желанию)" data-st="1" autocomplete="off">
+    <div class="creatorModes" data-st="1">
+      <button type="button" data-edit="class" aria-pressed="true">Класс</button>
+      <button type="button" data-edit="look" aria-pressed="false">Внешность</button>
+      <button type="button" data-edit="wear" aria-pressed="false">Костюмы</button>
+    </div>
+    <div id="cOptions" data-st="1"></div>
+    <div class="ccls" data-st="1" id="cCls"></div>
+    <div id="cCls2" data-st="1"></div>
+    <p class="cdesc" data-st="1" id="cDesc"></p>
+    <div class="cui" data-st="2" id="cDev"><span>Играю с:</span><button type="button" class="btn sm" data-dev="pc">🖥 Компьютера</button><button type="button" class="btn sm" data-dev="ph">📱 Смартфона</button></div>
+    <div class="cui" data-st="2"><span>Интерфейс:</span><button type="button" class="btn sm" data-ui="85">Мелкий</button><button type="button" class="btn sm" data-ui="100">Обычный</button><button type="button" class="btn sm" data-ui="120">Крупный</button><button type="button" class="btn sm" id="cLay">Расставить вручную</button></div>
+    <div class="cnav"><button type="button" class="btn" id="cBack">← Назад</button><button type="button" class="btn go big" id="cNext">Далее →</button><button type="button" class="btn go big" id="cGo" data-st="2">Начать приключение</button></div>
+  </div>
+  <div id="cCamera">
+    <span id="cPending" role="status" hidden>Загружаем героя…</span>
+    <button type="button" data-turn="-1" aria-label="Повернуть влево">↶</button>
+    <button type="button" id="cZoom" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6" /><path id="cZoomPlus" d="M10 7v6"/></svg><span>Приблизить</span></button>
+    <button type="button" data-turn="1" aria-label="Повернуть вправо">↷</button>
+  </div></div>
+  <div id="welcome" hidden><span id="welcomeVersion"></span><img class="welcome-title-art" src="./assets/welcome.jpg" alt="" aria-hidden="true"><div class="wbox">
+    <div class="wmain" id="wMain">
+      <div class="wkick">Диаблоид</div>
+      <h1>Остров Заката</h1>
+      <p class="wsub">Гоблины захватили остров. Спустись всё глубже, собери снаряжение, прокачай навыки и приручи питомцев.</p>
+      <div class="wbtns start-main-actions"><button type="button" class="btn go big start-cta" id="wStart">Начать путь</button></div>
+      <button type="button" class="wlink" id="wRestore" hidden>Восстановить прогресс</button>
+      <button type="button" class="welcome-menu-toggle" id="welcomeMenuToggle" aria-expanded="false" aria-controls="welcomeExtras">☰ Меню</button>
+      <div class="welcome-extras" id="welcomeExtras" hidden>
+        <div class="wbtns start-utility-actions"><button type="button" class="btn" id="wRules">Правила</button><button type="button" class="btn" id="wFull">⛶ На весь экран</button></div>
+        <label class="welcome-autofs"><input type="checkbox" id="wAutoFs"> Полный экран при старте</label>
+        <button type="button" class="wlink" id="wNew" hidden>Начать заново</button>
+        <button type="button" class="wlink wheart" id="wSupBtn">♥ Поддержать игру</button>
+        <p class="wshare">Получил игру? Очень прошу: скинь её друзьям! 🙏</p>
+      </div>
+    </div>
+    <div class="wrules" id="wRulesBox" hidden>
+      <h2>Правила игры</h2>
+      <div class="wscroll">
+        <h3>Цель</h3>
+        <p>На каждой глубине есть лагеря гоблинов. Зачисти их, призови босса на алтаре, победи его и входи в портал: ты попадёшь на следующую, более сложную глубину. Глубины идут без конца, у каждой свой вид, свои монстры и своя поляна питомцев.</p>
+        <h3>Управление (компьютер)</h3>
+        <p><b>ЛКМ по земле</b> идти · <b>по гоблину</b> бить · <b>по мешку</b> подобрать · <b>1–0</b> навыки (с Shift вторая панель) · <b>WASD</b> движение · <b>Shift + направление</b> уклонение · <b>Пробел</b> прыжок ×2 · <b>Q</b> удар · <b>J</b> автоудар · <b>E</b> собрать всё рядом · <b>C</b> инвентарь · <b>K</b> навыки · <b>P</b> питомцы · <b>F</b> приручить · <b>R</b> оседлать · <b>M / N</b> музыка · <b>← →</b> камера · <b>Esc</b> закрыть окно.</p>
+        <h3>Управление (телефон)</h3>
+        <p>Слева джойстик, справа камера. Тап по земле: идти, по гоблину: бить, по мешку: подобрать. Кнопка «Собрать» подбирает всё вокруг.</p>
+        <h3>Вещи</h3>
+        <p>Редкость показывает цвет: белая, синяя, жёлтая и выше. Двойной клик по вещи надевает её. Стрелка ▲ означает, что вещь лучше надетой. Можно носить два кинжала или два меча (вторая рука), заточка усиливает вещь до +10, но с риском неудачи. Замочек 🔒 защищает вещь и навык от продажи и случайного снятия. Сундук хранит 300 вещей вне рюкзака. Фильтр «Подбор вещей» превращает ненужную редкость сразу в золото. С убитых врагов и сундуков выпадает золото — подбирай его; чем глубже, тем больше.</p>
+        <h3>Навыки</h3>
+        <p>Книги навыков падают из лагерей. Сначала открыты 3 ячейки; книгу новой ячейки можно получить с босса или из сундука. Изучи её, чтобы навсегда открыть следующий слот. Книги навыков учат и усиливают умения. Применяй навыки вручную.</p>
+        <h3>Питомцы</h3>
+        <p>На некоторых глубинах бродит один зверёк. Подойди на 3 м и нажми «Приручить». Успех 100%. Выбери спутника в «Герой → Питомцы». Всего <b>10 питомцев</b>, у каждого своя роль и цвет: <b>💚 хилы</b> (Кролик, Черепаха, Пятнистый олень) лечат героя, <b>⚔ бойцы</b> (Волк, Лиса, Дракончик, Рысь) бьют врагов, <b>📦 грузчики</b> (Слизь, Сова, Енот) подбирают лут и открывают сундуки. В команде три окошка: Хил, Боец, Грузчик. Перетащи питомца в окошко его роли. Питомец растёт вместе с тобой до 100 уровня, а любого можно перекрасить в окне питомцев. С 100 уровня питомца можно оседлать (R): ты бежишь быстрее, а дракончик и сова ходят по воде.</p>
+        <h3>Кровавые врата и арена</h3>
+        <p>На некоторых картах открываются <b>Кровавые врата</b> (красная подпись). Подойди к ним: выбери <b>сложность от 1 до 10</b> и длину арены: 10, 30, 100 или 1000 волн. Волны идут без остановки, после каждой выпадает дождь сундуков, в конце бонус. Выйти можно в любой момент, добыча остаётся у тебя.</p>
+        <h3>Драконы и рыцари-боссы</h3>
+        <p>На глубинах, кратных 50, живут огромные боссы: драконы (50, 100, 150...) и рыцари (на 50, 150, 250...). С них падают редкие вещи, книги и <b>божественные артефакты</b>.</p>
+        <h3>Божественные артефакты</h3>
+        <p>Всего 10 штук, надеть можно 3 (божественное перо открывает все). Они не продаются и лежат в «Тайнике» (кнопка «Артефакты»).</p>
+        <h3>Облики</h3>
+        <p>Кнопка «Облик»: ауры и эффекты вокруг героя. Они не добавляют силы, это награды за боссов, арену и коллекцию артефактов.</p>
+        <h3>Куб и заточка</h3>
+        <p>Заточка улучшает основную характеристику надетой вещи до +10. Кнопка <b>«⬡ Куб»</b> у вещи в рюкзаке переносит выбранное свойство (золото, опыт, вампиризм, крит...) на надетую вещь того же слота.</p>
+        <h3>Достижения</h3>
+        <p>Во вкладке «Достижения» окна питомцев 50 целей: коллекция, уровни, езда, убийства, глубины. Награда золотом выдаётся сразу.</p>
+        <h3>Смерть и сохранение</h3>
+        <p>Если герой погибает, он возрождается, а лагеря и прогресс остаются. Игра сохраняется сама в этом браузере. «Меню → Сохранить данные» скачивает копию.</p>
+        <h3>Поддержать игру</h3>
+        <p>Игра бесплатная, её делает один человек. Если она тебе понравилась, можно поддержать разработку добровольным донатом. Он ничего не открывает и не даёт преимуществ в игре: это просто «спасибо» автору и помощь в новых обновлениях.</p>
+        <p><b>Где найти:</b> кнопка <b>«♥ Поддержать игру»</b> есть на стартовом экране (внизу) и в главном меню (кнопка «Меню» справа внизу). Там же ссылка.</p>
+        <h3>Советы</h3>
+        <p>Не рискуй с боссом на слабом снаряжении: вернись на предыдущую глубину и усилься. Держи в команде хила, бойца и грузчика одновременно. Ищи дракончика на глубине 28.</p>
+      </div>
+      <div class="wbtns"><button type="button" class="btn go" id="wRStart">Начать путь</button><button type="button" class="btn" id="wBack">Назад</button></div>
+    </div>
+  </div></div>
+  <div id="supBox" hidden><div class="cbox" id="supCbox"><h2>♥ Поддержать игру</h2>
+    <p style="margin:0 0 10px;line-height:1.5">Игра бесплатная, её делает один человек. Если она тебе понравилась, можно поддержать разработку добровольным донатом. Он ничего не открывает и не даёт преимуществ: это просто «спасибо» автору и помощь в новых обновлениях.</p>
+    <p id="supNone" style="margin:0 0 10px;opacity:.8">Способ поддержки скоро появится здесь. Спасибо, что играешь!</p>
+    <div id="supReqBox" hidden style="margin:0 0 10px"><div style="font-size:12px;opacity:.7;margin-bottom:3px">Реквизиты</div><pre id="supReq" style="margin:0;white-space:pre-wrap;word-break:break-word;font:14px/1.45 sans-serif;padding:8px 10px;border:1px solid rgba(214,164,92,.35);border-radius:8px;background:rgba(255,255,255,.05)"></pre><button class="btn sm" type="button" id="supCopy" style="margin-top:6px">Скопировать реквизиты</button></div>
+    <div id="supMailBox" hidden style="margin:0 0 10px"><div style="font-size:12px;opacity:.7;margin-bottom:3px">Почта для связи</div><a id="supMail" style="color:#ffd36b"></a></div>
+    <div id="supTelBox" hidden style="margin:0 0 10px"><div style="font-size:12px;opacity:.7;margin-bottom:3px">Телефон</div><a id="supTel" style="color:#ffd36b"></a></div>
+    <div class="crow"><a class="btn go" id="supLink" target="_blank" rel="noopener noreferrer" hidden>Поддержать автора</a><button class="btn sm" type="button" id="supClose">Закрыть</button></div></div></div>
+  <div id="fade"></div>
+</div>
+
+<script src="./vendor/three.js"></script>
+<script src="./vendor/GLTFLoader.js"></script>
+
+<link rel="stylesheet" id="clarity-1246" href="./css/clarity.css">
+
+<link rel="stylesheet" href="./css/characters.css">
+<link rel="stylesheet" href="./css/skills.css?v=1.5.4">
+<link rel="stylesheet" href="./css/windows.css?v=1.5.4">
+
+<div id="characterGate" hidden><div class="cgbox"><h2>Остров Заката</h2><p id="charSaveStatus" role="status"></p><div id="characterSlots"></div><div><button id="charCreate" class="primary">＋ Создать персонажа</button><button id="charContinue">Продолжить игру</button></div></div></div>
+
+<dialog id="meterEditor" aria-labelledby="meterTitle">
+  <section class="meterCard">
+    <h2 id="meterTitle">Здоровье и мана<small id="meterProfile"></small></h2>
+    <div class="meterGroup" role="group" aria-label="Форма">
+      <button type="button" class="btn" data-shape="bars">Полоски</button>
+      <button type="button" class="btn" data-shape="orbs">Шары</button>
+    </div>
+    <div class="meterGroup" role="group" aria-label="Положение">
+      <button type="button" class="btn" data-place="bottom">Снизу</button>
+      <button type="button" class="btn" data-place="top">Сверху</button>
+      <button type="button" class="btn" data-place="free">Вручную</button>
+    </div>
+    <div class="meterColors">
+      <label>Цвет HP<input type="color" id="meterHP"></label>
+      <label>Цвет MP<input type="color" id="meterMP"></label>
+    </div>
+    <label class="meterRange">Размер <input type="range" min="80" max="150" step="5" id="meterSize"><output for="meterSize"></output></label>
+    <label class="meterRange">Прозрачность <input type="range" min="0" max="80" step="5" id="meterFade"><output for="meterFade"></output></label>
+    <div class="meterActions">
+      <button type="button" class="btn" id="meterDefault">Сбросить</button>
+      <button type="button" class="btn" id="meterCancel">Отмена</button>
+      <button type="button" class="btn go" id="meterSave">Сохранить</button>
+    </div>
+  </section>
+  <div class="meterMove" hidden>
+    <span id="meterTip" role="status">Перетащи HP и MP</span>
+    <button class="btn go" type="button" id="meterDone">Готово</button>
+  </div>
+</dialog>
+<aside id="letterDrop" hidden aria-label="Находка в сундуке">
+  <button type="button" id="readLetter" aria-haspopup="dialog" aria-controls="authorLetter">
+    <svg viewBox="0 0 64 52" width="52" height="44" aria-hidden="true">
+      <rect x="3" y="7" width="58" height="39" rx="3" fill="#e1ae65" stroke="#ffe6aa"/>
+      <path d="M4 45 30 23Q32 21 34 23L60 45" fill="#f2cc88" stroke="#ad733b"/>
+      <path d="M4 8H60L35 30Q32 32 29 30Z" fill="#ffe1a0" stroke="#b57b42"/>
+      <circle cx="32" cy="29" r="9" fill="#8d281c" stroke="#ffb962"/>
+      <circle cx="32" cy="28" r="7" fill="#b13a20" stroke="#d96532"/>
+      <path d="M32 22 33.5 26.5 38 28 33.5 29.5 32 34 30.5 29.5 26 28 30.5 26.5Z" fill="#ffda87"/>
+    </svg>
+    <span><b>Письмо от автора</b><small>Прочесть ›</small></span>
+  </button>
+  <button type="button" id="hideLetter" aria-label="Скрыть письмо">✕</button>
+</aside>
+<dialog id="authorLetter" aria-labelledby="letterTitle">
+  <form method="dialog"><button aria-label="Закрыть письмо" autofocus>✕</button></form>
+  <svg class="letterSky" viewBox="0 0 480 126" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="letterDusk" x2="0" y2="1">
+        <stop stop-color="#863f38"/><stop offset=".54" stop-color="#ed884a"/><stop offset="1" stop-color="#ffe2a0"/>
+      </linearGradient>
+      <path id="letterFir" d="M0 0-5 15-2 14-9 25-5 24-13 37H-2V44H2V37H13L5 24 9 25 2 14 5 15Z"/>
+    </defs>
+    <path d="M0 0H480V126H0Z" fill="url(#letterDusk)"/>
+    <circle cx="240" cy="80" r="55" fill="#ffc16e" opacity=".22"/>
+    <circle cx="240" cy="80" r="38" fill="#ffdf91" opacity=".32"/>
+    <circle cx="240" cy="80" r="29" fill="#fff1b1"/>
+    <path d="M0 58 45 41 91 69 131 53 198 88 261 88 305 58 330 66 385 24 453 61 480 38V102H0Z" fill="#aa5545" opacity=".55"/>
+    <path d="M0 85 61 57 118 83 152 77 219 93 258 92 317 80 350 57 399 76 480 48V113H0Z" fill="#8f4841"/>
+    <path d="M0 94H480V126H0Z" fill="#df8051"/>
+    <path d="M146 94H334L259 97H209ZM212 99H277L228 102ZM202 105H257L244 108ZM234 111H267L222 114ZM189 119H252L241 123Z" fill="#ffde8a"/>
+    <g fill="#4a2830">
+      <path d="M0 71 38 60 117 86 144 88 204 107 0 117ZM275 99 330 74 395 64 446 51 480 64V110Z"/>
+      <path d="M328 82V54H325L333 37 340 54H337V60H344V36H340L350 13 359 36H355V51H365V44H362L369 30 376 44H374V76Z"/>
+      <use href="#letterFir" x="40" y="23"/><use href="#letterFir" x="58" y="36"/><use href="#letterFir" x="98" y="47"/>
+      <use href="#letterFir" x="402" y="35"/><use href="#letterFir" x="422" y="23"/>
+    </g>
+    <path d="M348 39H351V46H348ZM368 49H370V54H368Z" fill="#ffd47f"/>
+    <path d="M0 126V66L103 96 162 106 209 126ZM480 126H273L337 103 395 94 480 65Z" fill="#321d25"/>
+    <g fill="#321d25"><use href="#letterFir" transform="translate(14 5) scale(2.2)"/><use href="#letterFir" transform="translate(77 42) scale(1.4)"/><use href="#letterFir" transform="translate(457 13) scale(2)"/><use href="#letterFir" transform="translate(435 48) scale(1.3)"/></g>
+    <path d="M146 36q8 0 12 6 3-8 12-10M176 24q6 0 9 4 2-5 9-7M183 48q4-1 7 3 2-5 7-5" fill="none" stroke="#4a2830" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <div class="letterPage">
+    <div class="letterFrom" id="letterTitle">Письмо от автора</div>
+    <h2 id="letterGreeting"></h2>
+    <p>Я тоже играю на острове. Если мы разминулись в чате, напиши мне в группе «Разработка игр CG» в ВК.</p>
+    <p>Что запомнилось? Что хочется изменить? Если что-то сломалось, приложи скриншот и укажи ник героя.</p>
+    <a id="letterGroup" target="_blank" rel="noopener noreferrer">Открыть группу в ВК <span aria-hidden="true">↗</span></a>
+    <small id="letterAddress"></small>
+    <div class="letterHint">Перечитать письмо можно в чате по кнопке «Автору».</div>
+  </div>
+</dialog>
+<script src="./classic-154.js?v=1.5.4-1"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+

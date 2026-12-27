@@ -1,0 +1,131 @@
+/* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* Touch layout. The HUD editor and custom offsets keep their own coordinate system. */
+@media (pointer:coarse) {
+  body.touchDefault { --finger-right:max(12px,env(safe-area-inset-right)); --finger-left:max(12px,env(safe-area-inset-left)); }
+  body.touchDefault #miniTools {top:max(7px,env(safe-area-inset-top));right:calc(var(--finger-right) + 44px);gap:4px}
+  body.touchDefault #miniTools button {width:42px;height:42px;background:#20150fd6}
+  body.touchDefault #stage #nbar {gap:5px;margin:0;padding:0;flex-wrap:nowrap}
+  body.touchDefault #stage #nbar .nb {min-height:46px;min-width:46px;font-size:13px;border-radius:11px;touch-action:manipulation}
+  body.touchDefault #stage #nbar #nb-loot {min-width:86px;padding-inline:5px}
+  body.touchDefault #stage #nbar :is(#nb-hero,#tideMap) {padding:0}
+  body.touchDefault #hudGear {width:46px!important;height:46px!important;right:var(--finger-right)!important}
+  body.touchDefault #mobileAttack {width:70px;height:70px;right:var(--finger-right);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body.touchDefault #mobileAttack:active {filter:brightness(1.28)}
+  body.touchDefault:not(.layEdit):not(.all-skill-panels) #stage .dock:has(#skBottom.paged):not(:has(#skBottom .skill:not(.empty,[hidden],#skPageBtn))){display:none!important}
+  body[data-trail-action="nb-hero"] #stage #nbar #nb-hero,
+  body[data-trail-action="nb-loot"] #stage #nbar #nb-loot,
+  body[data-trail-action="mobileAttack"] #mobileAttack {
+    border-color:#ffd289;box-shadow:0 0 0 1px #e6a14a,0 0 12px #ec992d52;background-color:#492e18ed;color:#ffe1ad
+  }
+  body #nhub:not([hidden]) {zoom:1;max-width:calc(100vw - 14px)}
+  body #nhub .nt {min-height:37px;font-size:12px;padding:4px 8px;touch-action:manipulation}
+  body .wkbar:not(.toolsOpen) {zoom:1!important;gap:4px!important}
+  body .wkbar:not(.toolsOpen) button:is(.wkx,.winTools,.wkd) {min-height:38px!important;min-width:40px!important;font:17px/1 system-ui!important}
+  body .wkbar:not(.toolsOpen) button.wkx {border:1px solid #996a40!important;background:#38251b!important;border-radius:7px;color:#ffe3b5!important}
+  body #charPanel :is(.phone-inventory button,#selActs .btn,#invAuto .btn,#invQuick .btn,#gearSharpenBtn) {
+    min-height:42px;font-size:calc(13px * var(--invfont,1));line-height:1.16;touch-action:manipulation
+  }
+  body #charPanel .phone-inventory button {white-space:nowrap;font-size:12px}
+  body #charPanel .phone-inventory [data-inv-page=gear] {flex:1.38}
+  body #charPanel .phone-inventory [data-inv-page=actions] {flex:.74}
+  body #charPanel #selActs .btn[data-act=equip] {order:-1;grid-column:1/-1}
+  body #charPanel #bagGrid {grid-template-columns:repeat(auto-fill,minmax(43px,1fr))!important;gap:5px}
+  body #charPanel #bagGrid .cell {width:100%!important;height:auto!important;min-height:42px;aspect-ratio:1;touch-action:pan-y}
+  body #charPanel #bagFilt .chip {min-height:36px;font-size:12px}
+  body #charPanel #heroDetail :is(.note,p,td) {font-size:calc(13px * var(--invfont,1));line-height:1.3}
+  body #create :is(#cGo,#cNext,#cBack,#cCls [data-c]) {min-height:40px}
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  body.touchDefault:not(:has(#vitals[data-shape=orbs])) #hudGear {bottom:calc(var(--stat-height) + 17px)!important}
+  body.touchDefault:not(.touchMoves):not(:has(#vitals[data-shape=orbs])) #mobileAttack {bottom:calc(var(--stat-height) + 145px)}
+  body.touchDefault:not(.all-skill-panels):not(:has(#vitals[data-shape=orbs])) #stage #skBottom.paged {width:calc(100vw - 128px);max-width:calc(100vw - 128px);margin-inline:auto}
+}
+@media (pointer:coarse) and (orientation:landscape) and (min-width:540px) {
+  body.touchDefault:not(.all-skill-panels):not(:has(#vitals[data-shape=orbs])) #stage #nbar {
+    position:fixed;left:var(--finger-left);bottom:calc(var(--stat-height) + 12px);width:max-content;margin:0
+  }
+  body.touchDefault:not(.all-skill-panels):not(:has(#vitals[data-shape=orbs])) #stage #skBottom.paged {
+    position:fixed;right:calc(var(--finger-right) + 56px);bottom:calc(var(--stat-height) + 12px);
+    width:min(340px,42vw);justify-content:flex-end;margin:0;max-width:none
+  }
+  body.touchDefault:not(:has(#vitals[data-shape=orbs])) #hudGear {bottom:calc(var(--stat-height) + 12px)!important}
+  body.touchDefault:not(.touchMoves):not(:has(#vitals[data-shape=orbs])) #mobileAttack {
+    bottom:calc(var(--stat-height) + 72px);right:calc(var(--finger-right) + 8px)
+  }
+  body #nhub .nt {padding:4px 6px}
+}
+@media (pointer:coarse) and (max-width:359px) {
+  body.touchDefault #miniTools {gap:3px;right:8px}
+  body.touchDefault #miniTools button {width:40px;height:40px}
+  body #charPanel .phone-inventory button {font-size:11px}
+  body #charPanel #bagFilt .chip {font-size:11px}
+}
+@media (pointer:coarse) and (orientation:portrait) and (max-height:720px) {
+  body #storyIntro .storyCard:has(.choosePath) {padding:12px 14px;width:calc(100% - 18px);max-height:96dvh}
+  body #storyIntro .storyCard .storyTitle {font-size:21px;margin:6px 0}
+  body #storyIntro .storyCard .storyText {font-size:14px;line-height:1.32}
+  body #storyIntro .storyCard .modeStory {margin:8px 0;gap:4px;font-size:13px}
+  body #storyIntro .storyCard .modeStory small {font-size:12px;line-height:1.24}
+  body #storyIntro .storyCard .choosePath {gap:6px}
+  body #storyIntro .storyCard .choosePath :is(#storySkip,#storyFight,#storyLife) {padding:6px;min-height:48px;font-size:14px}
+  body #storyIntro .storyCard .choosePath small {font-size:12px;margin:2px 0 0}
+  body #storyIntro .storyCard .startShortcuts {margin-top:5px}
+}
+
+@media (pointer:coarse) {
+  body.touchDefault:not(.layEdit) #stage #targetbar {
+    top:calc(var(--meter-top,0px) + max(9px,env(safe-area-inset-top)));left:50%;width:min(190px,33vw);
+    background:#231912db;padding:5px 8px 7px
+  }
+  body.touchDefault:not(.layEdit) #stage #targetbar #tname {font-size:12px;line-height:15px}
+  body.touchDefault:not(.layEdit) #stage #targetbar .tbar {height:6px}
+  body #stage [data-mira-tip] {font-size:13px;max-width:min(248px,63vw)!important}
+  body #create :is(.cui button,.creatorModes button) {min-height:39px}
+  body #create .lookColors button {width:34px;height:34px}
+  body #create .cbox {overscroll-behavior:contain;scroll-padding-bottom:62px}
+  body #charPanel .invgrid #bagGrid.bag {grid-template-columns:repeat(auto-fill,minmax(48px,1fr))!important}
+}
+@media (pointer:coarse) and (max-width:640px) {
+  body.touchDefault:not(.layEdit) #stage #targetbar {top:calc(var(--meter-top,0px) + env(safe-area-inset-top) + 82px);width:min(210px,60vw)}
+}
+@media (pointer:coarse) and (max-width:760px) and (orientation:portrait) and (max-height:740px) {
+  body #create .cbox {height:64dvh;max-height:64dvh;gap:4px;padding-top:6px}
+  body #create #cCls {gap:5px}
+  body #create .creatorTitle h2 {font-size:19px}
+  body #create .cstep {letter-spacing:.04em}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:450px) {
+  body.touchDefault:not(.layEdit) #stage #targetbar {top:max(6px,env(safe-area-inset-top));left:50%;width:min(186px,32vw)}
+  body #stage [data-mira-tip] {padding:5px 10px!important}
+  body #create .cbox {gap:4px}
+  body #create .cstep {letter-spacing:.04em}
+  body #create #cCls {gap:5px}
+}
+
+/* Short landscape windows use one row for tabs and window controls. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:460px) {
+  body #charPanel > header {display:none}
+  body #charPanel .invgrid {padding-top:4px}
+  body #charPanel #bagFilt .chip {padding-inline:1px;font-size:12px}
+  body #charPanel .invgrid .colD #selActs {margin-top:0}
+  body #storyIntro .storyCard:has(.choosePath) {padding:9px 16px;max-height:96dvh}
+  body #storyIntro .storyCard .storyTitle {font-size:21px;margin:4px 0}
+  body #storyIntro .storyCard .storyText {font-size:14px;line-height:1.28}
+  body #storyIntro .storyCard .startShortcuts {margin-top:1px}
+  body #storyIntro .storyCard .modeStory {margin:6px 0;gap:4px}
+  body #storyIntro .storyCard .choosePath :is(#storySkip,#storyFight) {padding-block:6px}
+}
+@media (pointer:coarse) and (orientation:landscape) and (min-width:560px) and (max-width:760px) and (max-height:460px) {
+  body #nhub:not([hidden]) {left:max(8px,env(safe-area-inset-left))!important}
+  body #nhub .nt {padding:4px;font-size:12px}
+}
+
+
+@media (pointer:coarse) and (max-width:600px) {
+  body.touchDefault:not(.touchMoves):has(#vitals[data-shape="orbs"][data-place="bottom"]) #mobileAttack {bottom:calc(var(--xp-height) + 169px)}
+}
+@media (pointer:coarse) and (max-width:359px) {
+  body.touchDefault:has(#vitals[data-shape="orbs"][data-place="bottom"]) #stage #nbar {margin-bottom:8px}
+  body.touchDefault:has(#vitals[data-shape="orbs"][data-place="bottom"]) #stage #nbar #nb-loot {min-width:76px;font-size:12px}
+  body.touchDefault #vitals[data-shape="orbs"][data-place="bottom"]>div {max-width:clamp(50px,calc(50vw - 106px),70px)}
+}

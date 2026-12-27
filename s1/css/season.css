@@ -1,0 +1,45 @@
+#termsBox{z-index:2147483645!important;overscroll-behavior:contain}
+#termsBox #seasonIntro{width:min(525px,96vw);max-height:calc(100dvh - 26px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:clamp(16px,3vw,27px);border:1px solid #bb884c;border-radius:20px;box-shadow:0 12px 60px #000b;color:#efdfcc;background:radial-gradient(ellipse at 92% -12%,#88412880,transparent 58%),linear-gradient(150deg,#30211a,#110c0b 82%);text-align:left;font:15px/1.48 system-ui,sans-serif}
+#seasonIntro .seasonEyebrow{font:bold 11px/1.6 system-ui;letter-spacing:2px;color:#edb376;text-transform:uppercase}
+#termsBox #seasonIntro h2{color:#ffeac6;font:bold clamp(26px,5vw,36px)/1.12 Georgia,serif;margin:8px 0 15px}
+#seasonIntro p{margin:11px 0}
+#seasonIntro .riskBox{padding:10px 13px;border-left:3px solid #fc9d59;background:#ffb36b0d}
+#seasonIntro .riskBox b{color:#ffc480}
+#seasonIntro a,#seasonIntro summary{color:#eabb83;cursor:pointer}
+#seasonIntro details{padding:8px 0;border-block:1px solid #a4774d77;font-size:13px}
+#termsBox #seasonIntro label{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px;margin:6px 0}
+#seasonIntro input{width:18px;height:18px;flex-shrink:0;accent-color:#ed9545}
+#seasonIntro .crow{display:flex;gap:8px;padding-top:8px}
+#seasonIntro .crow button{min-height:42px}
+#termsGo{flex:1}
+#seasonGoBar{position:absolute;z-index:6;left:50%;top:max(12px,env(safe-area-inset-top));width:max-content;max-width:96vw;transform:translateX(-50%);border-radius:24px;border:1px solid #dd9c5288;background:linear-gradient(100deg,#19120ff5,#2b1912f5);display:flex;align-items:center;white-space:nowrap;box-shadow:0 4px 21px #1106004a;pointer-events:auto}
+#seasonGoBar button,#seasonGoBar a{display:block;color:#ffdea3;cursor:pointer;background:none;font:bold 14px/1.35 system-ui;text-decoration:none;padding:11px 16px;border:0;text-shadow:0 1px 3px #000}
+#seasonGoBar a{border-left:1px solid #a4774d77;color:#fce7d2}
+#seasonGoBar button:hover,#seasonGoBar a:hover{color:white;text-decoration:underline}
+#seasonModes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+#seasonModes button{flex:1;min-height:36px}
+#seasonModes button[aria-pressed=true]{background:#e8a465;color:#291300}
+#rankBox{z-index:2147483644!important}
+#rankBox #rankCbox .seasonRule{font-size:13px;color:#e5cdaa;line-height:1.35;margin:2px 0 9px}
+#seasonGoBar[hidden],#squareBtn{display:none!important}
+@media(max-height:620px),(max-width:520px){#termsBox #seasonIntro{font-size:14px;padding:15px}#seasonIntro p{margin:8px 0}#seasonGoBar button,#seasonGoBar a{font-size:12px;padding:10px}#seasonGoBar{top:max(6px,env(safe-area-inset-top))}}
+@media(max-height:480px){#seasonGoBar{left:6px;transform:none;display:grid;border-radius:10px}#seasonGoBar a{border-left:none;border-top:1px solid #a4774d77}#seasonGoBar button,#seasonGoBar a{padding:6px 8px;font-size:11px}}
+
+@media(max-width:890px){#seasonGoBar{left:max(12px,env(safe-area-inset-left));transform:none;top:max(18px,env(safe-area-inset-top))}}
+@media(max-width:700px) and (orientation:portrait),(max-width:570px){#seasonGoBar{left:50%;transform:translateX(-50%);top:calc(max(14px,env(safe-area-inset-top)) + 53px);display:flex}}
+#rankBox #rankCbox .rank-foot{gap:9px}
+@media(max-height:500px){
+#rankBox #rankCbox #rankTabs{display:flex;flex-flow:row nowrap;overflow:auto;gap:4px;flex-shrink:0}
+#rankBox #rankCbox #rankTabs button{flex:0 0 auto;min-height:32px}
+#rankBox #rankCbox .seasonRule{display:none}
+#rankBox #rankCbox{padding:9px}
+}
+
+@media(orientation:landscape) and (max-width:890px),(orientation:landscape) and (max-height:560px){
+#seasonGoBar{left:auto;right:max(14px,env(safe-area-inset-right));top:max(70px,calc(env(safe-area-inset-top) + 52px));transform:none;display:flex}
+#seasonGoBar button,#seasonGoBar a{font-size:11px;padding:8px 10px}
+#seasonGoBar a{border:0;border-left:1px solid #a4774d77}
+}
+#rankBox #rankCbox #rankTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#rankBox #rankCbox #rankTabs button{width:100%;margin:0}
+#rankBox #rankCbox .rank-foot{display:flex;justify-content:center;flex-wrap:wrap}

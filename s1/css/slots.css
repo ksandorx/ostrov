@@ -1,0 +1,3 @@
+/* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* Пустые ячейки */
+#charPanel #eqList .cell.empty .invArt{opacity:.18;filter:grayscale(1) brightness(.65)}

@@ -1,0 +1,37 @@
+/* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
+body.creating #b-sound{display:none!important}
+#cCamera button{touch-action:manipulation}
+@media (max-width:760px) and (min-height:690px) and (orientation:portrait){
+ body #create .cbox{height:61dvh;max-height:61dvh;gap:4px;padding-top:7px}
+ body #create #cCls .btn{min-height:38px;padding-block:6px}
+ body #create .creatorModes{margin-bottom:1px}
+ body #create .cstep{font-size:11px}
+}
+#cSpin{width:var(--preview-w);height:var(--preview-h);position:absolute;left:0;top:0;pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline-offset:-3px}
+#cSpin.dragging{cursor:grabbing}
+#cSpin:focus-visible{outline:2px solid #efb569}
+#create:not([data-edit=class]):not([data-edit=device]) #cRules,#cRules[hidden],#cLife[hidden]{display:none!important}
+#cRules{padding:9px 0 3px;border-top:1px solid #714a315c}
+#cRules .cRuleRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#cRules label{font-size:13px;font-weight:600;color:#f5d2ac}
+#cRules :is(select,button){min-height:37px;box-sizing:border-box;font:600 13px var(--font-body,system-ui);border-radius:8px;background:#1a110c;color:#ffe7c8;border:1px solid #93623b;cursor:pointer;padding:7px 8px;outline-offset:2px}
+#cRules select{color-scheme:dark;flex:1 1 124px;min-width:0}
+#cRules select:disabled{opacity:.82;cursor:default}
+#cLife{flex:none}
+#cLife span{color:#e79172;margin-right:2px}
+#cLife:hover{border-color:#f1b176}
+#cLife[aria-pressed=true]{color:#fff3dd;border-color:#ffc774;background:#803727;box-shadow:inset 0 0 12px #fb945229}
+#cLife[aria-pressed=true] span{color:#ffe0a2}
+#cRuleNote{font-size:12px;color:#dabfa6;margin-top:6px;line-height:1.32}
+#cRules:has(#cLife[aria-pressed=true]) #cRuleNote{color:#ffcb98}
+@media(max-width:430px),(max-height:545px){
+ #cRules{padding:4px 0 0}
+ #cRules .cRuleRow{gap:5px}
+ #cRules label{font-size:12px}
+ #cRules :is(select,button){padding-inline:6px;font-size:12px;min-height:37px}
+ #cRules select{flex-basis:108px}
+ #cRuleNote{margin-top:4px}
+}
+@media(max-width:360px),(max-height:520px) and (max-width:680px){
+ #cRules label{position:absolute;clip-path:inset(100%);height:1px;width:1px}
+}
