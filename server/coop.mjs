@@ -1,3 +1,4 @@
+import {health as seasonHealth} from './season-health.mjs';
 import {enterRaid} from './kingdom.mjs';
 import {WatchRoad} from './watch-road.mjs';
 import { createServer } from 'node:http';
@@ -28,6 +29,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
+  if (req.url === '/season/health') return seasonHealth(req,res);
   if (req.url === '/health') { res.writeHead(200).end(); return; }
   if (['/auto-all/redeem', '/auto-all/access', '/auto-all/checkout', '/auto-all/yookassa', '/auto-all/vk-payment'].includes(req.url) && req.method === 'POST') {
     const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
