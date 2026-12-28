@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 3.1.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 3.2.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 (function () {
 'use strict';
@@ -1732,6 +1732,7 @@ function pressureTick(g,dt,dist,safe){
     }
     for (i = 0; i < P.hills.length; i++) { h = P.hills[i]; dx = x - h.x; dz = z - h.z; d2 = dx * dx + dz * dz; if (d2 < h.s * 9) y += h.a * RELIEF.hill * Math.exp(-d2 / h.s); }
     for (i = 0; i < P.pools.length; i++) { h = P.pools[i]; dx = x - h.x; dz = z - h.z; d2 = dx * dx + dz * dz; if (d2 < h.s * 9) y -= h.a * RELIEF.pool * Math.exp(-d2 / h.s); }
+    if(P.trail)y=depthHeight(P.trail,x,z,y);
     for (i = 0; i < P.plats.length; i++) { h = P.plats[i]; dx = x - h.x; dz = z - h.z; d2 = dx * dx + dz * dz; if (d2 < h.r1 * h.r1) y += (h.y - y) * sstep(h.r1, h.r0, Math.sqrt(d2)); }
     if(P.isles&&P.depth===20){
       const inlet=sstep(6,12,-x)*(1-sstep(12,21,Math.abs(z-2)));
@@ -1782,7 +1783,12 @@ function pressureTick(g,dt,dist,safe){
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
   }
-  function roadDist(x, z) { var m = 1e9; for (var i = 0; i < P.roads.length; i++) { var d = segDist(x, z, P.roads[i][0], P.roads[i][1]); if (d < m) m = d; } return m; }
+  function roadDist(x, z) {
+    if(P.trail?.dist){
+      if(Math.abs(x)>HALF||Math.abs(z)>HALF)return 20;
+      return P.trail.dist[Math.round(2*(z+HALF))*P.trail.size+Math.round(2*(x+HALF))];
+    }
+    var m = 1e9; for (var i = 0; i < P.roads.length; i++) { var d = segDist(x, z, P.roads[i][0], P.roads[i][1]); if (d < m) m = d; } return m; }
   function nearDock(x, z) {
     var d = P.dock; if (!d) return false;
     return Math.abs((x - d.x0) * d.dz - (z - d.z0) * d.dx) < 2.6 && ((x - d.x0) * d.dx + (z - d.z0) * d.dz) > -3;
@@ -1790,6 +1796,8 @@ function pressureTick(g,dt,dist,safe){
   function nearAnyCamp(x, z, d) { for (var i = 0; i < P.sites.length; i++) if (Math.hypot(P.sites[i].x - x, P.sites[i].z - z) < d) return true; return false; }
   function reserveFree(x, z, gap, roadW) {
     if (Math.hypot(x - P.hub.x, z - P.hub.z) < 9) return false;
+    if(P.trail&&(roadDist(x,z)<2.55||Math.hypot(x-P.trail.place.x,z-P.trail.place.z)<7||
+      P.trail.sides.some(a=>Math.hypot(a.x-x,a.z-z)<3.6)))return false;
     if (P.mine && Math.hypot(x - P.mine.x, z - P.mine.z) < 8.5) return false;
     if (P.portal && Math.hypot(x - P.portal.x, z - P.portal.z) < 7.5) return false;
     if (P.altar && Math.hypot(x - P.altar.x, z - P.altar.z) < 10.5) return false;
@@ -2450,6 +2458,7 @@ function pressureTick(g,dt,dist,safe){
   }
   var meadowTiles;
   function terrainMaterial(mat, meadow) {
+    const depthRoad=!!P.trail;
     const shoreHue=P.outer?.id<=90 && P.b.kind==='island' && !ARENA_REQ ? P.outer.kind : -1;
     var villageRoad=P.b.kind==='island'&&(P.depth===1||!!P.outer)&&!ARENA_REQ;
     var sand=P.b.id==='desert',ice=P.b.id==='ice', hot=P.b.id==='lava';
@@ -2475,7 +2484,7 @@ function pressureTick(g,dt,dist,safe){
     mat.addEventListener('dispose',function(){disposed=true;});
     meadowTiles.then(function(tiles){
       if(disposed) return;
-      mat.customProgramCacheKey=function(){return 'land-v5-'+shoreHue+'-'+meadow+'-'+sand+'-'+villageRoad;};
+      mat.customProgramCacheKey=function(){return 'land-v6-'+depthRoad+'-'+shoreHue+'-'+meadow+'-'+sand+'-'+villageRoad;};
       mat.onBeforeCompile=function(shader){
         shader.uniforms.meadowGrass={value:meadow?tiles[0]:surfaceMap('strata')};
         shader.uniforms.landTone={value:new THREE.Vector3(gate,torment,ice?1:hot?-1:0)};
@@ -2504,6 +2513,7 @@ function pressureTick(g,dt,dist,safe){
           'diffuseColor.rgb+=max(landTone.z,0.)*vec3(.035,.065,.09)*smoothstep(.59,.9,rock);',
           'diffuseColor.rgb+=max(-landTone.z,0.)*vec3(.17,.032,.006)*(1.-smoothstep(.23,.42,rock));'
         ],[
+          depthRoad?'float brink=smoothstep(.03,.81,path)*vLand.x; float grit=dot(soil,vec3(.22,.62,.16)); vec3 trackColor=mix(vec3(.115,.058,.032),vec3(.39,.241,.124),clamp(grit*2.7,.0,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,trackColor,brink*.83);':'',
           'float scar=(1.-smoothstep(.28,.6,grass.r))*landTone.x;',
           'diffuseColor.rgb*=1.-.16*landTone.x-.10*landTone.y;',
           'diffuseColor.rgb+=vec3(.12,.019,.01)*scar+vec3(.049,.012,.042)*landTone.y*soil.r;'
@@ -2524,6 +2534,7 @@ function pressureTick(g,dt,dist,safe){
   function buildTerrain() {
     var b = P.b, pal = b.pal, seg = P.seg || (document.body.classList.contains('lite') ? 100 : isMobile ? 115 : 150);
     if(ARENA_REQ) seg=Math.min(seg,isMobile?80:94);
+    if(P.trail)seg=Math.max(seg,Math.ceil((HALF+14)*(isMobile?1.82:2.35)));
     var dunes=b.id==='desert'&&!P.world;
     var beach=b.kind==='island' && b.liquid && !P.world, rim=!P.world && !beach && (b.kind==="cave"||ARENA_REQ), radius=HALF+(dunes?26:beach?7:rim?14:0);
     var g = new THREE.PlaneGeometry(radius * 2, radius * 2, seg, seg);
@@ -6970,6 +6981,7 @@ function pressureTick(g,dt,dist,safe){
 
 
   function disposeLevel() {
+    P.trail?.stops.forEach(v=>v.tag.remove());
     tideClean();
     if(typeof resetGuard==='function')resetGuard();
     apMap=null;if(townPanel)leaveTownPanel();
@@ -6991,6 +7003,408 @@ function pressureTick(g,dt,dist,safe){
     camps = []; obstacles = []; pgrid = {};
     portal = null; altar = null; frontierCrystal = null; outpost = null; mineLight = null; mineGlows = []; flames = []; fireLight = null; winMat = winLight = lanternLight = lanternGlow = null; liquidMesh = liquidMat = null; motes = moteMat = null; hubLamps = [];
   }
+// Непредсказуемый мир. One seed per depth for the whole season, including mobile.
+// No map objects or enemies enter the save. A 3.1 hero keeps the map they loaded
+// until they leave it, including across page reloads.
+function depthPlan(d) {
+  if (GAME_MODE!=='deep'||voyageTeam||ARENA_REQ||isDragonDepth(d)||d<2||
+      (!recordRun()&&d<=24)||S.villageJournal?.oldLayout===d) return null;
+  const rng=mulberry(0x410a1d^Math.imul(d,0x45d9f3b));
+  // Shuffle each set without adjacent repeats at a set boundary.
+  const block=Math.floor((d-2)/8),slot=(d-2)%8;
+  const order=[0,1,2,3,4,5,6,7],shuffle=mulberry(871231+block);
+  for(let i=7;i>0;i--){const j=Math.floor(shuffle()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+  if(order[0]%2!==0){const j=order.findIndex(k=>!(k%2));[order[0],order[j]]=[order[j],order[0]]}
+  if(order[7]%2!==1){const j=order.findIndex(k=>k%2);[order[7],order[j]]=[order[j],order[7]]}
+  const rare=d>24&&Math.floor(mulberry(5187+Math.floor(d/64))()*57)+4===d%64;
+  // The graph uses 0 for the hearth, 1..n for camps, last for the altar.
+  // The crossings have fixed banks. All other junctions may move within their sectors.
+  const layouts=[
+    ['Теснина',33,[[0,.61],[-.50,.02],[.41,-.24],[-.23,-.68]],'01 12 23'],
+    ['Две тропы',45,[[0,.64],[-.53,.17],[.53,.06],[-.64,-.40],[.44,-.61],[-.12,-.66]],'01 02 13 24 35 45'],
+    ['Переправа',48,[[0,.67],[-.56,.33],[.56,.32],[0,-.31],[-.56,-.56],[.57,-.61]],'01 02 13 23 34 35 45'],
+    ['Долина ветров',61,[[0,.64],[-.34,.27],[.49,.20],[0,-.14],[-.7,-.14],[.68,-.34],[-.36,-.62],[.25,-.68]],'01 02 13 23 14 25 36 37 46 57 67'],
+    ['Кольцо руин',47,[[0,.66],[-.48,.24],[.56,.22],[-.62,-.36],[.61,-.37],[0,-.66],[0,-.06]],'01 02 13 24 35 45 56 26'],
+    ['Лисьи петли',53,[[0,.66],[.6,.24],[-.03,.15],[-.64,.15],[-.57,-.51],[0,-.4],[.59,-.60]],'01 12 23 34 45 56'],
+    ['Три заставы',37,[[0,.66],[0,.05],[-.63,-.26],[.59,-.36],[-.06,-.67]],'01 12 13 14'],
+    ['Разлом',64,[[0,.65],[.42,.34],[-.55,.29],[.43,-.29],[-.55,-.34],[.04,-.48],[.66,-.67],[-.38,-.72]],'01 02 13 24 35 45 36 47 57'],
+    ['Затерянная цитадель',59,[[0,.65],[-.48,.33],[.50,.30],[-.63,-.16],[.63,-.16],[-.32,-.61],[.32,-.62],[0,-.13]],'01 02 13 24 35 46 56 57 67 07']
+  ];
+  const k=rare?8:order[slot], [name,radius,sites,links]=layouts[k];
+  const half=radius+Math.floor(rng()*6),angle=(k===7?Math.floor(rng()*4)*2:Math.floor(rng()*8))*Math.PI/4;
+  const co=Math.cos(angle),si=Math.sin(angle),flip=rng()>.5?1:-1;
+  const at=(u,v)=>({x:flip*u*co-v*si,z:flip*u*si+v*co});
+  const nodes=sites.map(([x,z],i)=>at(x*half+(i?rng()*3-1.5:0),z*half+(i?rng()*3-1.5:0)));
+  const n=sites.length-2,goal=rare?'seals':['captains','seals','camps'][Math.floor(rng()*3)];
+  return {d,k,name,n,half,rare,goal,at,co,si,flip,nodes,links:links.split(' '),rng,
+    sides:[],bridges:[],paths:[],stops:[],targets:[],claimed:false,channel:k===2||k===7};
+}
+
+function layDepth(p){
+  const {rng,nodes,at,half,k}=p,base=nodes[0],height=Math.max(2.2,P.liqLevel+1.6);
+  p.height=height;
+  P.hub=base;P.sites=nodes.slice(1,-1);P.altar=nodes.at(-1);
+  P.mine=at(-12,base.z*p.co-base.x*p.si+2);
+  P.portal=at(10,base.z*p.co-base.x*p.si+1);
+  const pad=(v,r)=>{v.y=height;addPlat(v.x,v.z,height,r,r+4.5)};
+  pad(base,7);pad(P.mine,4);pad(P.portal,4);pad(P.altar,6.1);
+  P.sites.forEach(v=>pad(v,6.1));
+  function join(a,b,straight=false,branch=false){
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),steps=straight?1:Math.max(3,Math.ceil(len/3.6));
+    const bend=(rng()<.5?-1:1)*Math.min(7,len*(.1+rng()*.13));
+    const path=[a];
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,s=Math.sin(t*Math.PI)*bend*(.66+.48*Math.cos(t*Math.PI));
+      const v=i===steps?b:{x:a.x+dx*t-dz/len*s,z:a.z+dz*t+dx/len*s};
+      const edge=[path.at(-1),v];edge.branch=branch;
+      P.roads.push(edge);path.push(v);
+    }
+    p.paths.push(path);
+  }
+  join(base,P.mine,false,true);join(base,P.portal,false,true);
+  for(const key of p.links){
+    const a=nodes[+key[0]],b=nodes[+key[1]];
+    if(p.channel&&((k===2&&(key==='13'||key==='23'))||(k===7&&(key==='13'||key==='24')))){
+      const u=k===2?0:key==='13'?.43*half:-.55*half;
+      const near=at(u,6),far=at(u,-6);
+      join(a,near);
+      if(!p.bridges.some(v=>v.u===u)){
+        p.bridges.push({u,center:at(u,0)});join(near,far,true);join(far,b);
+      }
+    }else join(a,b);
+  }
+  // Place stops on short spurs, with space to approach them on foot.
+  const reserved=[...nodes,P.mine,P.portal];
+  function spur(origin){
+    let best,score=-Infinity;
+    for(let i=0;i<32;i++){
+      const a=i*2.39996+p.d,r=7.6+rng()*3.4;
+      const v={x:origin.x+Math.cos(a)*r,z:origin.z+Math.sin(a)*r};
+      const gap=Math.min(half-1-Math.max(Math.abs(v.x),Math.abs(v.z)),
+        ...reserved.map(o=>Math.hypot(o.x-v.x,o.z-v.z)),
+        p.channel?Math.abs(v.z*p.co-v.x*p.si)-4:100);
+      const value=gap+Math.min(4,roadDist(v.x,v.z))*.42;
+      if(value>score){best=v;score=value}
+    }
+    reserved.push(best);pad(best,2.7);join(origin,best,false,true);return best;
+  }
+  if(p.goal==='seals')p.sides=[spur(P.sites[0]),spur(P.sites.at(-1))];
+  p.place=spur(P.sites[Math.floor(rng()*p.n)]);
+  p.encounter=p.rare?'vault':['ruins','market','houses','cache'][Math.floor(rng()*4)];
+  // Stamp only the bounding rectangle of each segment into a half-unit distance field.
+  // Terrain, navigation and placement all read this same footprint.
+  const size=half*4+1,dist=new Float32Array(size*size).fill(20);
+  for(const edge of P.roads){
+    const [a,b]=edge;
+    const x0=Math.max(0,Math.floor((Math.min(a.x,b.x)+half-8)*2)),x1=Math.min(size-1,Math.ceil((Math.max(a.x,b.x)+half+8)*2));
+    const z0=Math.max(0,Math.floor((Math.min(a.z,b.z)+half-8)*2)),z1=Math.min(size-1,Math.ceil((Math.max(a.z,b.z)+half+8)*2));
+    for(let iz=z0;iz<=z1;iz++)for(let ix=x0;ix<=x1;ix++){
+      const idx=iz*size+ix;
+      dist[idx]=Math.min(dist[idx],segDist(ix*.5-half,iz*.5-half,a,b)+(edge.branch?.41:0));
+    }
+  }
+  p.dist=dist;p.size=size;
+}
+
+function depthHeight(p,x,z,y){
+  const rd=roadDist(x,z);
+  let delta=Math.abs(z*p.co-x*p.si);
+  if(p.channel){
+    const u=p.flip*(x*p.co+z*p.si),bend=p.k===2?Math.abs(u):Math.min(Math.abs(u-p.bridges[0].u),Math.abs(u-p.bridges[1].u));
+    const bank=sstep(3,12,bend);
+    delta=Math.abs(z*p.co-x*p.si+bank*(1.9*Math.sin(u*.19+p.d)+.65*Math.cos(u*.57)));
+    const gap=sstep(7,3.8,delta);
+    y+=(Math.min(-3,P.liqLevel>-50?P.liqLevel-4:-3)-y)*gap;
+  }else if(p.k===0||p.k===5){
+    y+=sstep(3,9,rd)*(6.1+Math.sin(x*.48)*Math.cos(z*.28)*1.3);
+  }else if(p.k===4){
+    y-=4.6*sstep(3,9,rd);
+  }else if(p.k===1||p.k===6){
+    y+=3.8*sstep(4,13,rd);
+  }else if(p.k===3||p.rare){
+    y+=1.75*Math.sin((x+p.d)*.16)*Math.cos(z*.14);
+  }
+  const span=p.channel&&delta<6?1.55:2.45;
+  return y+(p.height-y)*sstep(span+(p.channel&&delta<6?1.4:5),span,rd);
+}
+
+// Stops belong to the current worldRoot. Keep them out of the story interaction list.
+function depthStop(p,pt,label,act){
+  const tag=document.createElement('button');
+  tag.className='ctag tidePin';tag.type='button';tag.textContent=label;
+  tag.style.visibility='hidden';
+  const spot={x:pt.x,z:pt.z,y:H(pt.x,pt.z)+2.95,tag,act,isDepthStop:true};
+  tag.onclick=e=>{e.stopPropagation();if(canAct())walkTide(spot)};
+  $('floaters').append(tag);p.stops.push(spot);return spot;
+}
+function depthApproach(pt){
+  if(!P.trail?.stops.includes(pt)||pt.done){player.pending=player.dest=null;return}
+  player.dest={x:pt.x,z:pt.z};
+  if(Math.hypot(pt.x-player.x,pt.z-player.z)<3.15){
+    player.dest=player.pending=null;pt.act();
+  }
+}
+function depthGoal(p){
+  if(p.claimed)return 'Тайник открыт';
+  if(p.goal==='seals')return 'Зажги маяки · '+p.targets.filter(t=>t.done).length+'/2';
+  if(p.goal==='captains')return 'Победи дозорных · '+p.targets.filter(t=>t.dead).length+'/'+p.targets.length;
+  return 'Освободи лагеря · '+Math.min(LV.clearedN,2)+'/2';
+}
+function depthPrize(p){
+  if(!p||p!==P.trail||p.claimed||!LV||LV.arena||S.dead)return;
+  if(p.goal==='camps'?LV.clearedN<2:p.targets.length!==2||p.targets.some(t=>!t.done&&!t.dead))return;
+  p.claimed=true;
+  spawnChest(player.x+1.55,player.z+1,p.rare?3:p.d%4===0?2:1);
+  addRing(player.x,player.y+.2,player.z,0xffd878,4,.9);
+  toast('Испытание пройдено · сундук рядом с тобой','#ffdd8f');refreshQuest();
+}
+function depthMerchant(p){
+  function drink(){
+    if(P.trail!==p||p.sold||S.dead||S.gold<18||(S.hp>=S.maxHp&&S.mp>=S.maxMp))return;
+    p.sold=true;S.gold-=18;S.hp=Math.min(S.maxHp,S.hp+Math.ceil(S.maxHp*.55));S.mp=S.maxMp;
+    sfx('coin');refreshAll();saveGame();toast('Настой восстановил силы','#94edc2');
+  }
+  const no=p.sold?'На сегодня настой закончился.':S.hp>=S.maxHp&&S.mp>=S.maxMp?'Силы уже полны.':S.gold<18?'Нужно 18 золотых.':'';
+  const options=no?[]:[['Выпить · 18 зол.',drink]];
+  options.push(['Уйти',null,true]);
+  tale('Торговый привал · '+S.gold+' зол.','Травница Ива','Настой вернёт до 55% здоровья и всю ману. '+no,options);
+}
+function depthBridge(p,bridge){
+  const wood=0x653e2b,rope=0xae8051,g=tideRoot(bridge.center);
+  g.rotation.y=-Math.atan2(p.si,p.co);
+  for(let i=0;i<24;i++){
+    const board=plank(g,3.54+p.rng()*.16,.16,.486,[0xb17848,0x96603b,0x865232][i%3],0,.052,i*.5-5.75);
+    board.rotation.y=(p.rng()-.5)*.021;
+  }
+  for(const s of [-1,1]){
+    plank(g,.23,.26,12.3,wood,s*1.48,-.12,0);
+    for(let i=0;i<5;i++){
+      const z=3*i-6;
+      plank(g,.22,1.8,.22,wood,s*1.66,.35,z);
+      plank(g,.25,.13,.25,rope,s*1.66,1.04,z);
+      if(i===0||i===4){
+        shape(g,new THREE.OctahedronGeometry(.21),0xffc674,s*1.66,1.48,z,true);
+        beacon(g,0xff872c,s*1.66,1.48,z,1.55);
+      }
+      if(i<4)for(const k of [-1,1]){
+        plank(g,.066,.08,1.53,rope,s*1.66,.91,z+1.5+k*.75).rotation.x=-k*.19;
+      }
+    }
+  }
+  for(const s of [-1,1])for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=side*(2.25+i*.87),z=s*(5.34+p.rng()*1.7);
+      const rock=shape(g,new THREE.DodecahedronGeometry(.42+p.rng()*.56),i%2?0x645c54:0x857867,x,-.48,z);
+      rock.rotation.set(p.rng(),p.rng(),p.rng());rock.scale.y=.74+p.rng()*.72;
+    }
+    for(let i=0;i<12;i++){
+      shape(g,new THREE.CylinderGeometry(.036,.036,.021,6),0x43301e,side*1.41,.138,s*(.25+i*.5));
+    }
+  }
+  depthFinish(g);
+}
+function depthFinish(g){
+  for(const m of g.children){
+    if(!m.material?.isMeshStandardMaterial)continue;
+    const wood=m.geometry.type==='BoxGeometry'&&m.material.color.r>m.material.color.b*1.65;
+    m.material.map=surfaceMap(wood?'wood':'stone');
+    m.receiveShadow=true;
+  }
+  packPortWalls(g);
+}
+function depthLandmarks(p){
+  for(const bridge of p.bridges)depthBridge(p,bridge);
+  const stone=0x827974,cap=0xb3a38b,wood=0x573425,gold=0xd4a257;
+  function arch(g,x,z,broken){
+    for(const s of [-1,1]){
+      const n=broken&&s===1?2:5;
+      for(let j=0;j<n;j++){
+        const w=j===0||j===4?1.05:.79;
+        plank(g,w,.689,w,j===0||j===4?cap:stone,x+2*s,j*.7+.33,z).rotation.y=p.rng()*.07;
+      }
+    }
+    if(!broken){
+      for(let i=-5;i<=5;i++){
+        const a=i*Math.PI/11;
+        plank(g,.67,.73,.75,i?stone:gold,x+Math.sin(a)*2,3.5+Math.cos(a)*2,z).rotation.z=-a;
+      }
+      beacon(g,0xf5bd45,x,5.48,z+.44,1.25);
+    }
+  }
+  for(const pt of p.sides){
+    const g=tideRoot(pt);
+    for(let i=0;i<3;i++)shape(g,new THREE.CylinderGeometry(.99-.16*i,1.1-.16*i,.28,8),i===1?gold:stone,0,i*.28+.12,0);
+    for(const s of [-1,1])plank(g,.21,1.68,.22,cap,s*.67,1.44,0).rotation.z=s*.14;
+    const gem=shape(g,new THREE.OctahedronGeometry(.41),0xffba42,0,1.71,0,true);gem.scale.y=1.6;
+    const glow=beacon(g,0xffa331,0,1.7,0,3);
+    const stop=depthStop(p,pt,'Зажечь маяк',()=>{
+      if(stop.done)return;
+      stop.done=true;stop.tag.hidden=true;gem.material.color.setHex(0x9ffff6);glow.material.color.setHex(0x52eedd);
+      addRing(pt.x,g.position.y+.1,pt.z,0x8affeb,4,.75);
+      toast('Маяк зажжён','#a8fcea');depthPrize(p);refreshQuest();
+    });
+    p.targets.push(stop);
+  }
+  const v=p.place,g=tideRoot(v);
+  if(p.encounter==='market'||p.encounter==='houses'){
+    const tent=p.encounter==='market';
+    for(const s of [-1,1]){
+      for(const z of [-1.4,1.4])plank(g,.13,2.4,.13,wood,1.65*s,1.15,z);
+      plank(g,2.42,.15,3.6,tent?0x923835:0x54403e,s*.97,2.73,0).rotation.z=-s*.43;
+      for(let t=-1;t<=1;t++)plank(g,2.42,.08,.28,tent?0xe4c583:wood,s*.97,2.81,t).rotation.z=-s*.43;
+    }
+    plank(g,3.27,.85,.58,wood,0,.4,.87);
+    plank(g,3.52,.12,.74,0xac7945,0,.9,.87);
+    for(let i=0;i<5;i++)shape(g,new THREE.DodecahedronGeometry(.16),[0xefb53e,0x619354,0xabb679][i%3],i*.31-.54,1.1,.94);
+    const npc=new THREE.Group();g.add(npc);dressResident(npc,'guest','Рада');
+    beacon(g,0xff9644,1.4,1.87,1.47,1.7);
+    depthStop(p,v,'Травница Ива',()=>depthMerchant(p));
+    if(!tent)for(const s of [-1,1]){
+      const x=s*4,z=-2.7;
+      plank(g,3.45,3.1,3.2,0xb09770,x,1.05,z);
+      for(const j of [-1,1]){
+        plank(g,2.56,.23,4.1,0x783c2b,x+j,3.18,z).rotation.z=-j*.59;
+        plank(g,.16,3.1,.19,wood,x+j*1.6,1.05,z+1.61);
+        plank(g,.48,.73,.12,0xffbf54,x+j*.97,1.5,z+1.62);
+      }
+      plank(g,.89,2,.14,wood,x,.92,z+1.63);
+      plank(g,.56,1.8,.58,stone,x+.99,3.61,z-.7);
+    }
+  }else{
+    arch(g,0,-1,p.encounter==='ruins');
+    spawnChest(v.x,v.z,p.rare?2:0);
+    if(p.rare){
+      for(const side of [-1,1]){
+        const x=side*4;
+        for(let i=0;i<11;i++){
+          const wall=shape(g,new THREE.CylinderGeometry(1.11,1.14,.704,8),i%2?stone:0x96897d,x,i*.7-.49,-2.5);
+          wall.rotation.y=Math.PI/8;
+        }
+        for(const y of [.5,3.1,6.45,6.87])shape(g,new THREE.CylinderGeometry(1.32,1.23,.26,8),cap,x,y,-2.5);
+        for(let i=0;i<3;i++)shape(g,new THREE.ConeGeometry(1.67-i*.39,3.1-i*.64,8),i%2?0x364b69:0x243650,x,8.25+i*.69,-2.5);
+        plank(g,.88,2.38,.12,0x9b2829,x,4.92,-1.38);
+        plank(g,1.22,.11,.14,gold,x,6.13,-1.31);
+        plank(g,.38,.38,.15,gold,x,5.25,-1.29).rotation.z=Math.PI/4;
+        for(const h of [1.32,2.35]){
+          plank(g,.42,.78,.08,0x2d2624,x,h,-1.38);
+          shape(g,new THREE.BoxGeometry(.21,.59,.08),0xffbd66,x,h,-1.31,true);
+          beacon(g,0xff8826,x,h,-1.17,1.44);
+        }
+      }
+    }
+  }
+  depthFinish(g);
+  if(p.k===4||p.rare){
+    for(const v of P.sites){
+      const a=tideRoot(v);a.rotation.y=p.rng()*6.28;arch(a,0,-4,!p.rare);depthFinish(a);
+    }
+  }
+}
+
+// Keep patrols tied to their own camp so that kills, XP and cleared counts
+// still use the standard combat rules. Leave the safe zone around the fire.
+function depthFormation(p,c){
+  const site=P.sites[c.idx],routes=p.paths.filter(r=>r[0]===site||r.at(-1)===site);
+  const route=routes[Math.floor(p.rng()*routes.length)];
+  const path=route[0]===site?route:route.slice().reverse();
+  const angle=Math.atan2(path[1].z-c.z,path[1].x-c.x);
+  const mode=(p.d+c.idx+Math.floor(p.rng()*3))%3;
+  const slots=[],patrol=[];
+  for(let i=1;i<path.length;i++){
+    const v=path[i];
+    if(Math.hypot(v.x-FIRE.x,v.z-FIRE.z)<15||Math.hypot(v.x-c.x,v.z-c.z)>20)break;
+    if(canStand(v.x,v.z)&&!obsBlocked(v.x,v.z,.68))patrol.push(v);
+  }
+  for(let j=0;j<c.total;j++){
+    let point=null,best=-1;
+    for(let i=0;i<32;i++){
+      const a=angle+(i>=14?p.rng()*6.28:mode===0?(p.rng()-.5)*2.5:
+        mode===1?(j%2?-1:1)*(1.05+p.rng()*.95):j*2.4+p.rng()*.5);
+      const r=2.1+p.rng()*3.7,x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;
+      if(Math.hypot(x-FIRE.x,z-FIRE.z)<14||!canStand(x,z)||obsBlocked(x,z,.61))continue;
+      const gap=Math.min(3,...slots.map(o=>Math.hypot(x-o.x,z-o.z)));
+      if(gap>best){best=gap;point={x,z}}
+      if(gap>1.75)break;
+    }
+    slots.push(point||site);
+  }
+  return {slots,mode,patrol};
+}
+function depthGuard(p,c,g,j,formation){
+  if(j===0&&p.goal==='captains'&&(c.idx===0||c.idx===p.n-1)){
+    p.targets.push(g);g.name='Дозорный · '+g.name;
+    const crest=shape(g.mesh,new THREE.OctahedronGeometry(.15),0xffce68,0,2.52,0,true);
+    crest.scale.y=1.6;
+  }
+  if(g.hunt||g.elite)return;
+  if((j===1||j===2||j===3&&c.idx%2)&&formation.patrol.length>=2){
+    g.watchRoute=[{x:g.x,z:g.z},...formation.patrol];
+    g.trailIndex=0;g.trailStep=1;g.wt=0;
+  }else if(formation.mode===1&&j>=3){
+    g.ambush=true;g.aggro=Math.min(g.aggro,5.75);
+  }
+}
+function depthPatrol(g){
+  const i=g.trailIndex;
+  if(i===g.watchRoute.length-1)g.trailStep=-1;
+  if(i===0)g.trailStep=1;
+  g.trailIndex+=g.trailStep;
+  return g.watchRoute[g.trailIndex];
+}
+
+// Draw a relief print from the actual height field, once per level on first open.
+function depthPrint(p){
+  if(p.print)return p.print;
+  const c=document.createElement('canvas'),n=320,step=HALF*2/n;
+  c.width=c.height=n;
+  const ctx=c.getContext('2d'),im=ctx.createImageData(n,n),ink=im.data,rng=mulberry(279+p.d);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=(i+.5)*step-HALF,z=(j+.5)*step-HALF,k=(i+j*n)*4;
+    const h=hAt0(x,z),west=hAt0(x-.6,z),north=hAt0(x,z-.6);
+    const slope=clamp(23*(h*2-west-north),-26,32);
+    const contour=Math.floor(h*1.6)!==Math.floor((west+north)*.8)?-10:0;
+    const sea=h<P.liqLevel+.2||p.channel&&h<-.7;
+    const shade=slope+contour+rng()*7-23*Math.pow(Math.max(Math.abs(x),Math.abs(z))/HALF,7);
+    const sand=sea?0:Math.min(1,Math.max(0,h-2.6)*.3);
+    ink[k]=(sea?17:39+49*sand)+shade;
+    ink[k+1]=(sea?56:69+13*sand)+shade;
+    ink[k+2]=(sea?76:60+4*sand)+shade;ink[k+3]=255;
+  }
+  ctx.putImageData(im,0,0);
+  return p.print=c.toDataURL();
+}
+
+function depthMap(p){
+  if(S.dead||transitioning||p!==P.trail)return;
+  const f=v=>v.toFixed(2),r=p.half+2;
+  const pin=(v,fill,size=2)=>'<circle cx="'+f(v.x)+'" cy="'+f(v.z)+'" r="'+f(size*r/55)+'" fill="'+fill+'" stroke="#171415" stroke-width=".62"/>';
+  const road=(a,b,color,width)=>'<path d="M'+f(a.x)+' '+f(a.z)+'L'+f(b.x)+' '+f(b.z)+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round"/>';
+  let svg='<svg aria-label="Схема дорог" role="img" viewBox="-'+r+' -'+r+' '+2*r+' '+2*r+'" style="display:block;width:100%;height:min(37vh,320px);margin:8px auto">';
+  svg+='<rect x="-'+r+'" y="-'+r+'" width="'+r*2+'" height="'+r*2+'" rx="2" fill="#171c1d" stroke="#997949" stroke-width=".55"/>';
+  svg+='<image x="-'+HALF+'" y="-'+HALF+'" width="'+HALF*2+'" height="'+HALF*2+'" href="'+depthPrint(p)+'"/>';
+  svg+='<g transform="translate('+r*.78+' '+(-r*.76)+') scale('+r/55+')" fill="#eacb8c" stroke="#352920" stroke-width=".5"><circle r="5.6" fill="none" stroke="#d8ba83"/><path d="M0 -9L2 -2 8 0 2 2 0 9 -2 2 -8 0 -2 -2Z"/><path d="M0 0V9L-2 2 -8 0Z" fill="#ad8153"/></g>';
+  for(const [color,width] of [['#352518',2.2],['#efc378',1.03]])for(const [a,b] of P.roads)svg+=road(a,b,color,width*r/55);
+  for(const {u} of p.bridges)svg+=road(p.at(u,-6),p.at(u,6),'#fbe1ad',2.52);
+  for(const c of camps)svg+=pin(c,c.cleared?'#9ac37b':'#e65b47',2.4);
+  svg+=pin(P.portal,'#c3a5ff')+pin(P.altar,'#ffb531',2.8)+pin(P.hub,'#f0893d')+pin(p.place,'#aad786');
+  for(const t of p.targets)if(!t.done&&!t.dead)svg+=pin(t,'#6dffff',1.89);
+  svg+=pin(player,'#fff',2.16)+'<circle cx="'+f(player.x)+'" cy="'+f(player.z)+'" r="'+r*.064+'" fill="none" stroke="#fff" stroke-width=".45"/></svg>';
+  const pending=p.targets.find(t=>!t.done&&!t.dead);
+  const actions=[];
+  if(pending&&!p.claimed)actions.push([p.goal==='seals'?'К маяку':'К дозорному',()=>{
+    if(pending.isDepthStop)walkTide(pending);
+    else if(!pending.dead)player.target=pending;
+  }]);
+  if(LV.cleared)actions.push(['К порталу',()=>walkTide(portal)]);
+  else if(!LV.bossSpawned)actions.push(['К алтарю',()=>walkTide(altar)]);
+  const trader=p.stops.find(s=>s!==pending&&!p.targets.includes(s));
+  if(trader&&!p.sold)actions.push(['К травнице',()=>walkTide(trader),true]);
+  actions.push([recordRun()?'Мои рекорды':'Сюжет',openQuestGuide,true]);
+  const note=p.claimed?'Награда получена.':'За дополнительную цель ты получишь сундук. Можно сразу идти к алтарю.';
+  tale('Глубина '+p.d+' · '+p.name,depthGoal(p),
+    svg+'<div style="font-size:.87em;display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;color:#efdab8"><span style="color:white">● Ты</span><span style="color:#ffb531">● Алтарь</span><span style="color:#c3a5ff">● Портал</span><span style="color:#fc9280">● Лагерь</span><span style="color:#aad786">● '+(trader?'Травница':'Тайник')+'</span>'+(pending?'<span style="color:#6dffff">● Цель</span>':'')+'</div><p>'+note+'</p>',actions);
+}
+
   function genLevel(depth) {
     disposeLevel();
     var crystalIndex=crystalIndexAtDepth(depth), crystalStage=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex]:null, crystalMission=!!crystalStage&&crystalGateOpen(crystalIndex)&&!crystalFound(crystalIndex), castleScene=S.prologueStage>=3 && S.prologueStage<=5 && depth===2, frontierMission=crystalMission, completedStoryRegion=(crystalIndex>=0&&crystalFound(crystalIndex))||(depth===4&&S.firstOutpost)||(depth===15&&S.chapter2Stage>=2)||(depth===17&&S.chapter2Stage>=4), outpostMission=S.firstCrystal && !S.firstOutpost && depth===4, chapterRegion=S.barrierActivated&&(depth===15||depth===17), baseBiome=BIOMES[0], levelBiome=biomeFor(depth);
@@ -7021,6 +7435,12 @@ function pressureTick(g,dt,dist,safe){
     var n = (castleScene || completedStoryRegion) ? 0 : (largeCoastalRegion ? (isMobile&&!voyageTeam ? 6 : 7) : GAME_MODE !== 'travel' && !ARENA_REQ && !isDragonDepth(depth) ? 5 : (depth === 1 ? 1 : Math.min(isMobile ? 5 : 7, depth))), mobTotal = (castleScene || completedStoryRegion) ? 0 : (depth === 1 ? 12 + Math.floor(rand() * 5) : Math.min(46, 8 + n * 4 + Math.floor(rand() * 8))); 
     if(shore&&!completedStoryRegion){n=3;mobTotal=12;}
     if(isles&&!completedStoryRegion){n=depth===21?2:3;mobTotal=n*4;}
+    const trail=!(castleScene||frontierMission||outpostMission||chapterRegion||completedStoryRegion||shore||isles||outer)&&depthPlan(depth);
+    if(trail){
+      HALF=trail.half;n=trail.n;
+      mobTotal=Math.min(46,8+n*4+Math.floor(trail.rng()*6));
+      b=Object.assign({},b,{title:trail.name+' · '+b.title.split(' · ')[0]});
+    }
     var totals = []; for (i = 0; i < n; i++) totals.push(Math.floor(mobTotal / n) + (i < mobTotal % n ? 1 : 0));
     P = { totals: totals, mobTotal: mobTotal, b: b, depth: depth, castle: castleScene, frontierMission: frontierMission, largeRegion: largeCoastalRegion, crystalIndex: crystalIndex, outpostMission: outpostMission, nx: rand() * 100, nz: rand() * 100, hills: [], pools: [], plats: [], roads: [], sites: [], hub: { x: 0, z: 0 }, mine: null, portal: null, dock: null, walkMin: -9, liqLevel: -99, reach: null };
     P.battle=castleScene?null:battleFor(depth);
@@ -7037,7 +7457,8 @@ function pressureTick(g,dt,dist,safe){
     }
     if (b.liquid && b.liquid.pools) for (i = 0; i < b.liquid.pools; i++) P.pools.push({ x: randIn(HALF * 0.6), z: randIn(HALF * 0.6), a: 3.2 + rand() * 1.6, s: 90 + rand() * 150 });
     /* бассейны не должны накрывать лагерь: уберём те, что слишком близко к центру карты, после выбора лагеря */
-    chooseSites(n);
+    if(trail){P.trail=trail;layDepth(trail)}
+    else chooseSites(n);
     if(P.largeRegion){const coast={x:15,z:-24},ridge={x:-14,z:11};P.roads.push([P.hub,coast],[coast,{x:22,z:-46}],[P.hub,ridge],[ridge,{x:-21,z:20}],[{x:-21,z:20},P.altar],[P.hub,P.altar]);}
     if(shore&&depth===18){
       addPlat(21,11,1.42,5,9);addPlat(25,5,1.79,3.8,7);addPlat(27,18,1.6,4.2,8);
@@ -7047,6 +7468,7 @@ function pressureTick(g,dt,dist,safe){
     if(castleScene)P.roads.push([{x:P.hub.x,z:P.hub.z+27},{x:P.hub.x,z:P.hub.z+9}]);
     buildHeightGrid();
     if (ARENA_REQ) { var hm = 0; for (i = 0; i < HG.length; i++) hm += HG[i]; hm /= HG.length; for (i = 0; i < HG.length; i++) HG[i] = hm + (HG[i] - hm) * 0.25; }
+    if(trail)P.reach=reachInfo();
     worldRoot = new THREE.Group(); scene.add(worldRoot);
     buildTerrain(); buildLiquid();
     buildHub(); buildMine(); buildCamps(n); buildPortal(); if(!castleScene && !completedStoryRegion) buildAltar(); if(frontierMission) buildFrontierCrystal();  if(outpostMission) buildOutpost(); if(!castleScene) buildPets();
@@ -7061,7 +7483,7 @@ function pressureTick(g,dt,dist,safe){
     if(!castleScene){
       buildCover();
       if(worldRoot.userData.coastTick)vergeFlowers();
-      if(b.cover.kind==='grass'){addForestFloor();if(!ARENA_REQ)roadsideDetails();}
+      if(b.cover.kind==='grass'){addForestFloor();if(!ARENA_REQ)roadsideDetails();}else if(trail)roadsideDetails();
     }
     buildMotes();
     clouds.visible = b.kind === 'island'&&!worldRoot.userData.coastTick; stars.visible = b.kind === 'island';
@@ -8328,7 +8750,7 @@ function openHall(latest){
     var previewStore=window.dawnProfile?.storeRun;
     saveDirty = false; if (pendingRebirth || (window.__noSave&&!previewStore) || !saveReady) return;
     try {
-      var d = { qi:S.qi,villageJournal:S.villageJournal, expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petCloak:S.petCloak, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, appearance: S.appearance, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
+      var d = { worldLayout:32,qi:S.qi,villageJournal:S.villageJournal, expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petCloak:S.petCloak, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, appearance: S.appearance, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
       d.unranked = unranked(S);
       d.rankBest = heroRecord();
       var previousRaw = newestProgress(SAVE_KEY), previous = null;
@@ -8415,6 +8837,7 @@ function openHall(latest){
         S.mp=Math.min(S.maxMp,oath().mp??S.maxMp);
         if(!oath().story)d.depth=Math.min(d.depth,oath().cleared+1);
       }
+      if(!s.worldLayout&&d.depth>1)S.villageJournal.oldLayout=d.depth|0;
       saveReady = true; return Math.max(1, Math.min(100000, d.depth | 0));
     } catch (e) { return 1; }
   }
@@ -9765,6 +10188,10 @@ function packDialog(changed=false){
       goal=(oath()?'Одна жизнь · ':'')+recordGoal();
       updateHudText($('qmini'),'Глубина '+LV.depth+' · рекорд '+(S.rankBest?.cleared||0));
     }
+    if(P.trail&&!LV.arena){
+      goal=(oath()?'Одна жизнь · ':'')+(LV.cleared?'К порталу':LV.bossSpawned?'Победи босса':'К алтарю')+' · Схема';
+      updateHudText($('qmini'),depthGoal(P.trail));
+    }
     updateHudText($('nextSlot'),goal);
   }
   function refreshAll() { refreshQuest(); renderOpen(); }
@@ -10174,6 +10601,7 @@ function packDialog(changed=false){
       if (ashow) { altarTag.textContent = 'Алтарь: призвать босса'; altarTag.style.color = '#ff9a6a'; placeTag(altarTag, altar.x, altar.y + 4.2, altar.z, 60); } else altarTag.style.visibility = 'hidden';
     }
     paintTide();
+    if(P.trail)for(const pt of P.trail.stops)if(!pt.done)placeTag(pt.tag,pt.x,pt.y,pt.z,30);
     regionFinds.forEach(function(f){if(!S.grayFinds[f.index]&&f.g.visible)placeTag(f.tag,f.x,f.y+1.6,f.z,48);else if(f.tag)f.tag.style.visibility="hidden";}); if (frontierCrystal && frontierCrystal.tag && frontierCrystal.revealed && !frontierCrystal.collected) placeTag(frontierCrystal.tag,frontierCrystal.x,frontierCrystal.y+3.4,frontierCrystal.z,65);
     else if(frontierCrystal && frontierCrystal.tag) frontierCrystal.tag.style.visibility='hidden';
     if (outpost && outpost.tag && outpost.revealed && !outpost.claimed) placeTag(outpost.tag,outpost.x,outpost.y+5.1,outpost.z,65);
@@ -13343,7 +13771,8 @@ function packDialog(changed=false){
     function push(i, f) { open.push([f, i]); var c = open.length - 1; while (c > 0) { var p = (c - 1) >> 1; if (open[p][0] <= open[c][0]) break; var t = open[p]; open[p] = open[c]; open[c] = t; c = p; } }
     function pop() { var top = open[0], last = open.pop(); if (open.length) { open[0] = last; var c = 0; for (;;) { var l = c * 2 + 1, r = l + 1, m = c; if (l < open.length && open[l][0] < open[m][0]) m = l; if (r < open.length && open[r][0] < open[m][0]) m = r; if (m === c) break; var t = open[m]; open[m] = open[c]; open[c] = t; c = m; } } return top[1]; }
     gs[s] = 0; push(s, hf(s)); var found = false, it = 0;
-    while (open.length && it++ < 9000) {
+    const budget=P.trail?n*n*2:9000;
+    while (open.length && it++ < budget) {
       var cur = pop(); if (closed[cur]) continue; closed[cur] = 1;
       if (cur === g) { found = true; break; }
       var cx = cur % n, cz = (cur - cx) / n;
@@ -13581,8 +14010,10 @@ function packDialog(changed=false){
     if (isDragonDepth(LV.depth)) { spawned = 0; spawnDragon(); return; }
     camps.forEach(function (c) {
       makeHut(c);
+      const formation=P.trail?depthFormation(P.trail,c):null;
       for (var k = 0; k < c.total; k++) {
         var a = k / c.total * 6.283 + c.idx, rr = 2.6 + c.total * 0.12, gx = c.x + Math.cos(a) * rr, gz = c.z + Math.sin(a) * rr;
+        if(formation){gx=formation.slots[k].x;gz=formation.slots[k].z}
         if (!canStand(gx, gz)) { gx = c.x; gz = c.z; }
         var role=pickType(c);
     const pack=huntRole(c,k);if(pack)role=pack.model;
@@ -13609,6 +14040,7 @@ function packDialog(changed=false){
         if (k === 0 && LV.depth >= 2 && !mg.elite) { mkElite(mg); mg.campElite = true; }
         else if (k === 0 && mg.elite) mg.campElite = true;
         if(pack)joinHunt(mg,c,pack);
+        if(formation)depthGuard(P.trail,c,mg,k,formation);
       }
     });
     spawnTreasureGoblin();
@@ -14089,6 +14521,7 @@ function confirmAutoBoss(atAltar){
       if (Math.hypot(x - FIRE.x, z - FIRE.z) < 12 || P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<3) continue;
       var ok = true; drops.forEach(function (q) { if (q.chest && Math.hypot(q.x - x, q.z - z) < 14) ok = false; }); if (!ok) continue;
       if (navNearest && nav && !navOk(x, z)) continue;
+      if(P.trail&&(!reachable(P.reach,x,z)||roadDist(x,z)>6.5||Math.hypot(P.trail.place.x-x,P.trail.place.z-z)<5))continue;
       if(!lootStand(x,z,1.12,true)||!lootStand(x,z,.81,true))continue;
       spawnChest(x,z,fieldChestRank());placed++;
     }
@@ -14319,7 +14752,7 @@ function confirmAutoBoss(atAltar){
     if (g.lvlBoss) { if (S.slotMax < 40) spawnDrop(g.x, g.z, skillSlotBook()); spawnDrop(g.x, g.z, bagUpItem()); spawnDrop(g.x, g.z, skMakeBook(LV.depth, 4)); spawnDrop(g.x, g.z, skMakeBook(LV.depth, 2)); levelCleared(); }
     if (g.campElite) { spawnGoldDrop(g.x, g.z, (4 + 1.2 * g.lvl + LV.depth * 3) * 6); dropItem(g, luck + 3, 0.1); dropItem(g, luck + 3, 0.3); if (Math.random() < 0.5) spawnDrop(g.x, g.z, skMakeBook(LV.depth, 2)); if (Math.random() < 0.6) buffBook(undefined, 1); toast('★ Элита поселения повержена!', '#ffd36a'); }
     if (g.dragon) { dragonReward(g); try { artFromDragon(g, g.firstKill); } catch (ea) {} }
-    checkCamp(g); refreshQuest();
+    checkCamp(g); if(P.trail)depthPrize(P.trail); refreshQuest();
   }
   function damagePlayer(raw, lvl, pierce, magic, cause, dragonCast) {
     if (S.grace > 0) return;
@@ -24900,7 +25333,7 @@ function abandonShoreFight(){
         if(pdr!==wild[0])player.pending=player.dest=null;
         else if(wildGroup().length){player.pending=player.dest=null;tameStart()}
         else if(!player.dest||Math.hypot(pdr.x-player.dest.x,pdr.z-player.dest.z)>.65)player.dest={x:pdr.x,z:pdr.z};
-      }else if(pdr.isTide){approachSpot(pdr)}else if (pdr.isRegionFind) { if (S.grayFinds[pdr.index]) { player.pending=null; player.dest=null; } else if (Math.hypot(pdr.x-player.x,pdr.z-player.z)<2.5) collectRegionFind(pdr); else player.dest={x:pdr.x,z:pdr.z}; } else if (pdr.isAltar) {
+      }else if(pdr.isDepthStop){depthApproach(pdr)}else if(pdr.isTide){approachSpot(pdr)}else if (pdr.isRegionFind) { if (S.grayFinds[pdr.index]) { player.pending=null; player.dest=null; } else if (Math.hypot(pdr.x-player.x,pdr.z-player.z)<2.5) collectRegionFind(pdr); else player.dest={x:pdr.x,z:pdr.z}; } else if (pdr.isAltar) {
         if (Math.hypot(pdr.x - player.x, pdr.z - player.z) < 3.0) { player.pending = null; player.dest = null; useAltar(); } else player.dest = { x: pdr.x, z: pdr.z };
       } else if (pdr.isOutpost && pdr === outpost) {
         if (!pdr.revealed || !LV.cleared) { player.pending = null; player.dest = null; }
@@ -25182,11 +25615,12 @@ function abandonShoreFight(){
         }
       } else if (g.state === 'idle') {
         if (!S.dead && !safe && dp < g.aggro*(worldRoot?.userData.life?.visibility||1)) g.state = 'chase';
+        else if(g.ambush){g.moving=false}
         else if(g.watchRoute){
           g.wt-=dt;
           if(g.wt<=0||Math.hypot(g.wx-g.x,g.wz-g.z)<.5){
             g.outbound=!g.outbound;
-            var point=g.watchRoute[g.outbound?g.watchRoute.length-1:0];
+            var point=g.trailStep?depthPatrol(g):g.watchRoute[g.outbound?g.watchRoute.length-1:0];
             g.wx=point.x;g.wz=point.z;g.wt=10;
           }
           moveG(g,g.wx,g.wz,g.speed*.48,dt);
@@ -25701,6 +26135,7 @@ function tidePrize(){
     $('hint').style.visibility='';
     if(villagePrologue){arrangeResidents();villageLife();forestMeeting();}
     tideStage();if(P.largeRegion)buildFrontierFinds();
+    if(P.trail)depthLandmarks(P.trail);
     if(tide.scene)$('hint').classList.add('gone');
     installRoadEvent();
     if(P.newCoast)installCoast();
@@ -25724,6 +26159,12 @@ function tidePrize(){
     $('b-quests').title=$('hudGoal').title;
     $('b-quests').setAttribute('aria-label',$('hudGoal').title);
     recordHeader();
+    if(P.trail){
+      if(S.villageJournal?.oldLayout!==undefined)delete S.villageJournal.oldLayout;
+      $('hudGoal').title='Схема дорог · '+P.trail.name;
+      $('hudGoal').setAttribute('aria-controls','tidePanel');
+      $('lcSub').textContent=depthGoal(P.trail)+' · за сундук. К боссу можно идти сразу.';
+    }
     cardEl.classList.add('on'); clearTimeout(cardTimer); cardTimer = setTimeout(function () { cardEl.classList.remove('on'); }, 3800);
     Music.forDepth(depth,castleScene);
     S.hp = Math.max(S.hp, S.maxHp * 0.5); homeCd = 0;
@@ -27989,7 +28430,7 @@ function giftTrack(o,g){
   $('mCampaign').addEventListener('click',function(){menuEl.hidden=true;S.paused=prePause;openCampaignMap();});
   var questGuideEl=$('questGuide'), questGuidePrevPause=false, questGuideDest=0;
   function toggleQuestGuide(){if(questGuideEl.hidden)openQuestGuide();else closeQuestGuide();}
-  $('hudGoal').addEventListener('click',toggleQuestGuide);
+  $('hudGoal').addEventListener('click',()=>P.trail?depthMap(P.trail):toggleQuestGuide());
   function closeQuestGuide(){questGuideEl.hidden=true;S.paused=questGuidePrevPause;}
   function openQuestGuide(){
     if(!LV||S.dead)return;
@@ -28680,7 +29121,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '3.1.0';
+   var VERSION = '3.2.0';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -28697,6 +29138,7 @@ function giftTrack(o,g){
     toast('Атлас рядом со сбором добычи'+(KB.atlas?' · '+kbName(KB.atlas):''), '#ffdc91');
   });
   var LOG = [
+["3.2.0 · Непредсказуемый мир","Глубины",["В «Сразу в бой» со второй глубины, а с Мирой после 24-й ищи новые дороги, переправы и привалы.","Нажми на цель слева вверху, чтобы увидеть схему дорог. Маяки, дозорные и лагеря дают дополнительный сундук. К боссу можно идти сразу.","При продолжении старой игры текущая карта остаётся прежней до перехода."]],
 ["3.1.0 · Первый рассвет","Сезон 1",["У «Одной жизни» теперь два рейтинга. Сюжет с Мирой и быстрый старт учитываются отдельно.","В новый сюжетный зачёт попадают только новые герои. Создай героя в свободной ячейке, включи «Одну жизнь» и выбери «Сюжет с Мирой». Старое прохождение можно продолжить вне зачёта.","Герои версии 1.5.4 доступны в «Классике»."]],
 ["3.0.9 · Крылья архипелага", "Архив разработки", ["Три облика за прохождение испытания маяков. Оперение, перепонки и движение крыльев при беге."]],
 ["3.0.8 · Цена риска", "Архив разработки", ["Одна жизнь с Мирой или за рекордом. Бонусы за риск.", "Настройки переплавки Ци и общение на локальном сервере."]],
@@ -30059,7 +30501,7 @@ const socialChat=(function(){
     if(!Number.isSafeInteger(d)||d<1||d>100000)return null;
     const row=stats();
     row.depth=d;row.mode=mode;row.id=best.seasonId;
-    row.own=ownH(row.id);row.ver='3.1.0';row['золото']=Math.max(0,Math.floor(+S.gold||0));
+    row.own=ownH(row.id);row.ver=window.GAME_VERSION;row['золото']=Math.max(0,Math.floor(+S.gold||0));
     return row
   }
   function send(force){
