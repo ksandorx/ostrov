@@ -19,8 +19,6 @@
 #seasonModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px;flex-shrink:0}
 #seasonModes button{min-width:0;min-height:42px;padding:5px 3px;white-space:pre-line;line-height:1.2;text-wrap:balance}
 #menu #menuBox #mRank{display:block!important}
-#rankBox #rankCbox #joinStoryRank{flex-shrink:0;margin:0 0 8px;white-space:normal;min-height:38px}
-#rankBox #rankCbox #joinStoryRank[hidden]{display:none}
 #rankBox #rankCbox #rankTitle{font-size:clamp(16px,4.6vw,24px)}
 @media(max-width:520px){#seasonModes button{font-size:12px}#seasonModes{gap:4px}}
 #seasonModes button[aria-pressed=true]{background:#e8a465;color:#291300}
@@ -36,7 +34,7 @@
 @media(max-height:500px){
 #rankBox #rankCbox #rankTabs{display:flex;flex-flow:row nowrap;overflow:auto;gap:4px;flex-shrink:0}
 #rankBox #rankCbox #rankTabs button{flex:0 0 auto;min-height:32px}
-#rankBox #rankCbox:has(#joinStoryRank[hidden]) .seasonRule{display:none}
+#rankBox #rankCbox .seasonRule:not(.previousRun){display:none}
 #rankBox #rankCbox #rankTitle,#rankBox #rankCbox #seasonModes{margin-bottom:4px}
 #rankBox #rankCbox #seasonModes button{min-height:32px;font-size:12px}
 #rankBox #rankCbox #rankList{min-height:60px}

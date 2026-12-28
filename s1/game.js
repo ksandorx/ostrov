@@ -7590,7 +7590,8 @@ function holdLine(raw){
 const HALL_KEY='island-hall-v1';
 let fallenSession=null;
 function oath(){return S.villageJournal?.oneLife}
-// Old story saves recorded consecutive victories only. Never count an unlocked destination.
+// The previous s1-story table allowed mid-run enrollment. Only a new run gets this marker.
+const STORY_BOARD='s1-mira';
 function storyBestDepth(){
   const life=oath();
   const valid=d=>Number.isSafeInteger(d)&&d>0&&d<=100000?d:0;
@@ -7631,7 +7632,7 @@ function lifeBook(){
   const options=[['Продолжить бой']];
   if(!oath().story&&altar&&!altar.used&&!LV.bossSpawned&&!LV.arena)options.push(['К алтарю',()=>walkTide(altar),true]);
   options.push(['Зал павших',()=>openHall(),true]);
-  tale('Одна жизнь · глубина '+LV.depth,'Путь героя','<div class="recordRows">'+stats.map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('')+'</div>'+(unranked(S)?'Тестовый герой · без рейтинга. ':oath().story?(oath().storyRank?'Рейтинг сюжета · победи босса, чтобы засчитать глубину. ':'Вступить в рейтинг можно через «Меню» → «Помощь» → «Рейтинг сезона». '):'Победи босса, чтобы засчитать глубину. ')+riskNote,options);
+  tale('Одна жизнь · глубина '+LV.depth,'Путь героя','<div class="recordRows">'+stats.map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('')+'</div>'+(unranked(S)?'Тестовый герой · без рейтинга. ':oath().story?(oath().storyRank===STORY_BOARD?'Рейтинг сюжета · победи босса, чтобы засчитать глубину. ':'Этот герой начал до открытия зачёта. Для рейтинга нужен новый герой. '):'Победи босса, чтобы засчитать глубину. ')+riskNote,options);
 }
 const lifeCSS=document.createElement('style');
 lifeCSS.textContent=`#wHall,#storyIntro #storyLife {color:#ffd994;border:1px solid #aa7348;background:linear-gradient(110deg,#35231b,#261a20);border-radius:9px;min-height:40px;padding:7px 16px;cursor:pointer;font:700 15px var(--font-body)}
@@ -7857,7 +7858,7 @@ function askOneLife(root,accept){
 }
 function beginOneLife(story=false,showIntro=null){
       const j=S.villageJournal||(S.villageJournal={});
-      j.oneLife={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),story,storyRank:story&&!testNick(S.hname),cleared:0,practice:testNick(S.hname)};
+      j.oneLife={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),story,storyRank:story&&!testNick(S.hname)?STORY_BOARD:null,cleared:0,practice:testNick(S.hname)};
       M={stars:0,count:0,tr:[0,0,0,0],runMax:0};
       saveMeta();derive();S.hp=S.maxHp;S.mp=S.maxMp;
       if(!story){chooseRecordRun();saveGame();return}
@@ -28696,7 +28697,7 @@ function giftTrack(o,g){
     toast('Атлас рядом со сбором добычи'+(KB.atlas?' · '+kbName(KB.atlas):''), '#ffdc91');
   });
   var LOG = [
-["3.1.0 · Первый рассвет","Сезон 1",["У «Одной жизни» теперь два рейтинга. Сюжет с Мирой и быстрый старт учитываются отдельно.","Уже начал сюжет с одной жизнью? Открой «Меню» → «Помощь» → «Рейтинг сезона» и нажми «Участвовать в рейтинге сюжета».","Герои версии 1.5.4 доступны в «Классике»."]],
+["3.1.0 · Первый рассвет","Сезон 1",["У «Одной жизни» теперь два рейтинга. Сюжет с Мирой и быстрый старт учитываются отдельно.","В новый сюжетный зачёт попадают только новые герои. Создай героя в свободной ячейке, включи «Одну жизнь» и выбери «Сюжет с Мирой». Старое прохождение можно продолжить вне зачёта.","Герои версии 1.5.4 доступны в «Классике»."]],
 ["3.0.9 · Крылья архипелага", "Архив разработки", ["Три облика за прохождение испытания маяков. Оперение, перепонки и движение крыльев при беге."]],
 ["3.0.8 · Цена риска", "Архив разработки", ["Одна жизнь с Мирой или за рекордом. Бонусы за риск.", "Настройки переплавки Ци и общение на локальном сервере."]],
 ["3.0.7 · Живой костёр", "Архив разработки", ["На экране создания героя огонь и дым движутся и при включённом в системе уменьшении анимации. В этом режиме пламя спокойнее, без летящих искр и мерцания подсветки."]],
@@ -30037,11 +30038,11 @@ const socialChat=(function(){
     };
   }
 // Сезон создаёт свой идентификатор только при завершении создания героя.
-  const boards={'s1-hard':'Одна жизнь — Бой','s1-story':'Одна жизнь — Сюжет','s1-deep':'Глубины'};
+  const boards={'s1-hard':'Одна жизнь — Бой',[STORY_BOARD]:'Одна жизнь — Сюжет','s1-deep':'Глубины'};
   let group='s1-hard',lastSig='',posting=false,retry=0,rankEpoch=0,lastSentAt=0;
   function heroBoard(){
     if(GAME_MODE!=='deep'||voyageTeam)return null;
-    if(oath()?.story)return recordRun()||S.villageJournal?.island2?.trial?null:'s1-story';
+    if(oath()?.story)return recordRun()||S.villageJournal?.island2?.trial?null:STORY_BOARD;
     return recordRun()?(oath()?'s1-hard':'s1-deep'):null
   }
   function eligible(){
@@ -30052,9 +30053,9 @@ const socialChat=(function(){
   }
   function seasonScore(){
     const mode=heroBoard();
-    if(!mode||!eligible()||(mode==='s1-story'&&oath().storyRank!==true))return null;
+    if(!mode||!eligible()||(mode===STORY_BOARD&&oath().storyRank!==STORY_BOARD))return null;
     const best=S.rankBest;
-    const d=mode==='s1-story'?storyBestDepth():oath()?oath().cleared:best.cleared;
+    const d=mode===STORY_BOARD?storyBestDepth():oath()?oath().cleared:best.cleared;
     if(!Number.isSafeInteger(d)||d<1||d>100000)return null;
     const row=stats();
     row.depth=d;row.mode=mode;row.id=best.seasonId;
@@ -30090,7 +30091,7 @@ const socialChat=(function(){
   document.head.appendChild(st);
 
   var tb = document.createElement('div'); tb.id = 'termsBox'; tb.hidden = true;
-  tb.innerHTML="<div class=\"seasonInset\" id=\"seasonIntro\">\n<span class=\"seasonEyebrow\">Сезон 1 &nbsp; / &nbsp; Новый баланс</span>\n<h2>Первый рассвет</h2>\n<p>Начни с нового героя. Поговори с Мирой на поляне и пройди сюжет. Герои из версии 1.5.4 остались в «Классике».</p>\n<p class=\"riskBox\"><b>Рекомендую «Одну жизнь»</b><br>После гибели герой останется в Зале павших. Автобой не гарантирует спасения. Прогресс этого режима хранится на этом устройстве.</p>\n<p>У «Одной жизни» два отдельных рейтинга. Выбирай «Сюжет с Мирой» или «Сразу в бой». После первой победы над боссом в Глубинах твой герой попадёт в таблицу своего пути.</p>\n<details><summary>Правила и данные игры</summary><p>Игра бесплатная, баланс может меняться. В чате видны ник, класс и активность. В рейтинг попадают ник и показатели героя. Код ошибки можно отправлять без имени, переписки и сохранения. Исправления выходят после проверки.</p>\n<a href=\"./terms.html\" target=\"_blank\" rel=\"noopener\">Условия игры</a> · <a href=\"./privacy.html\" target=\"_blank\" rel=\"noopener\">Конфиденциальность</a></details>\n<label><input type=\"checkbox\" id=\"seasonReports\"> Автоматически отправлять коды ошибок</label>\n<label><input type=\"checkbox\" id=\"termsOk\"> Принимаю условия игры</label>\n<div class=\"crow\"><button class=\"btn go big\" type=\"button\" id=\"termsGo\" disabled>Начать</button><button type=\"button\" class=\"btn sm\" id=\"termsClose\">Назад</button></div>\n</div>\n";
+  tb.innerHTML="<div class=\"seasonInset\" id=\"seasonIntro\">\n<span class=\"seasonEyebrow\">Сезон 1 &nbsp; / &nbsp; Новый баланс</span>\n<h2>Первый рассвет</h2>\n<p>Начни с нового героя. Поговори с Мирой на поляне и пройди сюжет. Герои из версии 1.5.4 остались в «Классике».</p>\n<p class=\"riskBox\"><b>Рекомендую «Одну жизнь»</b><br>После гибели герой останется в Зале павших. Автобой не гарантирует спасения. Прогресс этого режима хранится на этом устройстве.</p>\n<p>У «Одной жизни» два отдельных рейтинга. Для нового зачёта создай героя, включи «Одну жизнь» и выбери «Сюжет с Мирой». Победи первого босса в Глубинах. Уже начатый сюжет можно продолжить вне зачёта.</p>\n<details><summary>Правила и данные игры</summary><p>Игра бесплатная, баланс может меняться. В чате видны ник, класс и активность. В рейтинг попадают ник и показатели героя. Код ошибки можно отправлять без имени, переписки и сохранения. Исправления выходят после проверки.</p>\n<a href=\"./terms.html\" target=\"_blank\" rel=\"noopener\">Условия игры</a> · <a href=\"./privacy.html\" target=\"_blank\" rel=\"noopener\">Конфиденциальность</a></details>\n<label><input type=\"checkbox\" id=\"seasonReports\"> Автоматически отправлять коды ошибок</label>\n<label><input type=\"checkbox\" id=\"termsOk\"> Принимаю условия игры</label>\n<div class=\"crow\"><button class=\"btn go big\" type=\"button\" id=\"termsGo\" disabled>Начать</button><button type=\"button\" class=\"btn sm\" id=\"termsClose\">Назад</button></div>\n</div>\n";
   document.body.appendChild(tb);
   var pending = null;
   $$('termsOk').addEventListener('change', function () { $$('termsGo').disabled = !this.checked; });
@@ -30213,7 +30214,7 @@ const socialChat=(function(){
     }
   `;
   document.head.appendChild(rankStyle);
-  rb.innerHTML = '<div class="cbox" role="dialog" aria-modal="true" aria-labelledby="rankTitle"><h2 id="rankTitle">🏆 Рейтинг сил</h2><div class="seasonRule" id="seasonRule"></div><button class="btn sm go" id="joinStoryRank" type="button" hidden>Участвовать в рейтинге сюжета</button><div id="rankTabs" aria-label="Показатели рейтинга"></div><div id="rankList"></div><div class="crow rank-foot"><button class="btn sm go" type="button" id="rankClose">Закрыть</button><button class="btn sm" type="button" id="rankTerms">Условия</button></div></div>';
+  rb.innerHTML = '<div class="cbox" role="dialog" aria-modal="true" aria-labelledby="rankTitle"><h2 id="rankTitle">🏆 Рейтинг сил</h2><div class="seasonRule" id="seasonRule"></div><div id="rankTabs" aria-label="Показатели рейтинга"></div><div id="rankList"></div><div class="crow rank-foot"><button class="btn sm go" type="button" id="rankClose">Закрыть</button><button class="btn sm" type="button" id="rankTerms">Условия</button></div></div>';
   document.body.appendChild(rb); rb.firstChild.id = 'rankCbox'; if (window.winAdd) window.winAdd('rankCbox', 'Рейтинг', function () { $$('rankClose').click(); });
   var TABS = [['d', 'Глубина', function (v) { return String(v); }], ['l', 'Уровень', function (v) { return String(v); }], ['m', 'Урон', function (v) { return Number(v).toLocaleString('ru'); }], ['t', 'Время', function (v) { v = +v; return v >= 60 ? Math.floor(v / 60) + ' ч ' + (v % 60) + ' мин' : v + ' мин'; }], ['g', 'Врата', function (v) { return 'сложн. ' + v; }], ['zone', 'Путешествие', function (v) { return Math.round(+v) + ' м'; }], ['u', 'Мучение', function (v) { return '💀 ' + (window.__torm ? window.__torm.roman(+v) : v); }]];
   var tab = 'd', data = null, loadT = 0, was = false;
@@ -30266,22 +30267,18 @@ const socialChat=(function(){
     for(const b of boardNav.children)b.setAttribute('aria-pressed',String(b.value===group));
     $$('rankTitle').textContent='Сезон 1 · '+boards[group];
     const active=group===heroBoard()&&saveReady;
-    join.hidden=!(active&&group==='s1-story'&&eligible()&&oath().storyRank!==true);
-    rule.textContent=!join.hidden?'Этот герой начинал без рейтинга. Можно включить публикацию ника и рекордов.':
-      active&&unranked(S)?'Тестовый герой играет без рейтинга.':
-      group==='s1-story'?'Сюжет с Мирой. Рекорд — максимальная глубина, на которой ты победил босса.':
+    const previous=active&&group===STORY_BOARD&&oath().storyRank!==STORY_BOARD;
+    rule.classList.toggle('previousRun',previous);
+    rule.textContent=active&&unranked(S)?'Тестовый герой играет без рейтинга.':
+      previous?'Этот герой начал раньше и играет вне зачёта. Для рейтинга создай нового героя в свободной ячейке.':
+      group===STORY_BOARD?'Новый герой → Одна жизнь → Сюжет с Мирой. Рекорд — максимальная глубина победы над боссом.':
       group==='s1-hard'?'Путь «Сразу в бой». Побеждай боссов по порядку.':
       'Путь за рекордом с возрождениями. Глубина засчитывается после победы над боссом.';
     data=Array.isArray(results)?results.filter(r=>r.mode===group):results;
     draw();
   }
   var results=null;
-  const rule=$$('seasonRule'),join=$$('joinStoryRank');
-  join.onclick=()=>{
-    if(group!=='s1-story'||heroBoard()!==group||!eligible()||oath().storyRank===true)return;
-    oath().storyRank=true;saveDirty=true;saveGame();
-    showBoard();send(true)
-  };
+  const rule=$$('seasonRule');
   var boardNav=document.createElement('div');boardNav.id='seasonModes';
   boardNav.setAttribute('role','group');boardNav.setAttribute('aria-label','Зачёт сезона');
   rule.before(boardNav);
