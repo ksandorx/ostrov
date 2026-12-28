@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.0.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.0.1 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 (function () {
 'use strict';
@@ -2629,6 +2629,20 @@ function livingStudio(){
          reflectedLight.indirectDiffuse*=mix(vec3(.94,1.,1.02),vec3(.95),lit);
 
        `);
+     if(mode==='crownleaf')shader.fragmentShader=shader.fragmentShader
+       .replace('#include <envmap_fragment>',`
+         vec3 green=diffuseColor.rgb;
+         float ambient=clamp(dot(reflectedLight.indirectDiffuse,vec3(.39,.48,.13))+.33,.34,.72);
+         float dapple=smoothstep(.33,.69,texture2D(drift,vBank.xz*.147+vBank.y*.044).g);
+         vec3 canopyLight=green*(ambient+.52+.37*dapple);
+         outgoingLight=mix(canopyLight,min(outgoingLight,green*1.72),.47);
+       `);
+     if(mode.endsWith('bark'))shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+       vec2 section=vec2(vBank.x*.74+vBank.z*.45,vBank.y*.145);
+       vec2 wrinkle=texture2D(drift,section*.56).rg;
+       vec3 grain=texture2D(grit,section+wrinkle*.12).rgb;
+       diffuseColor.rgb*=mix(vec3(.29,.215,.159),grain,.43)*(.65+.76*wrinkle.g);
+     `);
    };return mat;
  }
  // Merge the solid meshes by material, keeping independent UVs, per-vertex tints and bevels.
@@ -2672,7 +2686,7 @@ function livingStudio(){
      g.setIndex(idx);g.computeBoundingSphere();
      let mat=pal[kind];
      if(spans.length){
-       mat=pal['top'+kind]||=shade(mat.clone(),kind.startsWith('leaf')?'crownleaf':'crown');
+       mat=pal['top'+kind]||=shade(mat.clone(),kind.startsWith('leaf')?'crownleaf':'crownbark');
        const attr=new T.BufferAttribute(new Uint8Array(p.length/3),1,true);
        attr.setUsage(T.DynamicDrawUsage);g.setAttribute('hides',attr);
        for(const [a,i,j] of spans)a.parts.push([attr,i,j]);
@@ -2698,10 +2712,6 @@ function livingStudio(){
  }
  function clump(i,x,y,z,w,h,ang=R()*pi,k=1,group='',tip=0){
    const c=bias([0xc3e6ba,0xb6cfb2,0xaac6aa,0xafcaab][i],k*1.22);
-   if(group==='crown'){
-     if(actor.type==='snowpine')c.setHex(0xe4efff).multiplyScalar(1.55);
-     if(actor.type==='autumn')c.setHex(0xfd763a).multiplyScalar(1.3);
-   }
    const count=i===3?1:i===2?3:2;
    for(let j=0;j<count;j++){
      const a=ang+j*pi/count;
@@ -2733,31 +2743,77 @@ function livingStudio(){
    if(y+h>.62&&w>.35)shadow(x,z,w*1.6,.57);
  }
 
- function tree(x,z,size,type){
-   const key='crown',y=land(x,z)-.23,angle=f(-1,1);
-   const main=V(x,y,z),knee=V(x+.4*angle,y+2.7*size,z),crown=V(x-.31*size,y+5.9*size,z+.41);
-   const count=mobile||low?4:6;
-   actor={x,y,z,type,parts:[],top:crown.y+1.9*size,r:2.55*size,fade:0};grove.push(actor);
-   shadow(x,z,3.8*size,.83);
-   const base=main.clone().lerp(knee,.37);
-   rod('oak',main,base,.69*size,0x645b55,.865,9);
-   rod('oak',base,knee,.597*size,0x645b55,.74,9,key);
-   rod('oak',knee,crown,.47*size,0x7d6856,.36,9,key);
-   for(let j=0;j<count;j++){
-     const a=TAU*j/count+angle,s=sin(a),c=cos(a),r=f(1.48,2.24)*size;
-     const bx=x+r*c,bz=z+r*s;
-     const branch=V(bx,crown.y+f(-1.26,.68)*size,bz);
-     rod('oak',knee.clone().lerp(crown,R()*.62),branch,.192*size,0x6a5442,.23,6,key);
-     rod('oak',main.clone().add(V(0,.84*size,0)),V(bx,land(bx,bz)-.14,bz),.313*size,0x655a4b,.08,6);
-     if(type==="deadtree")continue;
-     clump(2,bx,branch.y-.85*size,bz,4.52*size,3.12*size,a,f(.66,1.12),key);
-     if(j%2===0)clump(3,bx,branch.y,bz,1.24*size,f(1.4,2.4)*size,a,.86,key);
+ // Convex, drooping sprays at the tips of forked boughs. Each spans a small
+ // part of the crown, so rotating the camera never reveals a full flat tree.
+ const sprays=[-.17,.13,.04].map(bend=>{
+   const geo=new T.PlaneGeometry(1,1,3,3),pos=geo.attributes.position;
+   for(let i=0;i<pos.count;i++){
+     const x=pos.getX(i),y=pos.getY(i);
+     pos.setXYZ(i,x*(1+.19*y),y-.26*x*x,.23-1.06*x*x-.66*y*y+bend*x*y*3);
    }
-   if(type==="deadtree")return;
-   clump(2,x,crown.y+.55,z,5*size,3.48*size,R()*pi,1.16,key);
-   if(lush)clump(0,x+.49,y+.21,z,1.38*size,.66*size);
+   geo.computeVertexNormals();return geo;
+ });
+ const bark=new T.MeshPhongMaterial({map:oak,vertexColors:true,specular:0x080705});
+ pal.bark=shade(bark,'bark');
+ function tree(x,z,size,type){
+   const key='crown',y=land(x,z)-.23;
+   const rand=mulberry(830977^Math.round(x*1938)^Math.round(z*991));
+   const range=(a,b)=>a+(b-a)*rand(),yaw=rand()*TAU;
+   const fir=type==='snowpine'||type==='pine2',dead=type==='deadtree';
+   const h=range(4.85,6.85)*size,spread=range(.92,1.18)*size;
+   const main=V(x,y,z),knee=V(x+.24*cos(yaw),y+h*.38,z+.29*sin(yaw));
+   const crown=V(x+range(-.49,.49)*size,y+h,z+range(-.48,.48)*size);
+   actor={x,y,z,type,parts:[],top:y+h+1.6*size,mid:y+h*.85,r:(dead?2.16:fir?2.48:3.18)*spread,fade:0};
+   grove.push(actor);shadow(x,z,3.55*size,.81);
+   const base=main.clone().lerp(knee,Math.min(.62,(.78*size+.26)/(h*.38)));
+   const color=bias(0xa19386,range(.82,1.1)),width=size*range(.38,.49);
+   rod('bark',main,base,width*1.23,color,.73,10);
+   rod('bark',base,knee,width*.90,color,.76,9,key);
+   rod('bark',knee,crown,width*.69,color,.12,8,key);
+   for(let i=0;i<5;i++){
+     const a=yaw+i*1.256+range(-.23,.23),r=range(1.02,1.61)*size;
+     const bx=x+cos(a)*r,bz=z+sin(a)*r;
+     const end=V(bx,Math.min(y+.19,land(bx,bz)-.055),bz);
+     rod('bark',main.clone().add(V(0,range(.54,.91)*size,0)),end,.22*size,color,.06,5);
+   }
+   const hue=type==='snowpine'?0xc1e1ea:type==='autumn'?[0xd97f3b,0xbe562a,0xe5a34d][Math.floor(rand()*3)]:
+     [0x7d9771,0x80966e,0x91a36c,0x728977][Math.floor(rand()*4)];
+   const spray=(pt,a,r,tilt,lit)=>{
+     const g=sprays[Math.floor(rand()*3)],k=range(.86,1.09)*lit;
+     const spin=range(-.62,.62);
+     stamp('leaf2',g,pt.x,pt.y,pt.z,r*range(.94,1.27),r*range(.79,1.07),r*.94,bias(hue,k),
+       [tilt,a,spin],rand()>.5?[1,1,0,0]:[-1,1,1,0],.22,key);
+   };
+   const n=dead?6:fir?13:low||mobile?8:11;
+   for(let j=0;j<n;j++){
+     const level=j/n,a=yaw+2.39996*j+range(-.22,.22);
+     const dir=V(cos(a),0,sin(a));
+     const reach=(fir?2.0-1.31*level:1.72-.46*level)*spread*range(.74,1.22);
+     const fork=knee.clone().lerp(crown,level*(fir?.91:.74)+range(-.06,.02));
+     const elbow=fork.clone().addScaledVector(dir,reach*.57);
+     elbow.y+=size*(fir?.08:range(.33,1.13));
+     const tip=elbow.clone().addScaledVector(dir,reach*.41);
+     tip.y=y+h*(fir?.43+.55*level:.62+.35*level)+range(-.18,.19)*size;
+     rod('bark',fork,elbow,size*(fir?.078:.135),color,.67,5,key);
+     rod('bark',elbow,tip,size*(fir?.052:.09),color,.27,5,key);
+     const offset=V(-dir.z,0,dir.x).multiplyScalar((j%2?1:-1)*.52*spread);
+     const twig=elbow.clone().lerp(tip,.78).add(offset);
+     twig.y+=.31*size;
+     rod('bark',elbow,twig,.054*size,color,.23,4,key);
+     if(dead)continue;
+     const scale=spread*(fir?1.52-level*.54:1.64);
+     spray(tip,pi*.5-a,scale,range(-1.27,-.53),.85+.22*level);
+     spray(twig,pi*.5-a+range(.63,1.75),scale*.88,range(-1.39,-.42),.94+.28*level);
+     if(!low)spray(elbow.clone().lerp(tip,.28),-a,scale*.86,range(-1.62,-.91),.81+.22*level);
+   }
+   if(!dead){
+     for(let i=0;i<5;i++){
+       const a=yaw+i*2.39,pt=crown.clone().add(V(.59*cos(a),.02+i*.1,.59*sin(a)).multiplyScalar(spread));
+       spray(pt,pi*.5-a,spread*(fir?1.08:1.62),-1.11,1.22);
+     }
+     if(lush)clump(0,x+.49,y+.21,z,1.38*size,.66*size);
+   }
  }
-
  function scatter(kind,spots){
    if(['pine','pine2','snowpine','autumn','deadtree'].includes(kind)){
      for(const a of spots)tree(a.x,a.z,a.s*.81,kind);
@@ -2768,26 +2824,37 @@ function livingStudio(){
    }else return false;
    return true;
  }
+ let lastEye;
  function tick(dt,cam,hero,extras=[]){
    clock.value=performance.now()*.001;
    for(const lamp of lights)lamp.material.opacity=.63+.046*sin(clock.value*8+lamp.position.z);
    if(!grove.length||!hero)return;
    const eye=cam.position;
-   function blocked(a,o){
-     const x=eye.x-o.x,z=eye.z-o.z,y=o.y+1,dx=a.x-o.x,dz=a.z-o.z;
+   const cut=!lastEye||Math.hypot(lastEye.x-eye.x,lastEye.z-eye.z,lastEye.y-eye.y)>1.24;
+   lastEye={x:eye.x,y:eye.y,z:eye.z};
+   function blocked(a,o,margin){
+     // Test the whole canopy along the camera ray, then the narrow bole.
+     const x=eye.x-o.x,z=eye.z-o.z,y=eye.y-o.y-1,dx=a.x-o.x,dz=a.z-o.z,dy=a.mid-o.y-1;
+     const k=(dx*x+dy*y+dz*z)/(x*x+y*y+z*z||1);
+     if(k>0){
+       const t=Math.min(1,k),r=a.r+margin;
+       if((dx-x*t)**2+(dz-z*t)**2+(dy-y*t)**2<r*r)return true;
+     }
      const t=(dx*x+dz*z)/(x*x+z*z||1);
-     if(t<-.08||t>1.14)return false;
-     const h=y+t*(eye.y-y);
-     if(h>a.top+1||h<a.y-1)return false;
-     const r=(h>a.top-4.9?a.r:1.04)+1.08;
-     return (dx-x*t)**2+(dz-z*t)**2<r*r;
+     if(t<-.02||t>1.1)return false;
+     const h=o.y+1+t*y;
+     if(h>a.top||h<a.y-1)return false;
+     return (dx-x*t)**2+(dz-z*t)**2<(margin+.77)**2;
    }
    for(const a of grove){
-     const hide=blocked(a,hero)||extras.some(o=>o&&blocked(a,o));
+     // Hide before the lens reaches the foliage, including after camera cuts.
+     const near=Math.hypot(eye.x-a.x,eye.y-a.mid,eye.z-a.z)-a.r;
+     const cover=blocked(a,hero,1.65)||near<3.65;
+     const hide=cover||near<(a.fade?5.3:4.7)||blocked(a,hero,a.fade?2.46:2.08)||extras.some(o=>o&&blocked(a,o,1.12));
      const end=hide?255:0;
      if(a.fade===end)continue;
-     const amount=Math.max(1,Math.ceil(Math.min(.09,dt)*1600));
-     a.fade=hide?Math.min(end,a.fade+amount):Math.max(0,a.fade-amount);
+     const amount=Math.max(1,Math.ceil(Math.min(.09,dt)*(hide?2300:1250)));
+     a.fade=cut||cover?end:hide?Math.min(end,a.fade+amount):Math.max(0,a.fade-amount);
      for(const [attr,i,j] of a.parts){attr.array.fill(a.fade,i,j);attr.needsUpdate=true}
    }
  }
@@ -3028,6 +3095,7 @@ function livingStudio(){
  }
  function woodlands(){
    if(!cliffs||!trail?.fresh)return;
+   const roll=mulberry(13411+trail.d*67),f=(lo,hi)=>lo+roll()*(hi-lo);
    const place=(x,z)=>{
      const y=land(x,z);
      if(y<level.liqLevel+.44||y>6.1||slopeAt(x,z)>1.24||!reserveFree(x,z,3.8,3.6))return;
@@ -29813,7 +29881,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.0.0';
+   var VERSION = '4.0.1';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -29830,7 +29898,7 @@ function giftTrack(o,g){
     toast('Атлас рядом со сбором добычи'+(KB.atlas?' · '+kbName(KB.atlas):''), '#ffdc91');
   });
   var LOG = [
-["4.0.0 · Живой мир","Исследование",["Стволы и кроны просвечивают, когда мешают обзору. Корни показывают, где нельзя пройти.","Новые дороги, переправы и дозоры в Глубинах. В «Сразу в бой» со второй глубины, в сюжете после 24-й. На уже начатой карте останутся прежние маршруты.","Огоньки у боковых троп ведут к находкам. Открой схему дорог через цель слева вверху."]],
+["4.0.1 · Живой мир","Исследование",["Стволы и кроны просвечивают, когда мешают обзору. Корни показывают, где нельзя пройти.","Новые дороги, переправы и дозоры в Глубинах. В «Сразу в бой» со второй глубины, в сюжете после 24-й. На уже начатой карте останутся прежние маршруты.","Огоньки у боковых троп ведут к находкам. Открой схему дорог через цель слева вверху."]],
 ["3.2.0 · Непредсказуемый мир","Глубины",["В «Сразу в бой» со второй глубины, а с Мирой после 24-й ищи новые дороги, переправы и привалы.","Нажми на цель слева вверху, чтобы увидеть схему дорог. Маяки, дозорные и лагеря дают дополнительный сундук. К боссу можно идти сразу.","При продолжении старой игры текущая карта остаётся прежней до перехода."]],
 ["3.1.0 · Первый рассвет","Сезон 1",["У «Одной жизни» теперь два рейтинга. Сюжет с Мирой и быстрый старт учитываются отдельно.","В новый сюжетный зачёт попадают только новые герои. Создай героя в свободной ячейке, включи «Одну жизнь» и выбери «Сюжет с Мирой». Старое прохождение можно продолжить вне зачёта.","Герои версии 1.5.4 доступны в «Классике»."]],
 ["3.0.9 · Крылья архипелага", "Архив разработки", ["Три облика за прохождение испытания маяков. Оперение, перепонки и движение крыльев при беге."]],
