@@ -7590,6 +7590,12 @@ function holdLine(raw){
 const HALL_KEY='island-hall-v1';
 let fallenSession=null;
 function oath(){return S.villageJournal?.oneLife}
+// Old story saves recorded consecutive victories only. Never count an unlocked destination.
+function storyBestDepth(){
+  const life=oath();
+  const valid=d=>Number.isSafeInteger(d)&&d>0&&d<=100000?d:0;
+  return Math.max(valid(life?.storyDepth),valid(life?.cleared));
+}
 function fallenList(){
   try{
     const rows=JSON.parse(progressRead(HALL_KEY)||'[]');
@@ -7621,11 +7627,11 @@ function lifeTime(n){
 function lifeAchievements(){return ACH.filter(a=>S.ach[a.id]).map(a=>a.id)}
 function lifeBook(){
   if(!LV||S.dead||transitioning)return;
-  const stats=[['Пройдено глубин',oath().cleared],['Побеждено врагов',S.kills],['Достижения',lifeAchievements().length+' / '+ACH.length],['Время в пути',lifeTime(S.tele.play)]];
+  const stats=[oath().story?['Лучшая глубина',storyBestDepth()]:['Пройдено глубин',oath().cleared],['Побеждено врагов',S.kills],['Достижения',lifeAchievements().length+' / '+ACH.length],['Время в пути',lifeTime(S.tele.play)]];
   const options=[['Продолжить бой']];
   if(!oath().story&&altar&&!altar.used&&!LV.bossSpawned&&!LV.arena)options.push(['К алтарю',()=>walkTide(altar),true]);
   options.push(['Зал павших',()=>openHall(),true]);
-  tale('Одна жизнь · глубина '+LV.depth,'Путь героя','<div class="recordRows">'+stats.map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('')+'</div>'+(oath().story?'Сюжет с Мирой · вне зачёта. ':'Победи босса, чтобы засчитать глубину. ')+riskNote,options);
+  tale('Одна жизнь · глубина '+LV.depth,'Путь героя','<div class="recordRows">'+stats.map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('')+'</div>'+(unranked(S)?'Тестовый герой · без рейтинга. ':oath().story?(oath().storyRank?'Рейтинг сюжета · победи босса, чтобы засчитать глубину. ':'Вступить в рейтинг можно через «Меню» → «Помощь» → «Рейтинг сезона». '):'Победи босса, чтобы засчитать глубину. ')+riskNote,options);
 }
 const lifeCSS=document.createElement('style');
 lifeCSS.textContent=`#wHall,#storyIntro #storyLife {color:#ffd994;border:1px solid #aa7348;background:linear-gradient(110deg,#35231b,#261a20);border-radius:9px;min-height:40px;padding:7px 16px;cursor:pointer;font:700 15px var(--font-body)}
@@ -7837,7 +7843,10 @@ function askOneLife(root,accept){
       <p class="riskInfo">${riskNote}</p>
       <p><strong>Автобой тебя не спасёт, дружок.</strong> Смерть окончательна. Ты потеряешь героя и его вещи. В Зале павших останутся его имя и результат.</p>
       <small>Единая сложность. Без Феникса и перерождения. В обоих случаях можно продолжить позже.</small>
-      <footer><button id="lifeCancel" autofocus>Назад</button><button class="hallGold" id="lifeMira">Сюжет с Мирой<span>С обучением · без зачёта</span></button><button id="lifeAccept">Сразу в бой<span>Глубины · за рекордом</span></button></footer></section>`);
+      <footer><button id="lifeCancel" autofocus>Назад</button><button class="hallGold" id="lifeMira">Сюжет с Мирой<span>Обучение · свой рейтинг</span></button><button id="lifeAccept">Сразу в бой<span>Рейтинг боя</span></button></footer></section>`);
+    if(testNick(root.id==='create'?$('cName').value:S.hname)){
+      for(const hint of d.querySelectorAll('footer button span'))hint.textContent='Тест · без рейтинга';
+    }
     $('lifeCancel').onclick=()=>d.close();
     $('lifeMira').onclick=()=>choose(true);
     $('lifeAccept').onclick=()=>choose(false);
@@ -7848,7 +7857,7 @@ function askOneLife(root,accept){
 }
 function beginOneLife(story=false,showIntro=null){
       const j=S.villageJournal||(S.villageJournal={});
-      j.oneLife={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),story,cleared:0,practice:testNick(S.hname)};
+      j.oneLife={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),story,storyRank:story&&!testNick(S.hname),cleared:0,practice:testNick(S.hname)};
       M={stars:0,count:0,tr:[0,0,0,0],runMax:0};
       saveMeta();derive();S.hp=S.maxHp;S.mp=S.maxMp;
       if(!story){chooseRecordRun();saveGame();return}
@@ -14212,8 +14221,15 @@ function confirmAutoBoss(atAltar){
     lookout.stage('победа');patrol.after('победа');lookout.metric('победа');
     LV.cleared = true;
     if(recordRun()&&!LV.arena&&!LV.world)recordBest('cleared',LV.depth);
-    if(oath()&&!LV.arena&&!LV.world&&LV.depth===oath().cleared+1){oath().cleared++;saveDirty=true;}
-    if(recordRun()&&!LV.arena&&!LV.world)window.rankSend?.(true);
+    if(!LV.arena&&!LV.world){
+      const life=oath();
+      if(life&&LV.depth===life.cleared+1){life.cleared++;saveDirty=true;}
+      if(life?.story&&GAME_MODE==='deep'&&!voyageTeam){
+        life.storyDepth=Math.max(storyBestDepth(),LV.depth);
+        saveDirty=true;
+      }
+      if(recordRun()||life?.story)window.rankSend?.(true);
+    }
     if (LV.depth >= 10 && !S.magnetUnlocked) setTimeout(function(){ try { giveMagnet(); } catch (eMag) {} }, 700); var villageSaved = S.prologueStage === 1 && LV.depth === 1, crystalMission = LV.frontierMission && !crystalFound(crystalIndexAtDepth(LV.depth)), outpostMission = LV.outpostMission && !S.firstOutpost; if (villageSaved) S.prologueStage = 2; if (GAME_MODE !== 'travel') { expeditionState().anchors[LV.depth] = true; metaDepth(LV.depth); } respawnQ = []; buffLevelGift(LV.depth); try { say('clear'); } catch (eS) {}
     var chapterClue=(S.chapter2Stage===1&&LV.depth===15)||(S.chapter2Stage===3&&LV.depth===17);
     if(chapterClue) S.chapter2Stage=LV.depth===15?2:4;
@@ -27381,7 +27397,7 @@ const square=(()=>{
       }
       if(!voyageTeam)el('small',view,'Создай комнату в новой вкладке. Игрок получит приглашение в чате. Для отряда нужен отдельный герой.')
     }else{
-      el('small',view,'Личные рекорды на этом сервере. Данные из игры без серверной проверки. Лучшая глубина на браузер. Сюжет и тестовые герои вне зачёта.');
+      el('small',view,'Личные рекорды на этом сервере. Данные из игры без серверной проверки. Лучшая глубина на браузер. Для «Одной жизни» с Мирой открой сезонный рейтинг в главном меню.');
       for(const k of ['hard','deep']){
         el('h3',view,k==='hard'?'Одна жизнь':'Глубины · обычный режим');
         const list=v.best.filter(x=>x.mode===k);
@@ -28680,7 +28696,7 @@ function giftTrack(o,g){
     toast('Атлас рядом со сбором добычи'+(KB.atlas?' · '+kbName(KB.atlas):''), '#ffdc91');
   });
   var LOG = [
-["3.1.0 · Первый рассвет","Сезон 1",["Для старых героев открой «Классика · 1.5.4». Рекомендуем начать с Миры и пройти сюжет с новым балансом.","Попробуй «Одну жизнь». В режиме за рекордом идут два отдельных зачёта. Для попадания в таблицу победи босса."]],
+["3.1.0 · Первый рассвет","Сезон 1",["У «Одной жизни» теперь два рейтинга. Сюжет с Мирой и быстрый старт учитываются отдельно.","Уже начал сюжет с одной жизнью? Открой «Меню» → «Помощь» → «Рейтинг сезона» и нажми «Участвовать в рейтинге сюжета».","Герои версии 1.5.4 доступны в «Классике»."]],
 ["3.0.9 · Крылья архипелага", "Архив разработки", ["Три облика за прохождение испытания маяков. Оперение, перепонки и движение крыльев при беге."]],
 ["3.0.8 · Цена риска", "Архив разработки", ["Одна жизнь с Мирой или за рекордом. Бонусы за риск.", "Настройки переплавки Ци и общение на локальном сервере."]],
 ["3.0.7 · Живой костёр", "Архив разработки", ["На экране создания героя огонь и дым движутся и при включённом в системе уменьшении анимации. В этом режиме пламя спокойнее, без летящих искр и мерцания подсветки."]],
@@ -30021,17 +30037,27 @@ const socialChat=(function(){
     };
   }
 // Сезон создаёт свой идентификатор только при завершении создания героя.
-  const boards={'s1-hard':'Одна жизнь','s1-deep':'Глубины'};
+  const boards={'s1-hard':'Одна жизнь — Бой','s1-story':'Одна жизнь — Сюжет','s1-deep':'Глубины'};
   let group='s1-hard',lastSig='',posting=false,retry=0,rankEpoch=0,lastSentAt=0;
-  function seasonScore(){
+  function heroBoard(){
+    if(GAME_MODE!=='deep'||voyageTeam)return null;
+    if(oath()?.story)return recordRun()||S.villageJournal?.island2?.trial?null:'s1-story';
+    return recordRun()?(oath()?'s1-hard':'s1-deep'):null
+  }
+  function eligible(){
     const best=S.rankBest;
-    if(!saveReady||!best||!/^s1[a-f0-9]{24}$/.test(best.seasonId)||unranked(S)||!recordRun()||
-       voyageTeam||oath()?.story||isLocalPractice(S)||window.__noSave||window.dawnProfile||
-       pendingRebirth||R.terms!==TERMS_V||!S.hname||window.nickBad(S.hname)||DEVON)return null;
-    const d=oath()?oath().cleared:best.cleared;
-    if(!Number.isSafeInteger(d)||d<1)return null;
+    return saveReady&&best&&/^s1[a-f0-9]{24}$/.test(best.seasonId)&&!unranked(S)&&
+      !window.__noSave&&!window.dawnProfile&&!pendingRebirth&&R.terms===TERMS_V&&
+      S.hname&&!window.nickBad(S.hname)&&!DEVON
+  }
+  function seasonScore(){
+    const mode=heroBoard();
+    if(!mode||!eligible()||(mode==='s1-story'&&oath().storyRank!==true))return null;
+    const best=S.rankBest;
+    const d=mode==='s1-story'?storyBestDepth():oath()?oath().cleared:best.cleared;
+    if(!Number.isSafeInteger(d)||d<1||d>100000)return null;
     const row=stats();
-    row.depth=d;row.mode=oath()?'s1-hard':'s1-deep';row.id=best.seasonId;
+    row.depth=d;row.mode=mode;row.id=best.seasonId;
     row.own=ownH(row.id);row.ver='3.1.0';row['золото']=Math.max(0,Math.floor(+S.gold||0));
     return row
   }
@@ -30045,7 +30071,8 @@ const socialChat=(function(){
       keepalive:true,referrerPolicy:'no-referrer',credentials:'omit',signal:AbortSignal.timeout(24000)})
     .then(r=>r.json()).then(j=>{
       if(!j?.ok)throw Error('rank');
-      lastSig=sig;lastSentAt=Date.now();loadT=0
+      lastSig=sig;lastSentAt=Date.now();loadT=0;rankEpoch++;
+      if(!rb.hidden)load()
     }).catch(()=>{retry=Date.now()+45000;lookout.record('RANK_UNAVAILABLE')}).finally(()=>{posting=false})
   }
   setInterval(()=>{if(!document.hidden&&!S.paused)send(false)},60000);
@@ -30063,7 +30090,7 @@ const socialChat=(function(){
   document.head.appendChild(st);
 
   var tb = document.createElement('div'); tb.id = 'termsBox'; tb.hidden = true;
-  tb.innerHTML="<div class=\"seasonInset\" id=\"seasonIntro\">\n<span class=\"seasonEyebrow\">Сезон 1 &nbsp; / &nbsp; Новый баланс</span>\n<h2>Первый рассвет</h2>\n<p>Начни с нового героя. Поговори с Мирой на поляне и пройди сюжет. Герои из версии 1.5.4 остались в «Классике».</p>\n<p class=\"riskBox\"><b>Рекомендую «Одну жизнь»</b><br>После гибели герой останется в Зале павших. Автобой не гарантирует спасения. Прогресс этого режима хранится на этом устройстве.</p>\n<p>Хочешь побороться за вершину? Выбери путь за рекордом. Каждый побеждённый босс приближает тебя к первому месту. У «Одной жизни» свой зачёт. Сюжет и герои «Тест» вне рейтинга.</p>\n<details><summary>Правила и данные игры</summary><p>Игра бесплатная, баланс может меняться. В чате видны ник, класс и активность. В рейтинг попадают ник и показатели героя. Код ошибки можно отправлять без имени, переписки и сохранения. Исправления выходят после проверки.</p>\n<a href=\"./terms.html\" target=\"_blank\" rel=\"noopener\">Условия игры</a> · <a href=\"./privacy.html\" target=\"_blank\" rel=\"noopener\">Конфиденциальность</a></details>\n<label><input type=\"checkbox\" id=\"seasonReports\"> Автоматически отправлять коды ошибок</label>\n<label><input type=\"checkbox\" id=\"termsOk\"> Принимаю условия игры</label>\n<div class=\"crow\"><button class=\"btn go big\" type=\"button\" id=\"termsGo\" disabled>Начать</button><button type=\"button\" class=\"btn sm\" id=\"termsClose\">Назад</button></div>\n</div>";
+  tb.innerHTML="<div class=\"seasonInset\" id=\"seasonIntro\">\n<span class=\"seasonEyebrow\">Сезон 1 &nbsp; / &nbsp; Новый баланс</span>\n<h2>Первый рассвет</h2>\n<p>Начни с нового героя. Поговори с Мирой на поляне и пройди сюжет. Герои из версии 1.5.4 остались в «Классике».</p>\n<p class=\"riskBox\"><b>Рекомендую «Одну жизнь»</b><br>После гибели герой останется в Зале павших. Автобой не гарантирует спасения. Прогресс этого режима хранится на этом устройстве.</p>\n<p>У «Одной жизни» два отдельных рейтинга. Выбирай «Сюжет с Мирой» или «Сразу в бой». После первой победы над боссом в Глубинах твой герой попадёт в таблицу своего пути.</p>\n<details><summary>Правила и данные игры</summary><p>Игра бесплатная, баланс может меняться. В чате видны ник, класс и активность. В рейтинг попадают ник и показатели героя. Код ошибки можно отправлять без имени, переписки и сохранения. Исправления выходят после проверки.</p>\n<a href=\"./terms.html\" target=\"_blank\" rel=\"noopener\">Условия игры</a> · <a href=\"./privacy.html\" target=\"_blank\" rel=\"noopener\">Конфиденциальность</a></details>\n<label><input type=\"checkbox\" id=\"seasonReports\"> Автоматически отправлять коды ошибок</label>\n<label><input type=\"checkbox\" id=\"termsOk\"> Принимаю условия игры</label>\n<div class=\"crow\"><button class=\"btn go big\" type=\"button\" id=\"termsGo\" disabled>Начать</button><button type=\"button\" class=\"btn sm\" id=\"termsClose\">Назад</button></div>\n</div>\n";
   document.body.appendChild(tb);
   var pending = null;
   $$('termsOk').addEventListener('change', function () { $$('termsGo').disabled = !this.checked; });
@@ -30186,7 +30213,7 @@ const socialChat=(function(){
     }
   `;
   document.head.appendChild(rankStyle);
-  rb.innerHTML = '<div class="cbox" role="dialog" aria-modal="true" aria-labelledby="rankTitle"><h2 id="rankTitle">🏆 Рейтинг сил</h2><div class="seasonRule">Глубина засчитывается после босса. Сюжет и герои «Тест» вне зачёта.</div><div id="rankTabs" aria-label="Показатели рейтинга"></div><div id="rankList"></div><div class="crow rank-foot"><button class="btn sm go" type="button" id="rankClose">Закрыть</button><button class="btn sm" type="button" id="rankTerms">Условия</button></div></div>';
+  rb.innerHTML = '<div class="cbox" role="dialog" aria-modal="true" aria-labelledby="rankTitle"><h2 id="rankTitle">🏆 Рейтинг сил</h2><div class="seasonRule" id="seasonRule"></div><button class="btn sm go" id="joinStoryRank" type="button" hidden>Участвовать в рейтинге сюжета</button><div id="rankTabs" aria-label="Показатели рейтинга"></div><div id="rankList"></div><div class="crow rank-foot"><button class="btn sm go" type="button" id="rankClose">Закрыть</button><button class="btn sm" type="button" id="rankTerms">Условия</button></div></div>';
   document.body.appendChild(rb); rb.firstChild.id = 'rankCbox'; if (window.winAdd) window.winAdd('rankCbox', 'Рейтинг', function () { $$('rankClose').click(); });
   var TABS = [['d', 'Глубина', function (v) { return String(v); }], ['l', 'Уровень', function (v) { return String(v); }], ['m', 'Урон', function (v) { return Number(v).toLocaleString('ru'); }], ['t', 'Время', function (v) { v = +v; return v >= 60 ? Math.floor(v / 60) + ' ч ' + (v % 60) + ' мин' : v + ' мин'; }], ['g', 'Врата', function (v) { return 'сложн. ' + v; }], ['zone', 'Путешествие', function (v) { return Math.round(+v) + ' м'; }], ['u', 'Мучение', function (v) { return '💀 ' + (window.__torm ? window.__torm.roman(+v) : v); }]];
   var tab = 'd', data = null, loadT = 0, was = false;
@@ -30238,14 +30265,29 @@ const socialChat=(function(){
   function showBoard(){
     for(const b of boardNav.children)b.setAttribute('aria-pressed',String(b.value===group));
     $$('rankTitle').textContent='Сезон 1 · '+boards[group];
+    const active=group===heroBoard()&&saveReady;
+    join.hidden=!(active&&group==='s1-story'&&eligible()&&oath().storyRank!==true);
+    rule.textContent=!join.hidden?'Этот герой начинал без рейтинга. Можно включить публикацию ника и рекордов.':
+      active&&unranked(S)?'Тестовый герой играет без рейтинга.':
+      group==='s1-story'?'Сюжет с Мирой. Рекорд — максимальная глубина, на которой ты победил босса.':
+      group==='s1-hard'?'Путь «Сразу в бой». Побеждай боссов по порядку.':
+      'Путь за рекордом с возрождениями. Глубина засчитывается после победы над боссом.';
     data=Array.isArray(results)?results.filter(r=>r.mode===group):results;
     draw();
   }
   var results=null;
+  const rule=$$('seasonRule'),join=$$('joinStoryRank');
+  join.onclick=()=>{
+    if(group!=='s1-story'||heroBoard()!==group||!eligible()||oath().storyRank===true)return;
+    oath().storyRank=true;saveDirty=true;saveGame();
+    showBoard();send(true)
+  };
   var boardNav=document.createElement('div');boardNav.id='seasonModes';
-  $$('rankTabs').before(boardNav);
+  boardNav.setAttribute('role','group');boardNav.setAttribute('aria-label','Зачёт сезона');
+  rule.before(boardNav);
   Object.entries(boards).forEach(([id,label])=>{
-    const b=document.createElement('button');b.type='button';b.className='btn sm';b.value=id;b.textContent=label;
+    const b=document.createElement('button');b.type='button';b.className='btn sm';b.value=id;
+    b.textContent=label.replace(' — ','\n');
     b.onclick=()=>{group=id;showBoard()};boardNav.appendChild(b);
   });
   async function load(){
@@ -30257,14 +30299,14 @@ const socialChat=(function(){
       const j=await res.json();
       if(epoch!==rankEpoch)return;
       if(!res.ok||!Array.isArray(j?.top))throw Error('rank');
-      results=j.top.filter(r=>r&&Object.hasOwn(boards,r.mode)&&typeof r.n==='string'&&!testNick(r.n)&&Number.isSafeInteger(+r.d)&&+r.d>0);
+      results=j.top.filter(r=>r&&Object.hasOwn(boards,r.mode)&&typeof r.n==='string'&&!testNick(r.n)&&Number.isSafeInteger(+r.d)&&+r.d>0&&+r.d<=100000);
       loadT=Date.now()
     }catch{if(epoch!==rankEpoch)return;results='err';lookout.record('RANK_UNAVAILABLE')}
     showBoard()
   }
   function open(){
     if(!rb.hidden)return;
-    group=recordRun()&&!oath()?'s1-deep':'s1-hard';
+    group=heroBoard()||'s1-hard';
     was=S.paused;S.paused=true;rb.hidden=false;
     send(true);load()
   }
