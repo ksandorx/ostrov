@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 3.2.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.0.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 (function () {
 'use strict';
@@ -1542,8 +1542,8 @@ let landmark=null,placeLabel=null;
     if (o && typeof o === 'object') { var r = {}; for (var k in o) { var v = o[k]; r[k] = typeof v === 'number' ? (COLK[k] ? hueSh(v, dh, ds, dl) : v) : (v && typeof v === 'object' ? shiftTree(v, dh, ds, dl, k) : v); } return r; }
     return o;
   }
-  function genBiome(depth) {
-    var idx = (depth - 1) % BIOMES.length, base = BIOMES[idx], seed = depth * 9301 + 49297;
+  function genBiome(depth,selected) {
+    var idx = selected ?? ((depth - 1) % BIOMES.length), base = BIOMES[idx], seed = depth * 9301 + 49297;
     function rr() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
     var dh = (rr() - 0.5) * (base.kind === "cave" ? .065 : .105), ds = 0.84 + rr() * 0.16, dl = 0.92 + rr() * 0.16;
     var b = {}; for (var k in base) b[k] = base[k];
@@ -2261,13 +2261,14 @@ function pressureTick(g,dt,dist,safe){
       var s = lerp(K.s[0], K.s[1], rand());
       sp = { x: x, y: y, z: z, s: s, ry: rand() * 6.283, c: Math.floor(rand() * 3) };
       spots.push(sp); reserve(x, z, K.gap);
-      if (!area?.clearing && K.obs && (!K.obsMin || s >= K.obsMin)) addObs(x, z, K.obs * s);
+      if (K.obs && (!K.obsMin || s >= K.obsMin)) addObs(x, z, K.obs * s);
       if (K.obsList) for (j = 0; j < K.obsList.length; j++) {
         var o = K.obsList[j], ox = o[0] * Math.cos(sp.ry) + o[1] * Math.sin(sp.ry), oz = -o[0] * Math.sin(sp.ry) + o[1] * Math.cos(sp.ry);
         addObs(x + ox * s, z + oz * s, o[2] * s);
       }
     }
     if (!spots.length) return 0;
+    if(worldRoot.userData.living?.scatter(kind,spots))return spots.length;
     var trees=['pine','pine2','snowpine','autumn','deadtree'].includes(kind)?{spots,parts:[]}:null;
     if(trees)(worldRoot.userData.treeGroups||=[]).push(trees);
     K.parts.forEach(function (pt) {
@@ -2531,7 +2532,580 @@ function pressureTick(g,dt,dist,safe){
     var width=4.8+1.6*fbm(x*.24+P.nx,z*.24+P.nz);
     return Math.min(h,lerp(h,-1.45,sstep(0,width,edge)));
   }
+// Живой мир · Shared atlases are decoded once. World-specific geometry is
+// attached to the disposable scene, with no gameplay RNG calls.
+function livingTextures(T){
+ if(livingTextures.cache)return livingTextures.cache;
+ const R=mulberry(91734),mobile=isMobile,surfaces=new Image(),leaves=new Image();
+ function texture(im,x,y,w,h,size=512){
+   const el=document.createElement('canvas');el.width=el.height=size;
+   const c=el.getContext('2d');c.imageSmoothingQuality='high';
+   if(im===surfaces){c.fillStyle='#918878';c.fillRect(0,0,size,size)}
+   const tex=new T.CanvasTexture(el);
+   im.addEventListener('load',()=>{
+     c.clearRect(0,0,size,size);c.drawImage(im,x*im.width,y*im.height,w*im.width,h*im.height,0,0,size,size);
+     tex.needsUpdate=true;
+   },{once:true});
+   tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;
+   tex.anisotropy=mobile?2:4;return tex
+ }
+ const [stone,dirt,moss,oak]=[0,1,2,3].map(i=>texture(surfaces,(i%2)*.5+.003,(i>1?.5:0)+.003,.494,.494));
+ const flora=[[0,0,.495,.438],[.505,0,.494,.438],[0,.451,.49,.548],[.5,.451,.5,.543]].map(v=>texture(leaves,...v));
+ const pixels=new Uint8Array(256*256*4);
+ // Seamless octaves for the shade of moving leaves, ripples and foam.
+ const layers=[4,8,16,32,64,128].map(n=>({n,a:Float32Array.from({length:n*n},R)}));
+ function noise(l,x,z){
+   const {n,a}=layers[l];x*=n;z*=n;const i=x|0,j=z|0,tx=sstep(0,1,x-i),tz=sstep(0,1,z-j);
+   const a0=(i+1)%n,b0=((j+1)%n)*n;
+   return (1-tz)*((1-tx)*a[i+j*n]+tx*a[a0+j*n])+tz*((1-tx)*a[i+b0]+tx*a[a0+b0]);
+ }
+ for(let z=0;z<256;z++)for(let x=0;x<256;x++){
+   const off=4*(z*256+x),a=layers.map((_,k)=>noise(k,x/256,z/256));
+   pixels[off]=255*(.35*a[0]+.26*a[1]+.18*a[2]+.11*a[3]+.07*a[4]+.03*a[5]);
+   pixels[off+1]=255*(.41*a[2]+.32*a[3]+.17*a[4]+.1*a[5]);pixels[off+2]=255*R();pixels[off+3]=255;
+ }
+ const wind=new T.DataTexture(pixels,256,256,T.RGBAFormat);
+ wind.wrapS=wind.wrapT=T.RepeatWrapping;wind.magFilter=T.LinearFilter;wind.minFilter=T.LinearMipMapLinearFilter;wind.generateMipmaps=true;wind.needsUpdate=true;
+
+ surfaces.src=window.localAsset('./s1/assets/bank-materials.webp');
+ leaves.src=window.localAsset('./s1/assets/bank-leaves.webp');
+ return livingTextures.cache={stone,dirt,moss,oak,flora,wind}
+}
+function livingStudio(){
+ const T=THREE,root=worldRoot,land=H,level=P,trail=P.trail,half=HALF;
+ const {stone,dirt,moss,oak,flora,wind}=livingTextures(T);
+ const lush=P.b.cover?.kind==='grass'||P.b.id==='flood';
+ const grove=[],low=document.body.classList.contains('lite');
+ const cliffs=level.b.id==='flood', region=level.castle?.87:cliffs?.04:lush?.16:.86;
+ let terrain,decks=false,actor=null;
+ const R=mulberry(91734+P.depth*631),pi=Math.PI,TAU=2*pi,sin=Math.sin,cos=Math.cos,abs=Math.abs;
+ const V=(...v)=>new T.Vector3(...v),C=c=>new T.Color(c);
+ const clock={value:0},lights=[],patches=[];
+ const f=(min,max)=>min+(max-min)*R(), sample=a=>a[Math.floor(R()*a.length)],side=()=>R()<.5?1:-1;
+ const mobile=isMobile, both=[-1,1], bias=(a,k)=>C(a).multiplyScalar(k);
+ function add(geo,mat,parent=root,cast=true,receive=true){
+    const m=new T.Mesh(geo,mat);m.userData.bankMesh=true;m.castShadow=cast;m.receiveShadow=receive;parent.add(m);return m
+ }
+
+ function shade(mat,mode){
+   const crown=mode.startsWith('crown');
+   mat.toneMapped=false;
+   mat.customProgramCacheKey=()=> 'bank4-'+mode;
+   mat.onBeforeCompile=shader=>{
+     Object.assign(shader.uniforms,{soilRegion:{value:region},bankTime:clock,drift:{value:wind},grit:{value:dirt},grass:{value:moss},shale:{value:stone}});
+     const decl='varying vec3 vBank; uniform float bankTime;\n';
+     const tint=mode==='land'?'varying vec3 vTint; ':'';
+     const fogged=crown?'varying float vHide; ':'';
+     shader.vertexShader=decl+tint+fogged+(crown?'attribute float hides; ':'')+(tint?'attribute vec3 soil; ':'')+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+
+       (tint?'vTint=soil;':'')+(crown?'vHide=hides;':'')+
+       (mode.endsWith('leaf')?'transformed.x += uv.y*.034*sin(bankTime*1.52+position.x*.8+position.z);':'')+
+       'vBank=(modelMatrix*vec4(transformed,1.)).xyz;');
+     shader.fragmentShader=decl+tint+fogged+'uniform float soilRegion; uniform sampler2D drift, grit, grass, shale;\n'+shader.fragmentShader
+       .replace('#include <color_fragment>',mode==='land'?`
+         vec2 p=vBank.xz;
+         vec3 n=texture2D(drift,p*.138).rgb;
+         vec2 twist=p + (n.rg-.5)*.117;
+         float path=smoothstep(.15,.83,vColor.r + (n.r-.5)*1.12+(n.g-.5)*.38);
+         vec3 dry=texture2D(grit,twist*.31).rgb;
+         vec3 base=texture2D(grass,twist*.315).rgb;
+         vec3 bed=texture2D(shale,twist*.25+vBank.y*.16).rgb;
+         dry=mix(dry,bed,.21+n.r*.16)*vec3(.91,.93,.95);
+         base=base*vec3(.68,.81,.94)+vec3(.037,.053,.046);
+         vec3 col=mix(base,dry,path);
+         col=mix(col,bed*vec3(.64,.7,.71),vColor.g);
+
+         vec3 regional=max(vTint,vec3(.11))*(.49+1.34*mix(bed,dry,path));
+         col=mix(col,regional,soilRegion);
+         diffuseColor.rgb=col*(.66+.6*texture2D(drift,p*.06).r)*vColor.b;
+       `:crown?`#include <color_fragment>
+         if(vHide>.001 && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))<vHide)discard;
+       `:'#include <color_fragment>')
+       .replace('#include <aomap_fragment>',`
+         vec2 at=vBank.xz+vBank.y*vec2(.68,.47);
+         vec2 canopy=texture2D(drift,at*.061+sin(.62*bankTime+at.y*.52)*.003).rg;
+         float lit=smoothstep(.405,.565,dot(canopy,vec2(.77,.23))+
+           .175*(1.-smoothstep(1.,8.,abs(at.x))));
+         reflectedLight.directDiffuse*=mix(vec3(.16,.19,.23),vec3(1.12,1.04,.98),lit);
+         reflectedLight.indirectDiffuse*=mix(vec3(.94,1.,1.02),vec3(.95),lit);
+
+       `);
+   };return mat;
+ }
+ // Merge the solid meshes by material, keeping independent UVs, per-vertex tints and bevels.
+ const batches=new Map(),pal={};
+ function surface(name,map,lit='solid'){
+   const material=new T.MeshPhongMaterial({map,vertexColors:true,specular:0x10100f,shininess:13});
+   if(map&&!mobile){material.bumpMap=map;material.bumpScale=name==='oak'?.032:.055}
+   pal[name]=shade(material,lit);
+ }
+ surface('stone',stone);surface('moss',moss);surface('oak',oak);surface('bronze',null);surface('rope',dirt);
+ pal.glow=new T.MeshBasicMaterial({vertexColors:true});
+ for(let i=0;i<4;i++){
+   const m=new T.MeshPhongMaterial({map:flora[i],alphaTest:.47,side:T.DoubleSide,vertexColors:true,specular:0x000000});
+   pal['leaf'+i]=shade(m,'leaf');
+ }
+ const box=new T.BoxGeometry(1,1,1),quad=new T.PlaneGeometry(1,1),pebble=new T.IcosahedronGeometry(1,0);
+ const scratch=new T.Object3D(),v=V(),nr=new T.Matrix3();
+ function stamp(kind,g,x,y,z,w,h,d,c,rot,uv=[1,1,0,0],dark=0,group=''){
+   const key=kind+group+(decks?'':':'+Math.floor(x/60)+':'+Math.floor(z/60));
+   if(!batches.has(key))batches.set(key,{kind,group,p:[],n:[],uv:[],rgb:[],idx:[],spans:[]});
+   const out=batches.get(key),a=g.attributes,col=C(c),o=out.p.length/3;
+   if(group==='crown')out.spans.push([actor,o,o+a.position.count]);
+   scratch.position.set(x,y,z);scratch.scale.set(w,h,d);
+   if(rot?.isQuaternion)scratch.quaternion.copy(rot);
+   else scratch.rotation.set(rot?.[0]||0,rot?.[1]||0,rot?.[2]||0,'YXZ');
+   scratch.updateMatrix();nr.getNormalMatrix(scratch.matrix);
+   for(let j=0;j<a.position.count;j++){
+     v.fromBufferAttribute(a.position,j).applyMatrix4(scratch.matrix);out.p.push(v.x,v.y,v.z);
+     const k=1-dark*Math.max(0,Math.min(1,.5-a.position.getY(j)));
+     out.rgb.push(col.r*k,col.g*k,col.b*k);
+     v.fromBufferAttribute(a.normal,j).applyMatrix3(nr).normalize();out.n.push(v.x,v.y,v.z);
+     out.uv.push((a.uv?.getX(j)||0)*uv[0]+uv[2],(a.uv?.getY(j)||0)*uv[1]+uv[3]);
+   }
+   if(g.index) for(const j of g.index.array)out.idx.push(o+j);
+   else for(let j=0;j<a.position.count;j++)out.idx.push(o+j);
+ }
+ function flush(parent=root){
+   for(const {kind,group,p,n,uv,rgb,idx,spans} of batches.values()){
+     const g=new T.BufferGeometry();
+     for(const [key,arr,k] of [['position',p,3],['normal',n,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(key,new T.Float32BufferAttribute(arr,k));
+     g.setIndex(idx);g.computeBoundingSphere();
+     let mat=pal[kind];
+     if(spans.length){
+       mat=pal['top'+kind]||=shade(mat.clone(),kind.startsWith('leaf')?'crownleaf':'crown');
+       const attr=new T.BufferAttribute(new Uint8Array(p.length/3),1,true);
+       attr.setUsage(T.DynamicDrawUsage);g.setAttribute('hides',attr);
+       for(const [a,i,j] of spans)a.parts.push([attr,i,j]);
+     }
+     const mesh=add(g,mat,parent,!kind.startsWith('leaf')&&kind!=='glow');
+     if(!decks&&kind.startsWith('leaf')&&!spans.length){
+       mesh.userData.understory=true;
+       mesh.visible=GFX.cover;
+     }
+   }
+   batches.clear();
+ }
+ function slab(kind,x,y,z,w,h,d,c,rot,group=''){
+   const uv=kind==='oak'?[Math.max(.15,w/4),Math.max(.09,h/2,d/3),R(),R()]:[w/2.5+.27,Math.max(h,d)/2.5+.2,R(),R()];
+   stamp(kind,box,x,y,z,w,h,d,c,rot,uv,.24,group);
+ }
+ const cylinders=new Map();
+ function rod(kind,a,b,r,c,ratio=1,sides=8,group=''){
+   const key=ratio+'_'+sides;
+   if(!cylinders.has(key))cylinders.set(key,new T.CylinderGeometry(ratio,1,1,sides));
+   const delta=b.clone().sub(a),mid=a.clone().add(b).multiplyScalar(.5);
+   stamp(kind,cylinders.get(key),mid.x,mid.y,mid.z,r,delta.length(),r,c,new T.Quaternion().setFromUnitVectors(V(0,1,0),delta.normalize()),[.65,delta.length()*.6,R(),R()],.21,group)
+ }
+ function clump(i,x,y,z,w,h,ang=R()*pi,k=1,group='',tip=0){
+   const c=bias([0xc3e6ba,0xb6cfb2,0xaac6aa,0xafcaab][i],k*1.22);
+   if(group==='crown'){
+     if(actor.type==='snowpine')c.setHex(0xe4efff).multiplyScalar(1.55);
+     if(actor.type==='autumn')c.setHex(0xfd763a).multiplyScalar(1.3);
+   }
+   const count=i===3?1:i===2?3:2;
+   for(let j=0;j<count;j++){
+     const a=ang+j*pi/count;
+     stamp('leaf'+i,quad,x,y+(i===3?-h*.445:h*.42),z,w,h,1,c,[i===3?-.17:i===2?f(-.83,.48):tip||f(-.37,.37),a,f(-.13,.13)],[1,1,0,0],i===3?.07:.46,group);
+   }
+ }
+ // Soft grounding under foliage, stone and timber. Painted into the terrain's AO channel below.
+ function shadow(x,z,r,k=.43){if(!decks)patches.push([x,z,r,k])}
+
+ function stoneMesh(){
+   const geo=new T.IcosahedronGeometry(1,1),p=geo.attributes.position,u=geo.attributes.uv;
+   const seed=R()*30;
+   for(let i=0;i<p.count;i++){
+     let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+     const k=.95+.116*sin(x*5.7+y*13+z*2+seed)+.05*cos(z*12+seed);
+     x=(Math.sign(x)*Math.pow(abs(x),.72)+y*.105)*k;
+     z=Math.sign(z)*Math.pow(abs(z),.72)*k;
+     y=Math.sign(y)*Math.pow(abs(y),.61)*k+x*.12;
+     p.setXYZ(i,x,y,z);
+     u.setXY(i,x*.46+z*.15+.5,z*.51+y*.34+.5);
+   }
+   geo.computeVertexNormals();return geo
+ }
+ const chunks=Array.from({length:8},stoneMesh);
+ function rock(x,y,z,w,h,d,alive=true,k=1){
+   const a=f(-pi,pi);
+   stamp('stone',sample(chunks),x,y,z,w,h,d,bias(sample([0x979e99,0xbabdac,0x899295,0xadb4aa,0x8e958b]),k),[f(-.15,.15),a,f(-.18,.18)],[w*.73+.4,h*.58+.5,R(),R()],.35);
+   if(w>.45&&alive&&R()<.52)stamp('moss',sample(chunks),x+.04,y+h*.68,z,w*.83,h*.36,d*.79,0x737e65,[0,a,.05],[.6,.6,R(),R()],.2);
+   if(y+h>.62&&w>.35)shadow(x,z,w*1.6,.57);
+ }
+
+ function tree(x,z,size,type){
+   const key='crown',y=land(x,z)-.23,angle=f(-1,1);
+   const main=V(x,y,z),knee=V(x+.4*angle,y+2.7*size,z),crown=V(x-.31*size,y+5.9*size,z+.41);
+   const count=mobile||low?4:6;
+   actor={x,y,z,type,parts:[],top:crown.y+1.9*size,r:2.55*size,fade:0};grove.push(actor);
+   shadow(x,z,3.8*size,.83);
+   const base=main.clone().lerp(knee,.37);
+   rod('oak',main,base,.69*size,0x645b55,.865,9);
+   rod('oak',base,knee,.597*size,0x645b55,.74,9,key);
+   rod('oak',knee,crown,.47*size,0x7d6856,.36,9,key);
+   for(let j=0;j<count;j++){
+     const a=TAU*j/count+angle,s=sin(a),c=cos(a),r=f(1.48,2.24)*size;
+     const bx=x+r*c,bz=z+r*s;
+     const branch=V(bx,crown.y+f(-1.26,.68)*size,bz);
+     rod('oak',knee.clone().lerp(crown,R()*.62),branch,.192*size,0x6a5442,.23,6,key);
+     rod('oak',main.clone().add(V(0,.84*size,0)),V(bx,land(bx,bz)-.14,bz),.313*size,0x655a4b,.08,6);
+     if(type==="deadtree")continue;
+     clump(2,bx,branch.y-.85*size,bz,4.52*size,3.12*size,a,f(.66,1.12),key);
+     if(j%2===0)clump(3,bx,branch.y,bz,1.24*size,f(1.4,2.4)*size,a,.86,key);
+   }
+   if(type==="deadtree")return;
+   clump(2,x,crown.y+.55,z,5*size,3.48*size,R()*pi,1.16,key);
+   if(lush)clump(0,x+.49,y+.21,z,1.38*size,.66*size);
+ }
+
+ function scatter(kind,spots){
+   if(['pine','pine2','snowpine','autumn','deadtree'].includes(kind)){
+     for(const a of spots)tree(a.x,a.z,a.s*.81,kind);
+   }else if(kind==='rock'){
+     for(const a of spots)rock(a.x,a.y+.15*a.s,a.z,.85*a.s,.66*a.s,.8*a.s,lush);
+   }else if(kind==='bush'&&lush){
+     for(const a of spots)clump(0,a.x,a.y,a.z,2.1*a.s,1.25*a.s,a.ry);
+   }else return false;
+   return true;
+ }
+ function tick(dt,cam,hero,extras=[]){
+   clock.value=performance.now()*.001;
+   for(const lamp of lights)lamp.material.opacity=.63+.046*sin(clock.value*8+lamp.position.z);
+   if(!grove.length||!hero)return;
+   const eye=cam.position;
+   function blocked(a,o){
+     const x=eye.x-o.x,z=eye.z-o.z,y=o.y+1,dx=a.x-o.x,dz=a.z-o.z;
+     const t=(dx*x+dz*z)/(x*x+z*z||1);
+     if(t<-.08||t>1.14)return false;
+     const h=y+t*(eye.y-y);
+     if(h>a.top+1||h<a.y-1)return false;
+     const r=(h>a.top-4.9?a.r:1.04)+1.08;
+     return (dx-x*t)**2+(dz-z*t)**2<r*r;
+   }
+   for(const a of grove){
+     const hide=blocked(a,hero)||extras.some(o=>o&&blocked(a,o));
+     const end=hide?255:0;
+     if(a.fade===end)continue;
+     const amount=Math.max(1,Math.ceil(Math.min(.09,dt)*1600));
+     a.fade=hide?Math.min(end,a.fade+amount):Math.max(0,a.fade-amount);
+     for(const [attr,i,j] of a.parts){attr.array.fill(a.fade,i,j);attr.needsUpdate=true}
+   }
+ }
+ // Keep the walkable surface of the deck for navigation and loot. Render the
+ // riverbed below it so that there is no grassy ridge underneath the boards.
+ function bed(x,z,h){
+   if(!trail?.channel)return h;
+   for(const b of trail.bridges){
+     const dx=x-b.center.x,dz=z-b.center.z,u=abs(dx*trail.co+dz*trail.si),v=abs(dz*trail.co-dx*trail.si);
+     if(u<4.2&&v<6.24)return h+(Math.min(h,trail.height-4.4)-h)*sstep(6.24,4.84,v)*sstep(4.2,2.68,u);
+   }
+   return h
+ }
+ function ground(mesh){
+   terrain=mesh;
+   mesh.userData.bankMesh=true;
+   const g=mesh.geometry,a=g.attributes,mask=a.landMask,arr=new Float32Array(a.position.count*3);
+   for(let i=0;i<a.position.count;i++){
+     arr[i*3]=mask.getY(i);arr[i*3+1]=1-mask.getX(i);arr[i*3+2]=1;
+   }
+   g.setAttribute('soil',a.color);
+   g.setAttribute('color',new T.BufferAttribute(arr,3));
+   mesh.material=shade(new T.MeshPhongMaterial({vertexColors:true,specular:0x101010,shininess:8}),'land');
+ }
+ function river(g,L){
+   const a=g.attributes.position,arr=new Float32Array(a.count*3),size=Math.min(half+8,L.size*.5);
+   for(let i=0;i<a.count;i++){
+     const px=a.getX(i),pz=a.getZ(i);
+     const x=abs(px)>L.size*.499?px:px*size*2/L.size,z=abs(pz)>L.size*.499?pz:pz*size*2/L.size;
+     a.setXYZ(i,x,0,z);
+     const h=bed(x,z,land(x,z))-L.level;
+     arr[i*3]=Math.min(7,-h*.46);arr[i*3+1]=h;
+   }
+   g.setAttribute('color',new T.BufferAttribute(arr,3));
+   const water=new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x000000});
+   water.onBeforeCompile=s=>{
+     s.uniforms.waveTime=clock;s.uniforms.wNoise={value:wind};s.uniforms.bed={value:stone};
+     s.vertexShader='varying vec3 waterP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwaterP=position;');
+     s.fragmentShader='varying vec3 waterP; uniform float waveTime; uniform sampler2D wNoise,bed;\n'+s.fragmentShader
+     .replace('#include <color_fragment>','')
+     .replace('#include <envmap_fragment>',`
+       vec2 p=waterP.xz;
+       float t=waveTime;
+       vec2 a=texture2D(wNoise,p*.086-vec2(.042*t,.003*t)).rg-.5;
+       vec2 b=texture2D(wNoise,p.yx*vec2(.153,.118)+a*.13+vec2(.013,-.067)*t).rg-.5;
+       vec2 q=p+a*.32+b*.175;
+       float shoal=smoothstep(-4.3,.07,vColor.y+a.y+.32*b.y);
+       vec3 stone=texture2D(bed,q*.4).rgb;
+       float rip=texture2D(wNoise,p*vec2(.24,.54)+b*.15-vec2(.16*t,.018*t)).g;
+       float sunning=smoothstep(.35,.68,texture2D(wNoise,q*.078).r);
+       float sparkle=pow(smoothstep(.64,.9,rip+b.x*.4),2.)*sunning;
+       float edge=1.-smoothstep(.035,.48,vColor.x+a.y*.46+b.y*.37);
+       float rim=(1.-smoothstep(.0,.105,abs(vColor.x+a.y*.31+.16*b.y+.038*sin(3.*t+p.x*4.4))));
+       vec3 sea=mix(vec3(.026,.151,.152),vec3(.14,.41,.37)*(.55+stone*1.2),shoal);
+       sea+=vec3(.055,.107,.116)*(a.x+b.y+.22)*.69;
+       sea+=vec3(.135,.215,.183)*sunning*(.5+1.4*a.y+1.1*b.x);
+       vec3 light=clamp(outgoingLight*.8,vec3(.75),vec3(1.18));
+       vec2 waveUV=q*vec2(.26,.65)-vec2(.22,.012)*t;
+       float micro=texture2D(wNoise,waveUV).g;
+       float fleck=texture2D(wNoise,q*vec2(.66,1.3)+vec2(-.15,.011)*t).b;
+       sea+=vec3(.07,.103,.119)*smoothstep(.5,.8,micro+fleck*.13);
+       sea+=vec3(.75,.82,.78)*smoothstep(.63,.82,micro*.81+fleck*.23)*sunning;
+       float foam=(edge*.46+rim*.59)*smoothstep(.36,.86,micro+b.y*.66+.1);
+       float wake=1.-smoothstep(.02,.165,abs(vColor.x+a.y*.47+.19*b.y-.31-.14*sin(t*3.3+q.x*5.)));
+       foam+=wake*.51*smoothstep(.35,.68,micro+a.x);
+       outgoingLight=(sea*vec3(1.,1.24,1.22)+vec3(.72,.88,.84)*foam+sparkle*vec3(1.14,1.09,.93))*light;
+     `);
+   };
+
+   water.toneMapped=false;
+   return water;
+ }
+ // Hand-fitted blocks, arch voussoirs, an old paved road and the keepers' post.
+ const blockGeo=new T.BoxGeometry(1,1,1,3,3,3),bp=blockGeo.attributes.position;
+ for(let i=0;i<bp.count;i++){
+   let x=bp.getX(i),y=bp.getY(i),z=bp.getZ(i);
+   const v=[x,y,z].map(u=>Math.sign(u)*(abs(u)<.4?.407:.5));
+   const fade=1-.052*(v.filter(u=>abs(u)>.45).length-1);
+   bp.setXYZ(i,...v.map(u=>u*fade))
+ }
+ blockGeo.computeVertexNormals();
+ function brick(x,y,z,w,h,d,c,rot,group=''){
+   stamp('stone',blockGeo,x,y,z,w,h,d,bias(c,f(.8,1.14)),rot,[.37+w*.21,.29+Math.max(h,d)*.3,R(),R()],.26,group);
+ }
+ const grey=0xa9aea3, chalk=0xd4caae;
+ function arch(x,z,base,span,yaw,group){
+   const v=(dx,dz)=>[x+dx*cos(yaw)+dz*sin(yaw),z-dx*sin(yaw)+dz*cos(yaw)];
+   function stone(dx,dy,dz,w,h,d,c,rz=0){
+     const [a,b]=v(dx,dz);brick(a,base+dy,b,w,h,d,c,[0,yaw,rz],group)
+   }
+   for(const s of both){
+     const u=s*span,[a,b]=v(u,0);
+     shadow(a,b,1.78,.86);
+     for(let j=0;j<7;j++){
+       const w=j===0?1.48:j===1||j===6?1.22:1.04;
+       stone(u,.48*j+.165,0,w,.49,w*1.12,grey);
+     }
+     stone(u,3.33,0,1.43,.22,1.56,chalk);
+     stone(u,.62,0,1.51,.16,1.62,grey);
+     for(const k of both)stone(u+k*.35,2.01,.57,.155,2.16,.22,chalk);
+     for(const k of both){
+       const [p,q]=v(u+.59*k,.7);
+       clump(3,p,3.47,q,.76,f(1.38,3.22),yaw,.81,group);
+     }
+     for(let i=0;i<7;i++){
+       const p=a+f(-1,1),q=b+f(-.65,.85);
+       rock(p,land(p,q)+.08,q,f(.23,.68),f(.22,.62),.56,true);
+     }
+   }
+   for(let j=0;j<=16;j++){
+     const a=(j-8)*pi/17;
+     stone(span*sin(a),3.49+span*cos(a),0,span*.198,j===8?1.26:1.01,1.3,j===8?chalk:grey,-a);
+     for(const s of both)stone((span-.328)*sin(a),3.49+(span-.328)*cos(a),.68*s,span*.172,.193,.18,chalk,-a);
+     if(R()<.72){
+       const [p,q]=v((span+.3)*sin(a),.78);
+       clump(3,p,base+3.91+span*cos(a),q,1.12,f(.55,2.34),yaw,.97,group)
+     }
+   }
+ }
+
+ function bridge(p,b){
+   flush();decks=true;
+   const parent=new T.Group();
+   parent.position.set(b.center.x,p.height-1.446,b.center.z);
+   parent.rotation.y=-Math.atan2(p.si,p.co);root.add(parent);
+ // The deck, trestles, joinery, ironwork and catenary rope are all solids.
+ const post=0x9b8270, deep=0x776156, iron=0x514138;
+ for(let j=0;j<28;j++){
+   const z=(j-13.5)*.454;
+   slab('oak',f(-.044,.044),1.378+f(-.012,.012),z,f(3.55,3.8),.19,.44,bias(0xaeacb2,f(.76,1.16)),[0,f(-.006,.006),f(-.008,.008)]);
+   for(const s of both){
+     const x=1.36*s;
+     rod('bronze',V(x,1.466,z),V(x,1.502,z),.039,iron,1,6);
+     if(R()<.25)slab('oak',s*1.52,1.483,z+.06,.52,.008,.015,0x423221);
+   }
+ }
+ const halo=document.createElement('canvas');halo.width=halo.height=128;
+ const hctx=halo.getContext('2d'),grad=hctx.createRadialGradient(64,64,0,64,64,64);
+ for(const [a,k] of [[0,1],[.14,.66],[.38,.22],[.72,.035],[1,0]])grad.addColorStop(a,'rgba(255,255,255,'+k+')');
+ hctx.fillStyle=grad;hctx.fillRect(0,0,128,128);
+ const flameTex=track(new T.CanvasTexture(halo));
+ function lamp(x,y,z){
+   const b=V(x,y,z),up=V(0,1,0);
+   rod('bronze',b,b.clone().addScaledVector(up,.095),.28,iron,1,6);
+   rod('glow',V(x,y+.07,z),V(x,y+.65,z),.197,0xffd260,1,6);
+   for(let j=0;j<6;j++){
+     const a=j*pi/3;rod('bronze',V(x+.205*sin(a),y,z+.205*cos(a)),V(x+.205*sin(a),y+.66,z+.205*cos(a)),.03,0x39251a,1,5);
+   }
+   rod('bronze',V(x,y+.63,z),V(x,y+.72,z),.298,0x4e301d,1,6);
+   rod('bronze',V(x,y+.72,z),V(x,y+.92,z),.284,iron,.27,6);
+   rod('bronze',V(x,y+.88,z),V(x,y+1,z),.07,0xa57339,.75);
+   stamp('bronze',new T.TorusGeometry(.09,.016,5,14),x,y+1.065,z,1,1,1,0x423726);
+   const orb=new T.Sprite(new T.SpriteMaterial({map:flameTex,color:0xff9a32,blending:T.AdditiveBlending,depthWrite:false,opacity:.65}));
+   orb.position.set(x,y+.37,z);orb.scale.setScalar(2.42);parent.add(orb);lights.push(orb);
+ }
+ for(const s of both){
+   const x=s*1.7;
+   slab('oak',x*.82,1.1,0,12.85,.42,.3,deep,[0,pi/2,0]);
+   for(let j=-2;j<=2;j++){
+     const z=j*2.965, top=abs(j)===2?3.02:2.61;
+     slab('oak',x,(top-1.42)/2,z,top+1.42,.275,.285,post,[0,0,pi*.5]);
+     slab('oak',x,top,z,.338,.115,.338,0xd1ad84);
+     for(const y of [1.32,top-.24,top-.35])slab('bronze',x,y,z,.306,.077,.306,iron);
+     if(abs(j)===2)lamp(x,top+.035,z);
+     if(j!==2){
+       const end=j===1?3.02:2.61;
+       function pt(k){const u=k/10;return V(x,(1-u)*top+end*u-.23-.28*4*u*(1-u),z+u*2.965)}
+       for(let k=0;k<10;k++)rod('rope',pt(k),pt(k+1),.049,0xe9ceac,1,6);
+     }
+     if(j!==0)rod('oak',V(x,.16,z),V(x*.84,1.12,z-Math.sign(j)*1.12),.113,deep,1,5);
+     if(abs(j)<2)slab('oak',0,1,z,3.63,.19,.28,post);
+   }
+   for(let i=0;i<42;i++){
+     const z=f(-6,6),u=x+f(-.15,.12);stamp('moss',pebble,u,1.452,z,.079,.031,f(.05,.16),0x6d853d,[0,R()*.3,0]);
+   }
+ }
+
+   flush(parent);decks=false;
+   for(const s of both)for(let i=-16;i<=16;i++){
+     if(abs(i)<3)continue;
+     const x=i*.89,z=s*f(5.35,6.42),a=p.at(b.u+x*p.flip,z);
+     const y=land(a.x,a.z);
+     if(roadDist(a.x,a.z)<2.05)continue;
+     rock(a.x,Math.min(p.height-.52,y+.45),a.z,f(.67,1.46),f(.74,1.25),f(.7,1.55),lush);
+     if(lush&&y>level.liqLevel+.07)clump(1,a.x,y-.1,a.z,1.36,f(1.05,1.78));
+   }
+   const a=p.at(b.u-9.46*p.flip,-6.8);
+   if(roadDist(a.x,a.z)>3)arch(a.x,a.z,p.height-.72,2.5,parent.rotation.y+.37);
+ }
+ // The original tent's collision circle remains in use in each layout.
+ function camp(g,c){
+   const variant=trail.camps[c.idx],a=g.rotation.y;
+   const at=(u,v)=>[c.x+cos(a)*u+sin(a)*v,c.z-sin(a)*u+cos(a)*v];
+   function piece(k,u,y,v,w,h,d,col,rz=0){
+     const [x,z]=at(u,v);
+     slab(k,x,c.y+y,z,w,h,d,col,[0,a,rz]);
+   }
+   const wood=0xb39b82,stone=0xb4b0a7;
+   if(variant===0||variant===3){
+     // Sentry platform or prospector's shed
+     const high=variant===0?2.36:1;
+     for(const i of both)for(const j of both)
+       piece('oak',-1.6+i*.69,high*.5+.71,.4+j*.65,.16,high+1.54,.17,wood);
+     for(let i=0;i<6;i++)piece('oak',-1.6,high,i*.29-.32,1.96,.14,.275,wood);
+     for(const j of both){
+       piece('oak',-1.6+j*.55,high+1.8,.4,1.33,.16,2.1,0x965c42,-j*.46);
+       piece('oak',-1.6+j*.69,high+.58,.4,.11,.18,1.51,wood);
+     }
+     if(variant===3)for(let i=0;i<5;i++){
+       const [x,z]=at(1.38+f(-.6,.6),f(-.5,.7));
+       rock(x,c.y+.19,z,.51,.51,.47,false);
+     }
+   }else if(variant===1||variant===4){
+     // Broken shrine or an abandoned wall with a brazier
+     for(let i=-1;i<=1;i++)for(let j=0;j<(i===0?5:variant===1?2:1);j++){
+       const [x,z]=at(-1.6+i*.8,.4);brick(x,c.y+.24+.48*j,z,.81,.49,.93,stone,[0,a+f(-.055,.055),0]);
+     }
+     if(variant===1){
+       piece('stone',-1.6,2.56,.4,1.28,.32,1.26,0xdac6a0);
+       piece('glow',-1.6,3.04,.4,.44,.44,.44,0xe49e31,.78);
+     }else for(let j=0;j<4;j++)piece('oak',1+j*.41,.68,-.58,.26,1.5+f(-.32,.37),.31,wood,j*-.08);
+   }else{
+     // Supply wagon or canvas bivouac
+     if(variant===2){
+       piece('oak',-1.6,.6,.4,2.04,.24,1.26,wood);
+       for(const j of both){
+         piece('oak',-1.6,.91,.4+j*.59,2,.48,.12,wood);
+         for(const i of both){
+           const [x,z]=at(-1.6+i*.69,.4+j*.73);
+           stamp('oak',new T.TorusGeometry(.44,.082,6,12),x,c.y+.46,z,1,1,1,0xbb9368,[0,a,0]);
+         }
+       }
+     }
+     for(const j of both)for(let i=0;i<6;i++)
+       piece('rope',-1.6+j*.61,variant===2?1.52:.77,.367*i-.52,1.94,.075,.38,i%2?0xa35c43:0xd9b788,-j*(variant===2?.56:.87));
+   }
+   shadow(c.x,c.z,3.8,.73);
+ }
+ function woodlands(){
+   if(!cliffs||!trail?.fresh)return;
+   const place=(x,z)=>{
+     const y=land(x,z);
+     if(y<level.liqLevel+.44||y>6.1||slopeAt(x,z)>1.24||!reserveFree(x,z,3.8,3.6))return;
+     const scale=f(.78,1.32);
+     tree(x,z,scale,'pine');reserve(x,z,3.8);addObs(x,z,.61*scale);
+   };
+   for(const bridge of trail.bridges){
+     for(const i of both)for(const j of both)for(const r of [7,11,16]){
+       const a=trail.at(bridge.u+trail.flip*i*(r+f(-1,1)),j*f(8,12));
+       place(a.x,a.z);
+     }
+   }
+   for(let i=0;i<180;i++)place(f(6-half,half-6),f(6-half,half-6));
+ }
+ function finish(){
+   if(!terrain)return;
+   const paths=level.roads||[],pass=trail?.channel;
+   if(!level.castle){
+     const n=low?280:mobile?590:1140;
+     for(let i=0;i<n;i++){
+       const x=f(-half,half),z=f(-half,half),y=land(x,z);
+       if(y<level.liqLevel+.14||y>7.5||roadDist(x,z)<2.2||slopeAt(x,z)>1.42)continue;
+       if(lush){
+         clump(i%3===0?1:0,x,y-.08,z,f(.58,1.8),f(.46,1.12));
+         if(i%6===0)shadow(x,z,1.2,.35);
+       }
+       if(i%9===1)rock(x,y-.07,z,f(.24,.57),f(.14,.43),.44,lush);
+     }
+     const stoneRoad=pass||trail?.k===4||trail?.rare;
+     for(const edge of paths){
+       const [a,b]=edge,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),angle=Math.atan2(dx,dz);
+       if(len<.1)continue;
+       for(let i=.28;i<len;i+=low?1.41:.83){
+         const x=a.x+dx*i/len,z=a.z+dz*i/len;
+         if(pass&&abs(z*trail.co-x*trail.si)<6.6)continue;
+         const s=side()*f(1.9,3.1),u=x+dz/len*s,v=z-dx/len*s,h=land(u,v);
+         if(lush&&h>=level.liqLevel+.13&&slopeAt(u,v)<1)
+           clump(0,u,h-.06,v,f(.72,1.26),f(.42,.93),angle+R());
+         if(R()<.51)stamp('stone',pebble,u,h,v,f(.09,.39),f(.095,.26),.23,0xa69e90,[.1,angle,.17]);
+         if(edge.branch||!stoneRoad||R()<.24)continue;
+         for(let j=-1;j<=1;j++){
+           if(R()<.23)continue;
+           const off=j*.83+(i%2)*.14-.12;
+           const px=x+dz/len*off,pz=z-dx/len*off;
+           slab('stone',px,land(px,pz)-.055,pz,.8,.148,.78,bias(0xb7b5ae,f(.65,1.08)),[f(-.065,.065),angle+f(-.096,.096),f(-.08,.08)]);
+         }
+       }
+     }
+   }
+   // Contact shade in the terrain grid. Avoid a draw call or a shadow map per prop.
+   const g=terrain.geometry,color=g.attributes.color,seg=g.parameters.widthSegments,
+     size=g.parameters.width,step=size/seg;
+   for(const [x,z,r,k] of patches){
+     const x0=Math.max(0,Math.floor((x-r+size/2)/step)),z0=Math.max(0,Math.floor((z-r+size/2)/step));
+     for(let i=x0;i<=seg&&i*step<=x+r+size/2;i++)for(let j=z0;j<=seg&&j*step<=z+r+size/2;j++){
+       const idx=j*(seg+1)+i,t=sstep(0,r,Math.hypot(i*step-x-size/2,j*step-z-size/2));
+       color.setZ(idx,Math.min(color.getZ(idx),1-k*(1-t)));
+     }
+   }
+   color.needsUpdate=true;
+   // Architectural meshes only. Keep character, flag, loot and effect materials intact.
+   root.traverse(o=>{
+     const m=o.material;
+     if(!m?.isMeshStandardMaterial||m.map||m.transparent||m.vertexColors||o.isSkinnedMesh||o.isInstancedMesh||
+       !['BoxGeometry','CylinderGeometry'].includes(o.geometry?.type))return;
+     const c=m.color;
+     if(c.r>.93||c.b>c.r*1.35||m.emissive.getHex()!==0)return;
+     m.map=c.r>c.b*1.55?oak:stone;c.multiplyScalar(1.31);m.needsUpdate=true;o.receiveShadow=true;
+   });
+   flush();
+   patches.length=0;
+ }
+ return {ground,bed,river,scatter,bridge,camp,finish,tick,grove,woodlands}
+}
+
+
   function buildTerrain() {
+    const studio=worldRoot.userData.living=livingStudio();
     var b = P.b, pal = b.pal, seg = P.seg || (document.body.classList.contains('lite') ? 100 : isMobile ? 115 : 150);
     if(ARENA_REQ) seg=Math.min(seg,isMobile?80:94);
     if(P.trail)seg=Math.max(seg,Math.ceil((HALF+14)*(isMobile?1.82:2.35)));
@@ -2552,7 +3126,7 @@ function pressureTick(g,dt,dist,safe){
       var crest=2.4+noise*8+1.6*Math.sin(x*.17+z*.13+noise*3);
       return lerp(H(x,z),crest,sstep(0,12,edge))*(1-sstep(15+noise*6,25,edge))-2*sstep(22,25,edge);
     };
-    for (vi = 0; vi < tp.count; vi++) tp.setY(vi, surfaceHeight(tp.getX(vi), tp.getZ(vi)));
+    for (vi = 0; vi < tp.count; vi++) tp.setY(vi, studio.bed(tp.getX(vi),tp.getZ(vi),surfaceHeight(tp.getX(vi), tp.getZ(vi))));
     P.lootSurface={tp,seg,radius};
     if(beach && P.dock){
       var d=P.dock,dist=12;
@@ -2621,7 +3195,7 @@ function pressureTick(g,dt,dist,safe){
     var terrain = new THREE.Mesh(g, mat);
     if(land){g.setAttribute('landMask',new THREE.BufferAttribute(land,2));terrainMaterial(mat,!!meadow);}
     terrain.receiveShadow = true; terrain.castShadow = b.kind!=='island' && !isMobile && !document.body.classList.contains('lite');
-    track(g); track(mat); W(terrain);
+    studio.ground(terrain);track(g); track(mat); W(terrain);
   }
   function buildLiquid() {
     liquidMesh = null; liquidMat = null;
@@ -2633,7 +3207,9 @@ function pressureTick(g,dt,dist,safe){
       liquidMat.emissive.multiplyScalar(P.b.id==='lava'?.72:.29);
 
     }
-    animateLiquid(liquidMat,P.b.kind==='cave');
+    if(P.b.kind==='island'||P.b.id==='flood'){
+      liquidMat.dispose();liquidMat=worldRoot.userData.living.river(g,L);
+    }else animateLiquid(liquidMat,P.b.kind==='cave');
     liquidMesh = new THREE.Mesh(g, liquidMat); liquidMesh.position.y = L.level; liquidMesh.userData.cave = P.b.kind === 'cave';
     track(g); track(liquidMat); W(liquidMesh);
   }
@@ -6360,7 +6936,8 @@ function pressureTick(g,dt,dist,safe){
       var c = { idx: i, lvl: lvl, name: b.names[i % b.names.length], x: st.x, z: st.z, y: H(st.x, st.z), total: P.totals[i], boss: false, goblins: [], cleared: false, ease: easeAt(P.depth, i, P.sites.length) };
       if (P.largeRegion) c.story = FRONTIER_STORIES[i] || '';
       var g = new THREE.Group(); g.position.set(c.x, c.y, c.z); g.rotation.y = rand() * 6.28;
-      if(villageTents){addVillageTent(g,-1.6,.02,.4,1,tentMats[c.idx%3]);addVillageTent(g,1.7,.02,-.9,.76,tentMats[(c.idx+1)%3]);}
+      if(P.trail?.fresh)worldRoot.userData.living.camp(g,c);
+      else if(villageTents){addVillageTent(g,-1.6,.02,.4,1,tentMats[c.idx%3]);addVillageTent(g,1.7,.02,-.9,.76,tentMats[(c.idx+1)%3]);}
       else{var tent = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.7, 5), tentMats[c.idx % 3]); tent.position.set(-1.6, 0.8, 0.4); tent.castShadow = true; g.add(tent);
       var tent2 = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.3, 5), tentMats[(c.idx + 1) % 3]); tent2.position.set(1.7, 0.6, -0.9); tent2.castShadow = true; g.add(tent2);}
       for (var q = 0; q < 6; q++) { var st2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), rockMat), an = q / 6 * 6.283; st2.position.set(Math.cos(an) * 0.5, 0.08, Math.sin(an) * 0.5); st2.rotation.set(q, q * 2, 0); g.add(st2); }
@@ -6623,6 +7200,13 @@ function pressureTick(g,dt,dist,safe){
       hemi.color.setHex(cave?0xb7bde8:0xe6ecff);
       hemi.groundColor.setHex(cave?0x735284:0x927698);
       scene.fog.color.setHex(low);scene.fog.density=cave?.016:.009;
+    }
+    if(P.b.id==='flood'||(P.b.kind==='island'&&!P.outer&&P.b.cover?.kind==='grass')){
+      const day=(1-m)*(P.b.id==='flood'?.94:.64);
+      sunDirNow.lerp(tmpV.set(-.6,.89,-.42).normalize(),day).normalize();
+      sun.color.lerp(C(0xffe1ad),day);sun.intensity=lerp(sun.intensity,1.18,day);
+      hemi.color.lerp(C(0xcde3ff),day);hemi.groundColor.lerp(C(0xbba38e),day);hemi.intensity=lerp(hemi.intensity,.65,day);
+      scene.fog.color.lerp(C(0x687d76),day);scene.fog.density=lerp(scene.fog.density,.013,day);
     }
     if (liquidMat) { liquidMat.color.lerpColors(A.liq, B.liq, m); liquidMat.specular.lerpColors(A.spec, B.spec, m);
       if(dusk){liquidMat.color.lerp(C(0x543b60),dusk);liquidMat.specular.lerp(C(0xffbc76),dusk);}
@@ -7036,7 +7620,46 @@ function depthPlan(d) {
   const at=(u,v)=>({x:flip*u*co-v*si,z:flip*u*si+v*co});
   const nodes=sites.map(([x,z],i)=>at(x*half+(i?rng()*3-1.5:0),z*half+(i?rng()*3-1.5:0)));
   const n=sites.length-2,goal=rare?'seals':['captains','seals','camps'][Math.floor(rng()*3)];
-  return {d,k,name,n,half,rare,goal,at,co,si,flip,nodes,links:links.split(' '),rng,
+  const fresh=S.villageJournal?.layout32!==d;
+  let edges=links.split(' ');
+  // Keep the crossing corridors and the citadel intact. Other camps choose
+  // separated clearings, then grow a spanning tree and optional shortcuts.
+  if(fresh&&k!==7&&k!==2&&!rare){
+    const roll=mulberry(0x13f80a^Math.imul(d,92821));
+    const base=nodes[0],end=nodes.at(-1),v=base.z*co-base.x*si;
+    const keep=[end,at(-12,v+2),at(10,v+1)],picked=[];
+    const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+    const count=Math.max(2,Math.min(6,n+Math.floor(roll()*3)-1));
+    for(let i=0;i<140&&picked.length<count;i++){
+      const pt=at((roll()-.5)*half*1.52,(roll()-.57)*half*1.34);
+      if(Math.max(Math.abs(pt.x),Math.abs(pt.z))>half-9||gap(base,pt)<19||
+         keep.some(o=>gap(pt,o)<12)||picked.some(o=>gap(pt,o)<Math.max(14,half*.36)))continue;
+      picked.push(pt);
+    }
+    if(picked.length===count){
+      picked.sort((a,b)=>gap(a,base)-gap(b,base));
+      nodes.splice(1,n,...picked);
+      const connected=[0],left=picked.map((_,i)=>i+1);
+      edges=[];
+      // Connect the altar last so the exit is never required to reach a camp.
+      while(connected.length<nodes.length){
+        if(!left.length)left.push(nodes.length-1);
+        let best=Infinity,from,to;
+        for(const i of connected)for(const j of left){
+          const cost=gap(nodes[i],nodes[j])*(.75+roll()*.6);
+          if(cost<best){best=cost;from=i;to=j}
+        }
+        connected.push(to);left.splice(left.indexOf(to),1);
+        edges.push(''+from+to);
+      }
+      const pairs=[];
+      for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++)
+        if(!edges.includes(''+i+j)&&!edges.includes(''+j+i)&&gap(nodes[i],nodes[j])<half*1.11)pairs.push(''+i+j);
+      for(let i=0,m=Math.floor(roll()*(count*.6+1));i<m&&pairs.length;i++)
+        edges.push(...pairs.splice(Math.floor(roll()*pairs.length),1));
+    }
+  }
+  return {d,k,name,n:nodes.length-2,half,rare,goal,at,co,si,flip,nodes,links:edges,rng,fresh,
     sides:[],bridges:[],paths:[],stops:[],targets:[],claimed:false,channel:k===2||k===7};
 }
 
@@ -7091,6 +7714,13 @@ function layDepth(p){
   if(p.goal==='seals')p.sides=[spur(P.sites[0]),spur(P.sites.at(-1))];
   p.place=spur(P.sites[Math.floor(rng()*p.n)]);
   p.encounter=p.rare?'vault':['ruins','market','houses','cache'][Math.floor(rng()*4)];
+  if(p.fresh){
+    const choose=mulberry(71033+p.d*973);
+    p.secret=spur(P.sites[Math.floor(choose()*p.n)]);
+    p.find=Math.floor(choose()*4);
+    const set=[0,1,2,3,4,5];
+    p.camps=P.sites.map(()=>set.splice(Math.floor(choose()*set.length),1)[0]);
+  }
   // Stamp only the bounding rectangle of each segment into a half-unit distance field.
   // Terrain, navigation and placement all read this same footprint.
   const size=half*4+1,dist=new Float32Array(size*size).fill(20);
@@ -7169,40 +7799,6 @@ function depthMerchant(p){
   options.push(['Уйти',null,true]);
   tale('Торговый привал · '+S.gold+' зол.','Травница Ива','Настой вернёт до 55% здоровья и всю ману. '+no,options);
 }
-function depthBridge(p,bridge){
-  const wood=0x653e2b,rope=0xae8051,g=tideRoot(bridge.center);
-  g.rotation.y=-Math.atan2(p.si,p.co);
-  for(let i=0;i<24;i++){
-    const board=plank(g,3.54+p.rng()*.16,.16,.486,[0xb17848,0x96603b,0x865232][i%3],0,.052,i*.5-5.75);
-    board.rotation.y=(p.rng()-.5)*.021;
-  }
-  for(const s of [-1,1]){
-    plank(g,.23,.26,12.3,wood,s*1.48,-.12,0);
-    for(let i=0;i<5;i++){
-      const z=3*i-6;
-      plank(g,.22,1.8,.22,wood,s*1.66,.35,z);
-      plank(g,.25,.13,.25,rope,s*1.66,1.04,z);
-      if(i===0||i===4){
-        shape(g,new THREE.OctahedronGeometry(.21),0xffc674,s*1.66,1.48,z,true);
-        beacon(g,0xff872c,s*1.66,1.48,z,1.55);
-      }
-      if(i<4)for(const k of [-1,1]){
-        plank(g,.066,.08,1.53,rope,s*1.66,.91,z+1.5+k*.75).rotation.x=-k*.19;
-      }
-    }
-  }
-  for(const s of [-1,1])for(const side of [-1,1]){
-    for(let i=0;i<5;i++){
-      const x=side*(2.25+i*.87),z=s*(5.34+p.rng()*1.7);
-      const rock=shape(g,new THREE.DodecahedronGeometry(.42+p.rng()*.56),i%2?0x645c54:0x857867,x,-.48,z);
-      rock.rotation.set(p.rng(),p.rng(),p.rng());rock.scale.y=.74+p.rng()*.72;
-    }
-    for(let i=0;i<12;i++){
-      shape(g,new THREE.CylinderGeometry(.036,.036,.021,6),0x43301e,side*1.41,.138,s*(.25+i*.5));
-    }
-  }
-  depthFinish(g);
-}
 function depthFinish(g){
   for(const m of g.children){
     if(!m.material?.isMeshStandardMaterial)continue;
@@ -7212,8 +7808,69 @@ function depthFinish(g){
   }
   packPortWalls(g);
 }
+// A trail of coloured fireflies is visible from the turn. The action and
+// the exact location remain hidden until the player explores the spur.
+function hiddenEncounter(p){
+  const v=p.secret,route=p.paths.at(-1);
+  const title=['Забытый кошель','Источник сил','Потерянный караван','Алтарь странников'][p.find];
+  const tint=[0xffcf61,0x68ffcf,0xffa762,0x96aaff][p.find];
+  const journal=S.villageJournal||(S.villageJournal={});
+  const found=journal.hiddenTrails||(journal.hiddenTrails={});
+  if(found[p.d]){p.found=true;return}
+  const g=tideRoot(v),lights=[];
+  for(let i=1;i<route.length;i++){
+    const a=route[i-1],b=route[i];
+    for(let j=1;j<=3;j++){
+      const x=a.x+(b.x-a.x)*j/3,z=a.z+(b.z-a.z)*j/3;
+      const orb=beacon(g,tint,x-v.x+.38*Math.sin(i+j),H(x,z)-g.position.y+.42+.14*Math.cos(i*j),z-v.z,.53);
+      lights.push({orb,y:orb.position.y});
+    }
+  }
+  // Lead the player down the turning with a travelling pulse, even at night.
+  let time=0;
+  p.guide=dt=>{
+    if(!dt||p.found)return;
+    time+=dt;
+    for(let i=0;i<lights.length;i++){
+      const {orb,y}=lights[i],wave=time*3.1-i*.95;
+      orb.position.y=y+.16*Math.sin(wave);
+      orb.scale.setScalar(.68+.37*Math.cos(wave));
+      orb.material.opacity=.6+.35*Math.cos(wave);
+    }
+  };
+  if(p.find===2){
+    plank(g,1.9,.18,1.1,0x8e5732,.2,.52,0).rotation.z=.22;
+    for(const s of [-1,1])shape(g,new THREE.TorusGeometry(.45,.08,6,12),0x48311d,.4,.45,s*.62);
+    plank(g,.7,.64,.59,0xab7143,.6,.93,0).rotation.z=.22;
+  }else if(!p.find){
+    shape(g,new THREE.DodecahedronGeometry(.38),0x95562c,0,.26,0);
+    shape(g,new THREE.CylinderGeometry(.2,.13,.16,8),tint,0,.64,0);
+  }else{
+    for(let i=0;i<3;i++)shape(g,new THREE.CylinderGeometry(.82-i*.14,.96-i*.14,.23,8),0x747970,0,.11+i*.23,0);
+    shape(g,new THREE.OctahedronGeometry(.33),tint,0,1.27,0,true);
+  }
+  beacon(g,tint,0,1.05,0,2.4);depthFinish(g);
+  const gold=14+Math.min(155,p.d*2);
+  function take(which){
+    if(P.trail!==p||S.dead||found[p.d]||stop.done)return;
+    found[p.d]=1;p.found=stop.done=true;stop.tag.hidden=true;g.visible=false;
+    if(which==='hp'){S.hp=S.maxHp;S.mp=S.maxMp;toast('Здоровье и силы восстановлены','#9fffe0')}
+    else if(which==='qi'){const gain=100-(S.qi||0);qiGain(gain);toast('Дар странников · Ци восстановлена','#9addff')}
+    else{const amount=p.find===2?gold*2:gold;S.gold+=amount;toast('Находка · +'+amount+' золота','#ffda87')}
+    addRing(v.x,H(v.x,v.z)+.1,v.z,tint,3,.6);sfx('coin');refreshAll();saveGame();
+  }
+  const stop=depthStop(p,v,title,()=>{
+    const options=[['Забрать '+(p.find===2?2*gold:gold)+' золота',()=>take('gold')]];
+    const qi=p.find===3&&isMonk()&&(S.qi||0)<100;
+    if(qi||((p.find===1||p.find===3)&&(S.hp<S.maxHp||S.mp<S.maxMp)))options.unshift([qi?'Восстановить Ци':'Восстановить силы',()=>take(qi?'qi':'hp')]);
+    options.push(['Вернуться позже',()=>{},true]);
+    tale('Тайная тропа',title,['Кто-то обронил кошель у корней.','На дне родника блестят монеты. Можно напиться или достать их.','Под сломанной телегой уцелела касса каравана.','На камне две чаши. Выбери один дар.'][p.find],options);
+  });
+  stop.secret=true;stop.range=7;
+}
 function depthLandmarks(p){
-  for(const bridge of p.bridges)depthBridge(p,bridge);
+  for(const bridge of p.bridges)worldRoot.userData.living.bridge(p,bridge);
+  if(p.secret)hiddenEncounter(p);
   const stone=0x827974,cap=0xb3a38b,wood=0x573425,gold=0xd4a257;
   function arch(g,x,z,broken){
     for(const s of [-1,1]){
@@ -7309,7 +7966,7 @@ function depthFormation(p,c){
   const path=route[0]===site?route:route.slice().reverse();
   const angle=Math.atan2(path[1].z-c.z,path[1].x-c.x);
   const mode=(p.d+c.idx+Math.floor(p.rng()*3))%3;
-  const slots=[],patrol=[];
+  const style=p.camps?.[c.idx],slots=[],patrol=[];
   for(let i=1;i<path.length;i++){
     const v=path[i];
     if(Math.hypot(v.x-FIRE.x,v.z-FIRE.z)<15||Math.hypot(v.x-c.x,v.z-c.z)>20)break;
@@ -7320,15 +7977,21 @@ function depthFormation(p,c){
     for(let i=0;i<32;i++){
       const a=angle+(i>=14?p.rng()*6.28:mode===0?(p.rng()-.5)*2.5:
         mode===1?(j%2?-1:1)*(1.05+p.rng()*.95):j*2.4+p.rng()*.5);
-      const r=2.1+p.rng()*3.7,x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;
+      const r=2.1+p.rng()*(p.fresh?2.36:3.7),x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;
+      // Some outer shelves are flat but separated by a cliff from the camp.
+      if(p.fresh&&(Math.abs(H(x,z)-c.y)>.47||!canStand((x+c.x)*.5,(z+c.z)*.5)))continue;
       if(Math.hypot(x-FIRE.x,z-FIRE.z)<14||!canStand(x,z)||obsBlocked(x,z,.61))continue;
       const gap=Math.min(3,...slots.map(o=>Math.hypot(x-o.x,z-o.z)));
       if(gap>best){best=gap;point={x,z}}
       if(gap>1.75)break;
     }
+    if(p.fresh&&patrol.length>1&&j>0&&j<=1+style%3){
+      const o=patrol[patrol.length-1-((j-1)%patrol.length)];
+      if(slots.every(s=>Math.hypot(s.x-o.x,s.z-o.z)>1.4))point=o;
+    }
     slots.push(point||site);
   }
-  return {slots,mode,patrol};
+  return {slots,mode,patrol,style};
 }
 function depthGuard(p,c,g,j,formation){
   if(j===0&&p.goal==='captains'&&(c.idx===0||c.idx===p.n-1)){
@@ -7337,10 +8000,10 @@ function depthGuard(p,c,g,j,formation){
     crest.scale.y=1.6;
   }
   if(g.hunt||g.elite)return;
-  if((j===1||j===2||j===3&&c.idx%2)&&formation.patrol.length>=2){
+  if((p.fresh?j>0&&j<=1+formation.style%3:j===1||j===2||j===3&&c.idx%2)&&formation.patrol.length>=2){
     g.watchRoute=[{x:g.x,z:g.z},...formation.patrol];
     g.trailIndex=0;g.trailStep=1;g.wt=0;
-  }else if(formation.mode===1&&j>=3){
+  }else if((formation.mode===1||formation.style===4)&&j>=3){
     g.ambush=true;g.aggro=Math.min(g.aggro,5.75);
   }
 }
@@ -7397,13 +8060,15 @@ function depthMap(p){
   }]);
   if(LV.cleared)actions.push(['К порталу',()=>walkTide(portal)]);
   else if(!LV.bossSpawned)actions.push(['К алтарю',()=>walkTide(altar)]);
-  const trader=p.stops.find(s=>s!==pending&&!p.targets.includes(s));
+  const trader=p.stops.find(s=>!s.secret&&s!==pending&&!p.targets.includes(s));
   if(trader&&!p.sold)actions.push(['К травнице',()=>walkTide(trader),true]);
   actions.push([recordRun()?'Мои рекорды':'Сюжет',openQuestGuide,true]);
   const note=p.claimed?'Награда получена.':'За дополнительную цель ты получишь сундук. Можно сразу идти к алтарю.';
   tale('Глубина '+p.d+' · '+p.name,depthGoal(p),
-    svg+'<div style="font-size:.87em;display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;color:#efdab8"><span style="color:white">● Ты</span><span style="color:#ffb531">● Алтарь</span><span style="color:#c3a5ff">● Портал</span><span style="color:#fc9280">● Лагерь</span><span style="color:#aad786">● '+(trader?'Травница':'Тайник')+'</span>'+(pending?'<span style="color:#6dffff">● Цель</span>':'')+'</div><p>'+note+'</p>',actions);
+    svg+'<div style="font-size:.87em;display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;color:#efdab8"><span style="color:white">● Ты</span><span style="color:#ffb531">● Алтарь</span><span style="color:#c3a5ff">● Портал</span><span style="color:#fc9280">● Лагерь</span><span style="color:#aad786">● '+(trader?'Травница':'Тайник')+'</span>'+(pending?'<span style="color:#6dffff">● Цель</span>':'')+'</div><p>'+note+(p.secret?(p.found?' Тайная тропа исследована.':' Ищи цветные огоньки у боковой тропы.'):'')+'</p>',actions);
 }
+
+
 
   function genLevel(depth) {
     disposeLevel();
@@ -7435,9 +8100,16 @@ function depthMap(p){
     var n = (castleScene || completedStoryRegion) ? 0 : (largeCoastalRegion ? (isMobile&&!voyageTeam ? 6 : 7) : GAME_MODE !== 'travel' && !ARENA_REQ && !isDragonDepth(depth) ? 5 : (depth === 1 ? 1 : Math.min(isMobile ? 5 : 7, depth))), mobTotal = (castleScene || completedStoryRegion) ? 0 : (depth === 1 ? 12 + Math.floor(rand() * 5) : Math.min(46, 8 + n * 4 + Math.floor(rand() * 8))); 
     if(shore&&!completedStoryRegion){n=3;mobTotal=12;}
     if(isles&&!completedStoryRegion){n=depth===21?2:3;mobTotal=n*4;}
+    if(S.villageJournal?.layout32&&S.villageJournal.layout32!==depth)delete S.villageJournal.layout32;
     const trail=!(castleScene||frontierMission||outpostMission||chapterRegion||completedStoryRegion||shore||isles||outer)&&depthPlan(depth);
     if(trail){
       HALF=trail.half;n=trail.n;
+      if(trail.fresh&&depth>24){
+        const biomes=BIOMES.map((_,i)=>i),dice=mulberry(39217+Math.floor((depth-25)/biomes.length));
+        for(let i=biomes.length-1;i>0;i--){const j=Math.floor(dice()*(i+1));[biomes[i],biomes[j]]=[biomes[j],biomes[i]]}
+        b=genBiome(depth,biomes[(depth-25)%biomes.length]);
+      }
+      if(trail.channel&&trail.fresh&&(!b.liquid||depth===8))b=BIOMES.find(v=>v.id==='flood');
       mobTotal=Math.min(46,8+n*4+Math.floor(trail.rng()*6));
       b=Object.assign({},b,{title:trail.name+' · '+b.title.split(' · ')[0]});
     }
@@ -7471,7 +8143,7 @@ function depthMap(p){
     if(trail)P.reach=reachInfo();
     worldRoot = new THREE.Group(); scene.add(worldRoot);
     buildTerrain(); buildLiquid();
-    buildHub(); buildMine(); buildCamps(n); buildPortal(); if(!castleScene && !completedStoryRegion) buildAltar(); if(frontierMission) buildFrontierCrystal();  if(outpostMission) buildOutpost(); if(!castleScene) buildPets();
+    buildHub(); buildMine(); buildCamps(n); worldRoot.userData.living.woodlands(); buildPortal(); if(!castleScene && !completedStoryRegion) buildAltar(); if(frontierMission) buildFrontierCrystal();  if(outpostMission) buildOutpost(); if(!castleScene) buildPets();
     if(shore&&depth===18){reserve(25,5,4);reserve(27,18,4);reserve(21,11,4);}
     b.props.forEach(function (pr) { scatter(pr[0], Math.max(2, Math.round(pr[1] * (b.kind === 'cave' ? 1.7 : 1) * 0.21 * (sceneryBudget()) * (P.largeRegion ? 0.45 : 1) * (isMobile ? 0.7 : 1) * (ARENA_REQ ? 0.35 : 1))), paletteFor(pr[0], b)); });
     if (P.largeRegion && P.sites.length >= 5) {
@@ -7566,6 +8238,13 @@ function depthMap(p){
         scatter('rock', 4, P.b.rockCols, area);
       });
       buildCover();
+      root.userData.living.finish();
+      // The room disposes its own resources after detaching from the renderer.
+      const owned=new Set(resources);
+      root.traverse(o=>{
+        if(o.userData.bankMesh){owned.add(o.geometry);owned.add(o.material)}
+      });
+      resources.splice(0,resources.length,...owned);
       var heights = HG, count = GN, step = GS, half = HALF;
       return { root: root, terrain: terrain, resources: resources, height: function (x, z) {
         var fx = clamp((x + half) / step, 0, count - 0.001), fz = clamp((z + half) / step, 0, count - 0.001);
@@ -8750,7 +9429,7 @@ function openHall(latest){
     var previewStore=window.dawnProfile?.storeRun;
     saveDirty = false; if (pendingRebirth || (window.__noSave&&!previewStore) || !saveReady) return;
     try {
-      var d = { worldLayout:32,qi:S.qi,villageJournal:S.villageJournal, expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petCloak:S.petCloak, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, appearance: S.appearance, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
+      var d = { worldLayout:40,qi:S.qi,villageJournal:S.villageJournal, expedition: S.expedition, pets: S.pets, petAct: S.petAct, petTm: S.petTm, petCloak:S.petCloak, petChR: S.petChR, ach: S.ach, cnt: S.cnt, petV: 3, art: S.art, fxl: S.fxl, buffs: S.buffs, bfAct: S.bfAct, bfOff: S.bfOff, level: S.level, xp: S.xp, kills: S.kills, gold: S.gold, itemId: S.itemId, eq: S.eq, tier: S.tier, path: S.path, look: S.look, warN: S.warN, mageN: S.mageN, bag: S.bag, bagMax: S.bagMax, slotMax: S.slotMax, skills: S.skills, skT: S.skT, skV: 2, bar: S.bar, auto: S.auto, noAuto: S.noAuto, lockSk: S.lockSk, stash: S.stash, invAuto: S.invAuto, pickOff: S.pickOff, tele: S.tele, autoM: S.autoM, opt: S.opt, cls: S.cls, cls2: S.cls2, gen: S.gen, appearance: S.appearance, hname: S.hname || '', autoVer: 3, prologueStage: S.prologueStage || 0, firstCrystal: !!S.firstCrystal, firstOutpost: !!S.firstOutpost, secondCrystal: !!S.secondCrystal, thirdCrystal: !!S.thirdCrystal, fourthCrystal: !!S.fourthCrystal, fifthCrystal: !!S.fifthCrystal, sixthCrystal: !!S.sixthCrystal, barrierActivated: !!S.barrierActivated, chapter2Stage: S.chapter2Stage || 0, grayFinds: S.grayFinds || [], grayCaseDone: !!S.grayCaseDone, magnetUnlocked: !!S.magnetUnlocked, magnetOn: !!S.magnetOn };
       d.unranked = unranked(S);
       d.rankBest = heroRecord();
       var previousRaw = newestProgress(SAVE_KEY), previous = null;
@@ -8838,6 +9517,7 @@ function openHall(latest){
         if(!oath().story)d.depth=Math.min(d.depth,oath().cleared+1);
       }
       if(!s.worldLayout&&d.depth>1)S.villageJournal.oldLayout=d.depth|0;
+      if(s.worldLayout===32&&d.depth>1)S.villageJournal.layout32=d.depth|0;
       saveReady = true; return Math.max(1, Math.min(100000, d.depth | 0));
     } catch (e) { return 1; }
   }
@@ -10601,7 +11281,7 @@ function packDialog(changed=false){
       if (ashow) { altarTag.textContent = 'Алтарь: призвать босса'; altarTag.style.color = '#ff9a6a'; placeTag(altarTag, altar.x, altar.y + 4.2, altar.z, 60); } else altarTag.style.visibility = 'hidden';
     }
     paintTide();
-    if(P.trail)for(const pt of P.trail.stops)if(!pt.done)placeTag(pt.tag,pt.x,pt.y,pt.z,30);
+    if(P.trail)for(const pt of P.trail.stops)if(!pt.done)placeTag(pt.tag,pt.x,pt.y,pt.z,pt.range||30);
     regionFinds.forEach(function(f){if(!S.grayFinds[f.index]&&f.g.visible)placeTag(f.tag,f.x,f.y+1.6,f.z,48);else if(f.tag)f.tag.style.visibility="hidden";}); if (frontierCrystal && frontierCrystal.tag && frontierCrystal.revealed && !frontierCrystal.collected) placeTag(frontierCrystal.tag,frontierCrystal.x,frontierCrystal.y+3.4,frontierCrystal.z,65);
     else if(frontierCrystal && frontierCrystal.tag) frontierCrystal.tag.style.visibility='hidden';
     if (outpost && outpost.tag && outpost.revealed && !outpost.claimed) placeTag(outpost.tag,outpost.x,outpost.y+5.1,outpost.z,65);
@@ -13928,10 +14608,10 @@ function packDialog(changed=false){
   }
   /* ---- хижина-спавнер: создаёт 1-2 гоблинов, пока её не разрушили ---- */
   function makeHut(c) {
-    var a = c.idx * 1.7, hx = c.x, hz = c.z, k = 0;
-    for (k = 0; k < 14; k++) { var ax = a + k * 0.7, px = c.x + Math.cos(ax) * 4.6, pz = c.z + Math.sin(ax) * 4.6; if (canStand(px, pz) && slopeAt(px, pz) < 0.9) { hx = px; hz = pz; break; } }
+    var a = P.trail?.fresh ? (P.trail.camps[c.idx]+P.depth)*2.39996 : c.idx * 1.7, hx = c.x, hz = c.z, k = 0;
+    for (k = 0; k < 14; k++) { var ax = a + k * 0.7, px = c.x + Math.cos(ax) * 4.6, pz = c.z + Math.sin(ax) * 4.6; if (canStand(px, pz) && slopeAt(px, pz) < 0.9 && (!P.trail?.fresh||roadDist(px,pz)>1.92&&!obsBlocked(px,pz,1.4))) { hx = px; hz = pz; break; } }
     if (hx === c.x) return null;
-    var web=c.idx%2===1&&Math.hypot(hx-FIRE.x,hz-FIRE.z)>SAFE_R+3;
+    var web=(P.trail?.fresh?P.trail.camps[c.idx]%3===1:c.idx%2===1)&&Math.hypot(hx-FIRE.x,hz-FIRE.z)>SAFE_R+3;
     var m=web?webRift(c.idx):new THREE.Group();
     if(!web){
     var wallMat = sceneryMat('wood',0x94613c), roofMat = sceneryMat('roof',0x884735), beamMat = sceneryMat('wood',0x493326);
@@ -14138,6 +14818,9 @@ function confirmAutoBoss(atAltar){
   function removeDrop(d) { scene.remove(d.g); if (d.tag) d.tag.remove(); var k = drops.indexOf(d); if (k >= 0) drops.splice(k, 1); }
   // Match the triangles actually rendered, including low-detail terrain and beaches.
   function lootHeight(x,z){
+    const trail=P.trail;
+    if(trail?.channel&&Math.abs(z*trail.co-x*trail.si)<6.31&&
+       trail.bridges.some(b=>Math.abs((x-b.center.x)*trail.co+(z-b.center.z)*trail.si)<1.8))return trail.height+.028;
     const surf=P.lootSurface;
     if(!surf)return H(x,z);
     const {tp,seg,radius}=surf;
@@ -19149,7 +19832,7 @@ function drakeVellum(){
     $('mDbg').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; render(); box.hidden = false; });
   })();
   /* ---------- настройки графики ---------- */
-  var GFX = { shadow: true, lights: true, fx: true, nums: true, props: true, cover: true, tone: true, near: false, res: 0, br: 0.75, sat: 0.6, v: 2, quality: '' };
+  var GFX = { shadow: true, lights: true, fx: true, nums: true, props: true, cover: true, tone: true, near: false, res: 0, br: 0.75, sat: 1, v: 2, quality: '' };
   var GFX_QUALITY = [['auto', 'Авто'], ['low', 'Низкое'], ['medium', 'Среднее'], ['high', 'Высокое']];
   // Quality affects presentation only. Keep combat telegraphs independent of these presets.
   function gfxQuality(mode) {
@@ -19181,6 +19864,7 @@ function drakeVellum(){
     if (renderer.toneMapping !== tm) { renderer.toneMapping = tm; scene.traverse(function (o) { if (o.material) { var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m) { m.needsUpdate = true; }); } }); }
     scene.traverse(function (o) {
       if (o.isPointLight && o !== playerLight) o.visible = GFX.lights;
+      if(o.userData.understory)o.visible=GFX.cover;
       if (o.isInstancedMesh && o.userData.gk) o.visible = o.userData.gk === 'cover' ? GFX.cover : GFX.props;
     });
     if(worldRoot)worldRoot.userData.dirtyView=true;
@@ -26136,6 +26820,7 @@ function tidePrize(){
     if(villagePrologue){arrangeResidents();villageLife();forestMeeting();}
     tideStage();if(P.largeRegion)buildFrontierFinds();
     if(P.trail)depthLandmarks(P.trail);
+    worldRoot.userData.living.finish();
     if(tide.scene)$('hint').classList.add('gone');
     installRoadEvent();
     if(P.newCoast)installCoast();
@@ -28126,7 +28811,7 @@ const square=(()=>{
       var c = camps[i]; c.flag.rotation.y = Math.sin(t * 2 + i) * 0.35;
       if (!c.cleared) { c.flame.scale.set(1, 1 + Math.sin(t * 12 + i) * 0.2, 1); c.glow.material.opacity = 0.65 + Math.sin(t * 8 + i) * 0.15; }
     }
-    tideTick(dt);
+    tideTick(dt);if(!S.paused)P.trail?.guide?.(dt);
     if (altar) {
       var at = !altar.used ? 1 : 0; altar.act += (at - altar.act) * Math.min(1, dt * 3);
       altar.runeMat.emissiveIntensity = 0.05 + altar.act * 1.4; altar.glow.material.opacity = altar.act * (0.6 + Math.sin(t * 5) * 0.15); altar.light.intensity = altar.act * 2.2;
@@ -28185,6 +28870,13 @@ const square=(()=>{
       frame.sceneId=worldRoot.uuid;frame.lastWorldDraw=t;
       frame.bufferWidth=renderer.domElement.width;frame.bufferHeight=renderer.domElement.height;
     visibleScenery();
+    if(worldRoot.userData.living){
+      const nearby=[];
+      if(LV?.glade)nearby.push(worldRoot.getObjectByName('VillageGuest')?.position);
+      if(LV?.trail)nearby.push(LV.trail.box);
+      for(const enemy of goblins)if(!enemy.dead&&enemy.mesh&&Math.abs(enemy.x-player.x)<8&&Math.abs(enemy.z-player.z)<8)nearby.push(enemy.mesh.position);
+      worldRoot.userData.living.tick(dt,camera,player,nearby);
+    }
     if(wFrame%4===0)clearSight();
     if(!$('charPanel').hidden)refreshPortrait();
     perfMid();
@@ -29121,7 +29813,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '3.2.0';
+   var VERSION = '4.0.0';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -29138,6 +29830,7 @@ function giftTrack(o,g){
     toast('Атлас рядом со сбором добычи'+(KB.atlas?' · '+kbName(KB.atlas):''), '#ffdc91');
   });
   var LOG = [
+["4.0.0 · Живой мир","Исследование",["Стволы и кроны просвечивают, когда мешают обзору. Корни показывают, где нельзя пройти.","Новые дороги, переправы и дозоры в Глубинах. В «Сразу в бой» со второй глубины, в сюжете после 24-й. На уже начатой карте останутся прежние маршруты.","Огоньки у боковых троп ведут к находкам. Открой схему дорог через цель слева вверху."]],
 ["3.2.0 · Непредсказуемый мир","Глубины",["В «Сразу в бой» со второй глубины, а с Мирой после 24-й ищи новые дороги, переправы и привалы.","Нажми на цель слева вверху, чтобы увидеть схему дорог. Маяки, дозорные и лагеря дают дополнительный сундук. К боссу можно идти сразу.","При продолжении старой игры текущая карта остаётся прежней до перехода."]],
 ["3.1.0 · Первый рассвет","Сезон 1",["У «Одной жизни» теперь два рейтинга. Сюжет с Мирой и быстрый старт учитываются отдельно.","В новый сюжетный зачёт попадают только новые герои. Создай героя в свободной ячейке, включи «Одну жизнь» и выбери «Сюжет с Мирой». Старое прохождение можно продолжить вне зачёта.","Герои версии 1.5.4 доступны в «Классике»."]],
 ["3.0.9 · Крылья архипелага", "Архив разработки", ["Три облика за прохождение испытания маяков. Оперение, перепонки и движение крыльев при беге."]],
@@ -31346,6 +32039,7 @@ const socialChat=(function(){
       if (K.obsList) for (j = 0; j < K.obsList.length; j++) { var o = K.obsList[j], ox2 = o[0] * Math.cos(sp.ry) + o[1] * Math.sin(sp.ry), oz2 = -o[0] * Math.sin(sp.ry) + o[1] * Math.cos(sp.ry); addObs(x + ox2 * s0, z + oz2 * s0, o[2] * s0); }
     }
     if (!spots.length) return 0;
+    if(worldRoot.userData.living?.scatter(kind,spots))return spots.length;
     K.parts.forEach(function (pt) {
       var geo = gGeo(pt.g, pt.a), mat = pt.glow ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: pt.r !== undefined ? pt.r : 0.9, metalness: pt.m || 0, flatShading: true });
       var im = mkInst(geo, mat, spots.length); im.userData.gk = 'prop'; var colors = (pt.col || [0x888888]).map(colObj); im.castShadow = !pt.glow; im.receiveShadow = true;
@@ -31394,7 +32088,7 @@ const socialChat=(function(){
     buildTerrain(); mk('terrain');
     FIRE = { x: -TV.ox, z: -TV.oz }; HERO0 = { x: 0, z: 0 };
     b.props.forEach(function (pr) { scatterWorld(pr[0], Math.max(2, Math.round(pr[1] * 0.21 * (HALF * HALF / 1764) * (isMobile ? 0.6 : 1.0))), paletteFor(pr[0], b)); });
-    mk('props'); buildCover(); mk('cover'); buildMotes();
+    mk('props'); buildCover(); mk('cover'); worldRoot.userData.living.finish(); buildMotes();
     clouds.visible = b.kind === 'island'; stars.visible = b.kind === 'island';
     envA = b.envA; envB = b.envB;
     var lv0 = lvAt(cx, cz);
@@ -32148,6 +32842,7 @@ const socialChat=(function(){
         world.camera.lookAt(world.focus.x, world.focus.y + 0.7, world.focus.z);
       }
       world.enemies.forEach(function (object) { object.userData.healthBar.quaternion.copy(world.camera.quaternion); });
+      if(me)world.village.root.userData.living.tick(dt,world.camera,me.group.position);
       world.renderer.render(world.scene, world.camera);
     }
     function disconnect() {
