@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.1 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.2 · vk.ru/craftgamescg · См. RIGHTS.txt */
 'use strict';
 window.islandField=(()=>{
   const lab=['http:','https:'].includes(location.protocol)&&!!document.querySelector('meta[name="island-lab"]');
@@ -41,7 +41,7 @@ window.islandField=(()=>{
       if(!manual&&now-(notices.get(fingerprint)||0)<60000)return;
       if(notices.size>250)notices.clear();
       if(!manual)notices.set(fingerprint,now);
-      const entry={id:crypto.randomUUID?.().replaceAll('-','')||now.toString(36)+Math.random().toString(36).slice(2),version:'4.4.1',
+      const entry={id:crypto.randomUUID?.().replaceAll('-','')||now.toString(36)+Math.random().toString(36).slice(2),version:'4.4.2',
         date:new Date().toISOString(),code,stage,device:matchMedia('(pointer:coarse)').matches?'сенсор':'мышь',...s,...extra};
       window.seasonReports.enqueue(entry);
       const deliver=lab&&(manual||opt||(code==='METRIC'&&stats));
@@ -95,7 +95,7 @@ window.islandField=(()=>{
     btn(d,'Закрыть',()=>d.close(),'watchClose');
     element('h2',d,'Сообщить о проблеме');
     const info=read();
-    element('p',d,'Версия 4.4.1 · '+(info.mode||'запуск')+' · глубина '+(info.depth||'—')+' · '+stage);
+    element('p',d,'Версия 4.4.2 · '+(info.mode||'запуск')+' · глубина '+(info.depth||'—')+' · '+stage);
     const text=element('textarea',d);text.placeholder='Что случилось? Например, босс побеждён, а портал не открылся.';text.maxLength=420;text.rows=3;
     const photo=check(d,'Приложить снимок 3D-сцены без окон и чата',false,()=>{});
     const note=element('p',d,'Без имени, переписки и сохранения. '+(lab?'Отзыв попадёт в журнал ведущего.':'Запись останется в этом браузере.'));
@@ -129,7 +129,7 @@ window.islandField=(()=>{
     element('p',d,'Последние 100 записей в браузере. '+(reports.length?'Последняя · '+reports.at(-1).code:'Ошибок пока нет.'));
     btn(d,'Скачать журнал JSON',()=>{
       const u=URL.createObjectURL(new Blob([JSON.stringify(reports,null,2)],{type:'application/json'}));
-      const a=element('a',d);a.href=u;a.download='ostrov-4.4.1.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)
+      const a=element('a',d);a.href=u;a.download='ostrov-4.4.2.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)
     });
     d.showModal()
   }
