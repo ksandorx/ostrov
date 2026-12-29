@@ -1,3 +1,4 @@
+import {createHarbor} from './harbor.mjs';
 import {health as seasonHealth} from './season-health.mjs';
 import {enterRaid} from './kingdom.mjs';
 import {WatchRoad} from './watch-road.mjs';
@@ -25,11 +26,17 @@ const checkAutoAll = process.env.VK_APP_SECRET && createOstrovAutoAllAccess({
   hasPaidAccess: async id => confirmedAutoAll.has(id) ||
     (vkPayments && await vkPayments.hasAccess(id)) || (autoPayments ? await autoPayments.hasAccess(id) : false)
 });
+const harborSocket=createHarbor(undefined,{verify:checkAutoAll?.verifyUser});
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
   if (req.url === '/season/health') return seasonHealth(req,res);
+  if(req.url==='/harbor/health' && req.method==='GET'){
+    const ready=harborSocket.ready();
+    res.writeHead(ready?200:503,{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});
+    res.end(JSON.stringify({version:'4.4.0',protocol:1,ready}));return;
+  }
   if (req.url === '/health') { res.writeHead(200).end(); return; }
   if (['/auto-all/redeem', '/auto-all/access', '/auto-all/checkout', '/auto-all/yookassa', '/auto-all/vk-payment'].includes(req.url) && req.method === 'POST') {
     const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
@@ -88,7 +95,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(404).end();
   }
 });
-const sockets = new WebSocketServer({ server, path: '/coop', maxPayload: 2048 });
+const sockets = new WebSocketServer({ server, path: '/coop', maxPayload: 10000 });
 const rooms = new Map();
 const distance = (a, b) => Math.hypot((a.x - b.x) * 30, (a.y - b.y) * 21);
 const bound = n => Math.max(0.03, Math.min(0.97, n));
@@ -228,11 +235,14 @@ function leave(ws) {
   ws.room = null;
 }
 sockets.on('connection', (ws,req) => {
+  if(req.url==='/coop?harbor')return harborSocket(ws,req);
+  ws.on('message',raw=>{if(raw.length>2048)ws.terminate()});
   if(req.url.split('?')[1]==='kingdom')return enterRaid(ws);
   ws.id = randomBytes(8).toString('hex');
   ws.on('error', () => leave(ws));
   ws.on('close', () => leave(ws));
   ws.on('message', raw => {
+    if(raw.length>2048)return;
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
