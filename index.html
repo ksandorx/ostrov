@@ -1,7 +1,7 @@
 <!doctype html>
-<!-- © Разработка игр CG · Остров Заката · 4.4.0 · vk.ru/craftgamescg · См. RIGHTS.txt -->
+<!-- © Разработка игр CG · Остров Заката · 4.4.1 · vk.ru/craftgamescg · См. RIGHTS.txt -->
 <html lang="ru"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: https://script.google.com https://script.googleusercontent.com https://ostrov-coop.onrender.com wss://ostrov-coop.onrender.com; media-src 'self' data: blob:; worker-src 'self' blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'"><script src="./s1/src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="island-heart" content="vk"><link rel="icon" type="image/png" href="./s1/assets/items/crystal.png"><title>Остров Заката — 4.4.0 · Сезон 1 · Сердце Острова Заката</title>
+<meta name="island-heart" content="vk"><link rel="icon" type="image/png" href="./s1/assets/items/crystal.png"><title>Остров Заката — 4.4.1 · Сезон 1 · Сердце Острова Заката</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="./s1/css/platform.css"><link rel="stylesheet" href="./s1/css/main.css?v=4.4.0">
 <link rel="stylesheet" id="inventory-v260" href="./s1/css/inventory.css">
@@ -66,7 +66,7 @@
           <button class="btn" id="b-auto" type="button">Авто</button>
           <button class="btn" id="b-lvl" type="button">Глубина</button>
           <button class="btn" id="b-menu" type="button">Меню</button>
-          <button class="btn" id="b-quests" type="button" title="Текущие задания" aria-label="Открыть задания"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8.5 10 1.5 1.5L14.5 7.5"/><path d="M8.5 16h7M8.5 19h4"/></svg></button><button class="btn" id="b-rank" type="button" title="Рейтинг сил" aria-label="Открыть рейтинг сил"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A4.5 4.5 0 0 0 7.6 12M17 6h3v1.5A4.5 4.5 0 0 1 16.4 12"/><path d="M12 14v4M8 21h8M9.5 18h5"/></svg></button><button class="btn" id="b-map" type="button" title="Карта мира" aria-label="Открыть карту мира"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/><path d="M12 9c0 1.5-2 3.5-2 3.5S8 10.5 8 9a2 2 0 0 1 4 0z" fill="currentColor" stroke="none"/></svg></button><button class="btn" id="b-full" type="button" aria-label="Во весь экран">⛶</button>
+          <button class="btn" id="b-quests" type="button" title="Текущие задания" aria-label="Открыть задания"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8.5 10 1.5 1.5L14.5 7.5"/><path d="M8.5 16h7M8.5 19h4"/></svg></button><button class="btn" id="b-rank" type="button" title="Рейтинг сил" aria-label="Открыть рейтинг сил"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A4.5 4.5 0 0 0 7.6 12M17 6h3v1.5A4.5 4.5 0 0 1 16.4 12"/><path d="M12 14v4M8 21h8M9.5 18h5"/></svg></button><button class="btn" id="b-map" type="button" title="Карта боя" aria-label="Открыть карту боя"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/><path d="M12 9c0 1.5-2 3.5-2 3.5S8 10.5 8 9a2 2 0 0 1 4 0z" fill="currentColor" stroke="none"/></svg></button><button class="btn" id="b-full" type="button" aria-label="Во весь экран">⛶</button>
         </div>
       </div>
 
@@ -124,9 +124,10 @@
           <div id="autoChoices" data-layout-element role="group" aria-label="Авто для новой добычи" hidden>
             <div id="autoChoiceHint"></div>
             <button type="button" id="autoGold" class="btn" data-pickup="gold">Продать за золото</button>
-            <button type="button" id="autoQi" class="btn" data-pickup="qi">Разобрать на Ци</button>
+            <button type="button" id="autoQi" class="btn" data-pickup="qi">Всегда в Ци и опыт</button>
+            <button type="button" id="autoBalance" class="btn" data-pickup="balance">Сначала Ци, потом золото</button>
             <button type="button" id="autoOff" class="btn" data-pickup="off" aria-label="Выключить авто для добычи">Выкл</button>
-            <small>Редкие вещи, улучшения и предметы под замком останутся.</small>
+            <small>Замок защищает вещь.</small>
             <details><summary id="autoCustom">Свои правила</summary>
               <button type="button" id="autoExpert" class="btn">Продажа и экипировка</button>
               <button type="button" id="qiSetup" class="btn">Переплавка оружия</button>
@@ -581,7 +582,7 @@ body #mobileAttack.riposteReady{box-shadow:0 0 0 2px #8dfbd8,0 0 16px #71eab7!im
 
 </style>
 <link rel="stylesheet" href="./s1/css/world.css?v=4.4.0"><link rel="stylesheet" href="./s1/css/season.css?v=4.4.0">
-<link rel="stylesheet" href="./s1/css/mobile.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/team.css?v=3.1.0"><script src="./s1/src/field-notes.js?v=4.4.0"></script><link rel="stylesheet" href="./s1/css/creation.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/risk.css?v=3.1.0"><script src="./s1/src/pinions.js?v=3.1.0"></script><link rel="stylesheet" href="./s1/css/heart.css?v=440"><link rel="stylesheet" href="./s1/css/pass.css?v=440"><script src="./s1/src/inscription.js?v=440"></script><script src="./s1/src/reminiscence.js?v=440"></script><script src="./s1/src/outfits.js?v=440"></script><script src="./s1/src/exchange.js?v=440"></script><script src="./s1/src/cove.js?v=440"></script><script src="./s1/src/waterfront.js?v=440"></script><script src="./s1/src/passage.js?v=440"></script><script src="./s1/src/heart.js?v=440"></script><script src="./s1/game.js?v=4.4.0"></script>
+<link rel="stylesheet" href="./s1/css/mobile.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/team.css?v=3.1.0"><script src="./s1/src/field-notes.js?v=4.4.1"></script><link rel="stylesheet" href="./s1/css/creation.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/risk.css?v=3.1.0"><script src="./s1/src/pinions.js?v=3.1.0"></script><link rel="stylesheet" href="./s1/css/heart.css?v=440"><link rel="stylesheet" href="./s1/css/pass.css?v=441"><script src="./s1/src/inscription.js?v=440"></script><script src="./s1/src/reminiscence.js?v=440"></script><script src="./s1/src/outfits.js?v=440"></script><script src="./s1/src/exchange.js?v=4.4.1"></script><script src="./s1/src/waterfront.js?v=4.4.1"></script><script src="./s1/src/passage.js?v=4.4.1"></script><script src="./s1/src/heart.js?v=440"></script><link rel="stylesheet" href="./s1/css/inventory-layout.css?v=4.4.1"><script src="./s1/src/inventory-layout.js?v=4.4.1"></script><script src="./s1/game.js?v=4.4.1"></script>
 </body>
 </html>
 

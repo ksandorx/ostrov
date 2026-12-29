@@ -8,29 +8,6 @@ window.makePassage=function(A,outfits){
     const d=modal(k,t,()=>{if(!A.state().dead)A.state().paused=paused;done?.()});
     return d;
   }
-  function trial(r){
-    const d=show('Тренировка у Миры','Эхо последнего удара');
-    tag(d.body,'p',r.cause?'Последний удар · '+r.cause:'Старый след остывает.');
-    tag(d.body,'p','Запомни три замаха и повтори их по порядку. Ошибка здесь не отнимет жизнь.');
-    const field=tag(d.body,'div','','hPractice'),keys=tag(d.body,'div',null,'heartRow');
-    const slots=['Слева','Сверху','Справа'],seed=Array.from(r.id).reduce((a,c)=>a+c.charCodeAt(0),0);
-    const moves=[seed%3,(seed+1)%3,Math.floor(seed/4)%3];
-    let step=-1,alarm;
-    function next(){
-      step=-1;
-      field.textContent=moves.map(i=>slots[i]).join('  ·  ');
-      keys.replaceChildren();
-      btn(keys,'Готов',()=>{step=0;field.textContent='Парируй · 1 / 3';keys.replaceChildren();
-        slots.forEach((s,i)=>btn(keys,s,()=>{
-          if(moves[step]!==i){field.textContent='Тень проскользнула мимо.';keys.replaceChildren();btn(keys,'Снова',next);return}
-          if(++step<3){field.textContent='Парируй · '+(step+1)+' / 3';return}
-          field.textContent='Эхо побеждено. Путь к могиле открыт.';keys.replaceChildren();
-          quest().echoWon=r.id;A.save();btn(keys,'К Мире',()=>d.close(),'heartGold')
-        }))
-      },'heartGold')
-    }
-    next()
-  }
   function mira(npc){
     const d=show('Гавань Рассвета   /   Память','Мира');
     const body=d.body,rows=A.fallenList();
@@ -53,11 +30,11 @@ window.makePassage=function(A,outfits){
         btn(line,active?'Отпустить':'Дать слово',()=>{
           quest().echoId=active?null:row.id;A.save();list();
         },active?'':'heartGold');
-        if(active)btn(line,quest().echoWon===row.id?'Повторить бой с эхом':'Сразиться с эхом',()=>trial(row));
+
       }
     }
     list();
-    tag(body,'small','Дай слово отомстить и победи босса на той же глубине. Тренировка добровольна. Вещи остаются у павшего.');
+    tag(body,'small','Дай слово отомстить и победи босса на той же глубине. Вещи остаются у павшего.');
     if(npc)btn(d.foot,'О сюжете',()=>{d.addEventListener('close',()=>{skip=true;try{A.talk(npc)}finally{skip=false}},{once:true});d.close()});
     btn(d.foot,'Зал павших',()=>A.hall());return d
   }

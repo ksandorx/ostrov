@@ -5,49 +5,6 @@ body.layEdit .laybar .layElement select{flex:none;width:100%}
 body.layEdit .laybar .layShortcuts{flex-shrink:0}
 body.layEdit .laybar .layShortcuts [data-l=ddel]:not([hidden]){display:inline-block}
 #hudQuick-rank svg,#mRank svg{width:1.15em;height:1.15em;vertical-align:middle}
-#stage .hud .title :is(#passHud,#mineLink){
-  display:block;position:static;pointer-events:auto;white-space:normal;
-  width:fit-content;max-width:100%;height:auto;min-height:28px;line-height:1.2;
-  margin:4px 0 0;padding:5px 9px;border:1px solid #aa7645;border-radius:6px;
-  color:#ffdd9e;background:#21150eed;text-align:left;font-size:12px
-}
-#stage .hud .title #mineLink{color:#c6fcff;border-color:#639b9d;background:#10292bee}
-#stage .hud .title :is(#passHud,#mineLink)[hidden],#floaters .passPin[hidden]{display:none!important}
-#floaters .passPin{position:absolute;top:0;left:0;pointer-events:auto;cursor:pointer;background:#21170dec;border:1px solid #ba945a;
-  color:#ffdf9a;border-radius:6px;padding:5px 7px;line-height:1.25;font:600 12px system-ui;white-space:nowrap}
-#floaters .passPin:hover,#stage .hud .title #passHud:hover{background:#593317;color:#fff4d1}
-#questGuide .passOpen{width:100%;height:auto;white-space:normal;margin:0 0 12px;padding:11px;color:#ffdd9b}
-#tidePanel.passBook{box-sizing:border-box;position:fixed;inset:0;margin:auto;overflow:auto;
-  width:min(415px,95vw);max-width:95vw;max-height:92dvh;border:1px solid #af7942;border-radius:16px;
-  padding:22px;color:#f8e9d1;text-align:left;box-shadow:0 12px 50px #0008,inset 0 0 0 4px #180f0b;
-  background:radial-gradient(ellipse at 85% -25%,#64402c 0%,transparent 60%),linear-gradient(140deg,#301e15,#18110e);
-  font:15px/1.45 system-ui}
-#tidePanel.passBook .tideLabel{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#e5b477}
-#tidePanel.passBook #tideTitle{font:bold clamp(22px,6vw,29px)/1.1 Georgia,serif;color:#ffedc8;margin:5px 30px 16px 0}
-#tidePanel.passBook .tideX{position:absolute;inset:12px 12px auto auto;min-width:36px;width:36px;height:36px;min-height:36px;line-height:1;padding:0}
-#tidePanel.passBook nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;background:#120d09bb;border-radius:10px;margin-bottom:16px}
-#tidePanel.passBook nav button,#tidePanel.passBook .passBody button{
-  margin:0;padding:8px 4px;cursor:pointer;border:0;border-radius:7px;min-width:0;min-height:40px;height:auto;
-  background:none;color:#dac2a4;font:600 14px/1.25 system-ui;white-space:normal}
-#tidePanel.passBook nav button[aria-pressed=true]{color:#ffdc97;background:#553523;box-shadow:0 0 0 1px #a16d39 inset}
-#tidePanel.passBook .passBody{display:grid;gap:11px}
-#tidePanel.passBook .passBody p{margin:0;font:14px/1.45 system-ui;color:#e7d4be}
-#tidePanel.passBook .passBody button{background:#35241b;border:1px solid #785639;min-height:44px;padding:10px;color:#ffdfb6}
-#tidePanel.passBook .passBody button.mainAct{background:linear-gradient(#ffbd71,#ee934a);color:#2c160c;border-color:#ffe2a5;font-size:16px;font-weight:750;text-shadow:none}
-#tidePanel.passBook button:hover{filter:brightness(1.2)}
-#tidePanel .passMeter{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#tidePanel .passMeter div{background:#14130ed4;border:1px solid #584b38;border-radius:9px;padding:11px 1px;text-align:center;color:#e4cba3;font:13px system-ui}
-#tidePanel .passMeter svg{display:block;width:27px;height:27px;margin:0 auto 5px;fill:#ba844625;stroke:#e6b173;stroke-width:1.25;stroke-linejoin:round}
-#tidePanel .passMeter strong{display:block;color:#a6e3af;font:700 18px system-ui;margin-top:3px}
-#tidePanel .passMeter .short{border-color:#ce8842;background:#492413}
-#tidePanel .passMeter .short strong{color:#ffbe72}
-#tidePanel .passReceipt{font:13px/1.45 system-ui;color:#bdebc3;margin:0 0 13px;border-left:2px solid #719967;padding-left:9px}
-@media(max-height:500px),(max-width:420px){
-  #tidePanel.passBook{padding:14px}
-  #tidePanel.passBook #tideTitle{margin:3px 36px 10px 0;font-size:21px}
-  #tidePanel.passBook nav{margin-bottom:10px}
-  #tidePanel.passBook .passBody{gap:7px}
-  #tidePanel .passMeter div{padding:6px 0}
-  #tidePanel .passMeter svg{width:21px;height:21px}
-  #tidePanel.passBook nav button{font-size:12px}
-}
+#lvlcard.battleTitle {transition:opacity .32s;width:min(78vw,520px);text-shadow:0 2px 6px #000,0 1px 2px #000}
+#lvlcard.battleTitle h2 {font-size:clamp(20px,3vw,32px);line-height:1.15}
+#lvlcard.battleTitle small {font-size:12px;letter-spacing:.13em}

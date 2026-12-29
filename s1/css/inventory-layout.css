@@ -1,0 +1,133 @@
+/* © Разработка игр CG · Остров Заката · 4.4.1 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* The inventory and each of its sections have independent text sizes. Keep
+   these on the roots so changing a filter never needs a second JS font pass. */
+#charPanel { --invfont:var(--inventory-text,1) }
+#charPanel .invgrid [data-inv-block] {
+  --invfont:clamp(.65,calc(var(--inventory-text,1) * var(--block-text,1)),2.4);
+  min-width:0; flex:none; max-width:100%; overflow-wrap:anywhere;
+  font-size:calc(14px * var(--invfont));
+}
+#charPanel .invgrid > :is(.colB,.colD,.colE) { display:flex;flex-direction:column;align-items:stretch }
+@container inventory (max-width:695px) {
+  #charPanel .invgrid > :is(.colE,.colB,.colD) {display:none}
+  #charPanel:not([data-inv-current]) .invgrid > .colB,
+  #charPanel[data-inv-current="bag"] .invgrid > .colB,
+  #charPanel[data-inv-current="gear"] .invgrid > .colE,
+  #charPanel:is([data-inv-current="compare"],[data-inv-current="actions"]) .invgrid > .colD {display:flex}
+  #charPanel #eqList {width:100%;margin-block:0}
+}
+body #charPanel .phone-inventory button {
+  font-size:calc(12px * var(--invfont));white-space:normal;overflow-wrap:anywhere
+}
+#charPanel #heroName {font-size:calc(18px * var(--invfont))}
+#charPanel .invgrid .goldline[data-inv-block] {font-size:calc(15px * var(--invfont))}
+#charPanel .invgrid #bagActs .btn,
+#charPanel #gearSharpen .btn,
+body #charPanel #bagFilt .chip, body #charPanel #bagSub .chip,
+#charPanel #heroDetail :is(.cmp,.cmp td,.crow,.crow .btn,.note),
+#charPanel .invgrid #selActs > .note,
+#charPanel .invgrid #invQuick .quickTitle {font-size:calc(12px * var(--invfont));line-height:1.28}
+#charPanel #bagActs .btn,#charPanel .bagfilt button.chip {
+  max-width:100%;white-space:normal;height:auto;overflow-wrap:anywhere
+}
+#charPanel .invgrid #bagActs .btn.packAll {font-size:calc(14px * var(--invfont))}
+#charPanel #bagActs .invMoreBody .btn {flex-basis:10em}
+#charPanel .bagfilt .chip i {font-size:.92em}
+#charPanel #invAuto {font-size:calc(13px * var(--invfont))}
+#charPanel #invAuto .btn,#charPanel #invQuick .btn,#charPanel #selActs .btn {
+  font-size:calc(13px * var(--invfont));height:auto;overflow-wrap:anywhere
+}
+#charPanel #invQuick,#charPanel #selActs {grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6em),1fr))}
+#charPanel #heroDetail .cmp {display:block;max-width:100%;overflow-x:auto}
+#charPanel .detail .dh {flex-wrap:wrap}
+#charPanel #statGrid {font-size:calc(12px * var(--invfont));grid-template-columns:repeat(auto-fit,minmax(min(100%,11.2em),1fr))}
+#charPanel #statGrid > div, #charPanel #heroCard :is(.hc1,.hc2) {display:flex;flex-wrap:wrap;gap:3px 8px;align-items:baseline}
+#charPanel #heroCard .hc1 span {white-space:nowrap}
+#charPanel #heroCard .hc2 span {flex:1 1 43%}
+#charPanel .invgrid .bag {--cell-base:56px}
+@container inventory (max-width:1110px) {
+  #charPanel .invgrid .bag {--cell-base:42px}
+  #charPanel #bagFilt:not([hidden]) {grid-template-columns:repeat(auto-fit,minmax(min(100%,6.7em),1fr))}
+}
+@media (pointer:coarse) {
+  #charPanel .invgrid .bag {--cell-base:48px}
+}
+body #charPanel .invgrid :is(#bagGrid,#stashGrid).bag:not([hidden]) {
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--cell-base),calc(37px * var(--invfont)))),1fr))!important;
+  gap:5px;align-content:start
+}
+#charPanel .invgrid .cell .gearScore {font-size:calc(11px * var(--invfont));white-space:nowrap}
+#charPanel .invgrid .cell .gearScore.wide {font-size:calc(9px * var(--invfont))}
+#charPanel .invgrid .cell .pl {font-size:calc(10px * var(--invfont));bottom:calc(12px * var(--invfont) + 2px)}
+#charPanel .invgrid .cell :is(.ar,.lk) {font-size:calc(11px * var(--invfont))}
+#charPanel .invgrid .cell:is(.kind-slotbook,.kind-skillbook,.kind-equipbook):not(.mk)::after {font-size:calc(8px * var(--invfont))}
+#charPanel .invgrid .cell.kind-equipbook:not(.mk)::after {bottom:calc(12px * var(--invfont) + 2px)}
+/* In-flow slots give long names their own line instead of covering the next item. */
+#charPanel #eqList .gearBoard {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:space-between;
+  height:auto;min-height:290px;gap:6px;padding-block:4px;box-sizing:border-box
+}
+#charPanel #eqList .gearBoard .slotbox {
+  position:relative;inset:auto;width:min(100%,max(64px,5.1em))!important;align-content:start;justify-self:start
+}
+#charPanel #eqList .gearBoard .slotbox:nth-child(odd) {justify-self:end}
+#charPanel #eqList .slotbox .cell {max-width:100%!important}
+#charPanel #eqList .slotbox small {font-size:calc(10px * var(--invfont));line-height:1.15}
+#charPanel #eqList .jewelryBoard {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(38px,3.8em)),1fr))}
+#charPanel #eqList .heroArt {object-fit:contain;object-position:center bottom}
+#charPanel #eqList .gearBoard .slotbox .cell {width:min(100%,max(42px,3.6em))!important;height:auto!important;aspect-ratio:1}
+#charPanel #eqList .equipTitle {overflow-wrap:anywhere}
+#charPanel .invgrid [hidden] {display:none!important}
+#charPanel.invEditing [data-inv-block] {
+  cursor:grab;outline:1px dashed #dba465;outline-offset:-1px;touch-action:pan-y;user-select:none
+}
+#charPanel.invEditing [data-inv-block] * {pointer-events:none}
+#charPanel.invEditing [data-inv-block].invSelected {outline:2px solid #ffbc57;background-color:#71452b40;outline-offset:-2px}
+#invBlockTools {display:none}
+body .invWkbar [data-w=b] {padding-inline:7px!important;font:600 13px system-ui!important}
+body .invWkbar.invEditing > :not(#invBlockTools) {display:none!important}
+body .invWkbar.invEditing #invBlockTools {display:flex;gap:4px;flex-wrap:wrap;align-items:center;max-width:100%}
+#invBlockTools select,#invBlockTools button,#invBlockTools output {
+  box-sizing:border-box;min-width:0;height:32px!important;display:flex;align-items:center;justify-content:center;
+  color:#ffe6bb;font:600 13px/1.1 system-ui!important;background:#291c14;
+  border:1px solid #965e2a;padding:0 7px!important;border-radius:6px
+}
+#invBlockTools button {min-width:32px!important}
+#invBlockTools button:disabled {opacity:.45;cursor:default}
+#invBlockTools select {cursor:pointer;color-scheme:dark;max-width:190px}
+#invBlockTools output {width:55px;box-shadow:inset 0 1px 5px #0006;font-variant-numeric:tabular-nums}
+#invBlockTools .invStep {display:flex;gap:2px}
+#invBlockTools #invBlockDone {background:#f5ae60!important;color:#28180c!important}
+@media (max-width:730px) {
+  body .invWkbar.invEditing #invBlockTools {display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:3px;width:min(430px,calc(100vw - 22px))}
+  #invBlockTools select {grid-column:span 2;max-width:none;width:100%}
+  #invBlockTools button,#invBlockTools select,#invBlockTools output {font-size:12px!important;padding-inline:4px!important}
+  #invBlockTools output {width:44px}
+  #invBlockTools button {min-width:28px!important}
+}
+@media (max-width:355px) {
+  #invBlockTools output {width:39px}
+  #invBlockTools button {min-width:24px!important;padding-inline:2px!important}
+}
+#tidePanel.lootPanel {width:min(440px,96vw);max-height:94dvh;overflow:auto;overflow-wrap:anywhere}
+#tidePanel.lootPanel label {display:block;text-align:left;font-weight:bold;margin:10px 0 4px;color:#ffdc99}
+#tidePanel.lootPanel select {
+  display:block;width:100%;margin-top:5px;border:1px solid #995f32;background:#24160f;
+  color:#fff2d6;padding:8px 6px;border-radius:7px;font:inherit;min-height:40px
+}
+#tidePanel.lootPanel p,#tidePanel.lootPanel small {display:block;color:#ecd3b4;font-size:.91em;line-height:1.35;margin:5px 0 10px}
+#tidePanel.lootPanel input {accent-color:#ffc072;width:19px;height:19px;vertical-align:middle}
+#tidePanel.lootPanel .packList {max-height:22vh;overflow:auto}
+#tidePanel.lootPanel .tideOptions {display:flex;flex-flow:column nowrap;gap:6px}
+#tidePanel.lootPanel .tideOptions button {min-height:40px;flex:0 0 auto;white-space:normal;height:auto;font-size:1em}
+#tidePanel.lootPanel .tideOptions button:disabled {opacity:.55}
+#tidePanel.lootPanel .packLine {display:list-item;cursor:pointer;color:#ffdd93}
+#tidePanel.lootPanel .packTotal {flex-wrap:wrap;font-size:.95em}
+#tidePanel.lootPanel .packAlert {display:flex;align-items:flex-start;gap:8px;color:#ffbd86;font-size:1em}
+#tidePanel.lootPanel .packAlert input {flex-shrink:0}
+#tidePanel.lootPanel h2 {cursor:move;touch-action:none;font-size:1.75em}
+#lootTune {margin-top:8px;font-size:.92em;color:#e3c9a9}
+#lootTune summary {cursor:pointer;width:fit-content;padding:6px 0}
+#lootTune div {display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+#lootTune select {margin:0;width:auto;max-width:100%;flex:auto}
+#tidePanel #lootTune button {min-width:36px;font-size:1em}

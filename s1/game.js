@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.1 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 // Decorative inline icons share the label's colour and scale with the interface.
 const islandSigils=(()=>{
@@ -1022,21 +1022,11 @@ let landmark=null,placeLabel=null;
         if(Math.hypot(player.x-p.x,player.z-p.z)>6){text('Подойди к союзнику на 6 м.');return}
         push('help',{to:p.id})
       });
-      else if(!p.dead&&!v.duel&&!me.ready&&!p.ready)btn(line,'Дуэль',()=>push('invite',{to:p.id}))
     }
     if(v?.live&&!v.over)btn(content,'Чат отряда',teamChat);
     const duel=v?.duel;
     if(duel&&[duel.a,duel.b].includes(v.me)){
-      const amA=duel.a===v.me;
-      text('Дружеская дуэль до двух побед. Здоровье и добыча в безопасности.');
-      if(duel.active){
-        text('Ты '+duel.points[amA?0:1]+' — '+duel.points[amA?1:0]+' соперник. Блок останавливает удар, обман обходит блок, удар прерывает обман.');
-        if(duel.hint)text('Прошлый раунд · '+duel.hint);
-        if(duel.chosen)text('Ждём ход соперника…');
-        else for(const move of ['удар','блок','обман'])btn(content,move,()=>push('move',{move}))
-      }else if(!amA)btn(content,'Принять вызов',()=>push('accept'),'watchGold');
-      else text('Ожидание согласия…');
-      btn(content,'Отказаться',()=>push('cancel'))
+      btn(content,'Закрыть старый вызов',()=>push('cancel'))
     }else if(v?.note)text(v.note);
     if(!story&&v?.win&&!v.over&&!me.dead&&!duel){
       text('Босс повержен. Забери добычу перед переходом. Ждём всех выживших.');
@@ -1850,7 +1840,7 @@ function pressureTick(g,dt,dist,safe){
   function nearAnyCamp(x, z, d) { for (var i = 0; i < P.sites.length; i++) if (Math.hypot(P.sites[i].x - x, P.sites[i].z - z) < d) return true; return false; }
   function reserveFree(x, z, gap, roadW) {
     if (Math.hypot(x - P.hub.x, z - P.hub.z) < 9) return false;
-    if(P.trail&&(roadDist(x,z)<2.55||Math.hypot(x-P.trail.place.x,z-P.trail.place.z)<7||
+    if(P.trail&&(roadDist(x,z)<2.55||(P.trail.place&&Math.hypot(x-P.trail.place.x,z-P.trail.place.z)<7)||
       P.trail.sides.some(a=>Math.hypot(a.x-x,a.z-z)<3.6)))return false;
     if (P.mine && Math.hypot(x - P.mine.x, z - P.mine.z) < 8.5) return false;
     if (P.portal && Math.hypot(x - P.portal.x, z - P.portal.z) < 7.5) return false;
@@ -2412,7 +2402,7 @@ function pressureTick(g,dt,dist,safe){
   }
   function buildCover() {
     // The icy floor uses embedded clusters. Avoid the old floating diamonds.
-    if(P.b.id==='ice'||P.b.id==='fungal')return;
+    if(P.b.id==='ice'||P.b.id==='fungal'||['ember','shard'].includes(P.b.cover?.kind))return;
     var b = P.b, cv = b.cover, n = Math.round(cv.n * 0.21 * (sceneryBudget()) * (P.largeRegion ? 0.5 : 1) * (isMobile ? 0.55 : 1)), geo, mat, glow = cv.glow || cv.kind === 'blade' || cv.kind === 'ember';
     var cols, sy = [0.8, 1.6], s = [0.7, 1.7];
     if (cv.kind === 'grass') { geo = grassTuft(); cols = cv.cols || [0x4f9a3a, 0x5aa83f, 0x3f8a3a, 0x68b042, 0x4a8a34]; glow = false; }
@@ -2455,40 +2445,6 @@ function pressureTick(g,dt,dist,safe){
 
   /* ================= ПОВЕРХНОСТЬ ================= */
   var liquidMesh = null, liquidMat = null;
-  var groundDetail = null;
-  function terrainDetail(repeat) {
-    // Одна бесшовная текстура на всю сессию. Цвет биома остаётся в вершинах,
-    // а фактура не добавляет объектов, проходов рендера или сетевых загрузок.
-    if (!groundDetail) {
-      var cv = document.createElement('canvas'), size = 128;
-      cv.width = cv.height = size;
-      var ctx = cv.getContext('2d'), pixels = ctx.createImageData(size, size);
-      function noise(x, y, cells, salt) {
-        var sx = x * cells / size, sy = y * cells / size;
-        var ix = Math.floor(sx), iy = Math.floor(sy);
-        var u = sx - ix, v = sy - iy;
-        u = u*u*(3-2*u); v = v*v*(3-2*v);
-        function sample(dx, dy) { return hash((ix + dx) % cells + salt, (iy + dy) % cells); }
-        return lerp(lerp(sample(0,0), sample(1,0), u), lerp(sample(0,1), sample(1,1), u), v);
-      }
-      for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
-        var coarse = noise(x,y,5,21), fine = noise(x,y,21,98), grain = hash(x + 47,y);
-        var tone = 184 + 45 * coarse + 25 * fine + 12 * grain;
-        var i = (y * size + x) * 4;
-        pixels.data[i] = tone + 3; pixels.data[i + 1] = tone + 1; pixels.data[i + 2] = tone - 3;
-        pixels.data[i + 3] = 255;
-      }
-      ctx.putImageData(pixels, 0, 0);
-      groundDetail = new THREE.CanvasTexture(cv);
-      groundDetail.wrapS = groundDetail.wrapT = THREE.RepeatWrapping;
-      if (THREE.SRGBColorSpace) groundDetail.colorSpace = THREE.SRGBColorSpace;
-      else if (THREE.sRGBEncoding !== undefined) groundDetail.encoding = THREE.sRGBEncoding;
-      groundDetail.anisotropy = 1;
-    }
-    // Генератор держит на экране один worldRoot, поэтому текстуру можно переиспользовать.
-    groundDetail.repeat.set(repeat, repeat);
-    return groundDetail;
-  }
   function villageTexture(kind) {
     var canvas=document.createElement('canvas');canvas.width=canvas.height=256;
     var ctx=canvas.getContext('2d'),rr=mulberry(kind==='soil'?38902:kind==='wall'?91327:75291);
@@ -2512,73 +2468,6 @@ function pressureTick(g,dt,dist,safe){
       for(var row=0;row<20;row++)for(var col=-1;col<13;col++){var xx=col*24+(row%2)*12+rr()*3,yy=row*14+rr()*2;ctx.fillStyle=['#5f4b39','#6d5440','#4b3b32','#76583f','#55483a'][Math.floor(rr()*5)];ctx.fillRect(xx,yy,23,13);ctx.strokeStyle='rgba(19,15,12,.55)';ctx.strokeRect(xx,yy,23,13);ctx.fillStyle='rgba(216,182,124,.12)';ctx.fillRect(xx+2,yy+2,18,1);}
     }
     var tex=track(new THREE.CanvasTexture(canvas));tex.wrapS=tex.wrapT=THREE.RepeatWrapping;if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;
-  }
-  var meadowTiles;
-  function terrainMaterial(mat, meadow) {
-    const depthRoad=!!P.trail;
-    const shoreHue=P.outer?.id<=90 && P.b.kind==='island' && !ARENA_REQ ? P.outer.kind : -1;
-    var villageRoad=P.b.kind==='island'&&(P.depth===1||!!P.outer)&&!ARENA_REQ;
-    var sand=P.b.id==='desert',ice=P.b.id==='ice', hot=P.b.id==='lava';
-    var gate=ARENA_REQ ? Math.min(1,Math.log2(1+(ARENA_REQ.dif||1))/6.66) : 0;
-    var torment=!gate && P.b.id==='crypt' && typeof window.tormLv==='function' ? Math.min(1,Math.log2(1+window.tormLv())/6) : 0;
-    if (!meadowTiles) meadowTiles = new Promise(function(resolve,reject){
-      var img = new Image();
-      img.onload = function(){
-        var size = isMobile || document.body.classList.contains('lite') ? 256 : 512;
-        resolve([0,1].map(function(i){
-          var tile=document.createElement('canvas');
-          tile.width=tile.height=size;
-          tile.getContext('2d').drawImage(img,i*img.width/2+5,5,img.width/2-10,img.height-10,0,0,size,size);
-          var tex=new THREE.CanvasTexture(tile);
-          tex.encoding=THREE.sRGBEncoding;
-          tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
-          return tex;
-        }));
-      };
-      img.onerror=reject; img.src=window.localAsset('./s1/assets/meadow.jpg');
-    });
-    var disposed=false;
-    mat.addEventListener('dispose',function(){disposed=true;});
-    meadowTiles.then(function(tiles){
-      if(disposed) return;
-      mat.customProgramCacheKey=function(){return 'land-v6-'+depthRoad+'-'+shoreHue+'-'+meadow+'-'+sand+'-'+villageRoad;};
-      mat.onBeforeCompile=function(shader){
-        shader.uniforms.meadowGrass={value:meadow?tiles[0]:surfaceMap('strata')};
-        shader.uniforms.landTone={value:new THREE.Vector3(gate,torment,ice?1:hot?-1:0)};
-        shader.uniforms.meadowDirt={value:tiles[1]};
-        shader.vertexShader='attribute vec2 landMask; varying vec2 vLand;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLand=landMask;');
-        shader.fragmentShader='uniform vec3 landTone; uniform sampler2D meadowGrass, meadowDirt; varying vec2 vLand;\n'+shader.fragmentShader.replace('#include <color_fragment>',[
-          '#include <color_fragment>',
-          'vec3 grass=texture2D(meadowGrass,vUv*1.65,0.34).rgb;',
-          'vec3 soil=mapTexelToLinear(texture2D(meadowDirt,vUv*1.65)).rgb;',
-          'float path=smoothstep(.20,.86,vLand.y+(.46-grass.g)*.42);',
-        ].concat(meadow ? [
-          'vec3 turf=mix(vec3(.048,.127,.053),vec3(.139,.211,.072),clamp(vColor.g*7.0-.12,0.,1.));',
-          'turf*=.435+1.18*grass.g; float patchHue=texture2D(meadowGrass,vUv*.173+grass.rb*.048).g; turf*=mix(vec3(.50,.75,.80),vec3(1.38,1.14,.72),smoothstep(.21,.76,patchHue));',
-          villageRoad?'float patchTone=texture2D(meadowGrass,vUv*.28).g; turf*=mix(vec3(.64,.74,.72),vec3(1.37,1.15,.88),patchTone);soil*=.68+.72*grass.r;path=smoothstep(.04,.96,path+.28*(patchTone-.5));':'',
-          shoreHue===0?'turf=mix(turf*vec3(.69,1.10,1.69),vec3(.31,.28,.164)*(.6+.83*grass.r),.29+.48*smoothstep(.15,.64,patchHue));soil*=vec3(1.13,1.19,1.29);':
-          shoreHue===1?'turf=mix(turf*vec3(1.09,.86,.68),vec3(.345,.142,.029)*(.62+grass.g),smoothstep(.22,.62,patchHue)*.79);':
-          shoreHue===2?'turf=mix(turf*vec3(.92,.74,1.74),vec3(.178,.117,.26)*(.51+grass.g),.38+.55*smoothstep(.22,.69,patchHue));soil*=vec3(.79,.80,1.27);':'',
-          'diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,mix(soil*.67,vec3(.28,.155,.078),.34),path)*(.82+vColor.g*1.55),clamp(vLand.x,0.,1.));'
-        ] : [
-          sand ? 'float rock=.55+.044*sin(vUv.x*6.+vUv.y*36.+sin(vUv.x*4.+vUv.y*2.)*3.6+grass.r*2.)+.54*(grass.r-.5);' : 'float rock=grass.r;',
-          'float grain=clamp(dot(soil,vec3(.38,.47,.15))*3.6,.0,1.);',
-          'float wear=path*vLand.x;',
-          'float textureGain=mix(.47+.80*rock+.29*grain,.76+.64*grain,wear);',
-          'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.28,.55,.17))),.24)*textureGain;',
-          'diffuseColor.rgb+=vec3(.052,.031,.016)*wear*grain;',
-          'diffuseColor.rgb+=max(landTone.z,0.)*vec3(.035,.065,.09)*smoothstep(.59,.9,rock);',
-          'diffuseColor.rgb+=max(-landTone.z,0.)*vec3(.17,.032,.006)*(1.-smoothstep(.23,.42,rock));'
-        ],[
-          depthRoad?'float brink=smoothstep(.03,.81,path)*vLand.x; float grit=dot(soil,vec3(.22,.62,.16)); vec3 trackColor=mix(vec3(.115,.058,.032),vec3(.39,.241,.124),clamp(grit*2.7,.0,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,trackColor,brink*.83);':'',
-          'float scar=(1.-smoothstep(.28,.6,grass.r))*landTone.x;',
-          'diffuseColor.rgb*=1.-.16*landTone.x-.10*landTone.y;',
-          'diffuseColor.rgb+=vec3(.12,.019,.01)*scar+vec3(.049,.012,.042)*landTone.y*soil.r;'
-        ]).join('\n'));
-        if(!meadow) shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb=gl_FragColor.rgb/(1.+.65*max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b)))+vec3(.026,.023,.022)*(.5+rock);\n#include <tonemapping_fragment>');
-      };
-      mat.needsUpdate=true;
-    },function(){meadowTiles=null;});
   }
   // The beach extends outside the collision grid. Keep H and navigation unchanged.
   function beachHeight(x,z) {
@@ -2627,12 +2516,80 @@ function livingTextures(T){
  leaves.src=window.localAsset('./s1/assets/bank-leaves.webp');
  return livingTextures.cache={stone,dirt,moss,oak,flora,wind}
 }
+// Opaque mineral facets. The inner colour and polished edges share one draw per terrain sector.
+function mineralCut(T,seed,kind,compact){
+ const R=mulberry(seed),p=[],rgb=[],uv=[];
+ const tones={
+   amber:[0x441923,0xd95612,0xffb52c,0xffef9c],
+   ice:[0x143755,0x297ea7,0x72d9ed,0xe3fbff],
+   obsidian:[0x0d0a19,0x38283b,0x72414c,0xf98043],
+   ridge:[0x232153,0x3958ab,0x43d3cb,0xe0fffb],
+   violet:[0x251739,0x6534a5,0xc189fa,0xffdaff],
+   jade:[0x0b2433,0x146e78,0x39d0b1,0xc2ffe5]
+ };
+ const cols=(tones[kind]||tones.violet).map(c=>new T.Color(c));
+ function vertex(v,k,t,u){
+   p.push(v[0],v[1],v[2]);uv.push(u,v[1]);
+   const a=cols[k],b=cols[Math.min(3,k+1)];
+   rgb.push((a.r+(b.r-a.r)*t)*v[3],(a.g+(b.g-a.g)*t)*v[3],(a.b+(b.b-a.b)*t)*v[3]);
+ }
+ const count=(compact?3:4)+Math.floor(R()*(compact?3:5)),splay=.34+.56*R(),gain=.86+.28*R();
+ for(let j=0;j<count;j++){
+   const a=j*2.4+R()*.7,dx=Math.sin(a),dz=Math.cos(a);
+   const length=!j?1:j===1?.49+R()*.39:.12+R()*.48;
+   const width=(!j?.138+R()*.061:.035+length*(.072+.102*R()))*gain;
+   const tilt=j?splay*(.37+R()*.65):.016+R()*.18;
+   const offset=j?.09+.117*R():0,N=j>2?4:5+Math.floor(R()*2),phase=R()*3;
+   const end=.62+.24*R(),broken=R()<.22;
+   function point(r,b,t,k=1){
+     const y=t*length;
+     return [dx*(offset+y*tilt)+r*Math.sin(b),y-.058,dz*(offset+y*tilt)+r*Math.cos(b),k];
+   }
+   const lo=[],mid=[],hi=[],cap=[];
+   for(let i=0;i<N;i++){
+     const b=phase+Math.PI*2*i/N,rad=width*(.79+.29*R()),k=.63+.42*R();
+     lo.push(point(rad*.86,b,-.16,.41));mid.push(point(rad,b,.21+R()*.24,k));
+     hi.push(point(rad*(.64+.31*R()),b,end+R()*.09,k));
+     cap.push(point(rad*(broken?.71:.13),b,.945+.055*R(),.96));
+   }
+   const apex=point(0,0,1.005);
+   for(let i=0;i<N;i++){
+     const n=(i+1)%N, tint=R()*.93;
+     function face(A,B,c){
+       vertex(A[i],c,tint,0);vertex(A[n],c,tint,1);vertex(B[i],c+1,tint*.55,0);
+       vertex(B[i],c+1,tint*.67,0);vertex(A[n],c,tint,1);vertex(B[n],c+1,tint*.67,1);
+     }
+     if(j<3){face(lo,mid,0);face(mid,hi,1)}else face(lo,hi,1);
+     face(hi,cap,2);
+     vertex(cap[i],3,0,0);vertex(cap[n],3,0,1);vertex(apex,3,0,.5);
+   }
+ }
+ const g=new T.BufferGeometry();
+ for(const [name,arr,k] of [['position',p,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(name,new T.Float32BufferAttribute(arr,k));
+ g.computeVertexNormals();return g
+}
+function mineralFinish(T){
+ const mat=new T.MeshPhongMaterial({vertexColors:true,specular:0x9fe5ee,shininess:48});
+ mat.onBeforeCompile=s=>{
+   s.vertexShader='varying vec2 vFacet;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFacet=uv;');
+   s.fragmentShader='varying vec2 vFacet;\n'+s.fragmentShader.replace('#include <envmap_fragment>',`
+     float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+     float edge=1.-smoothstep(.0,.051,min(vFacet.x,1.-vFacet.x));
+     float glint=smoothstep(.15,.83,vFacet.y)*(.19*edge+.24*rim*rim);
+     float vein=abs(fract(vFacet.y*7.5+vFacet.x*.42)-.5);
+     vec3 jewel=diffuseColor.rgb*(.79+.27*normal.y+.091*(1.-smoothstep(0.,.07,vein)));
+     outgoingLight=mix(jewel,min(outgoingLight,diffuseColor.rgb*1.35),.28)+glint+min(vec3(.33),reflectedLight.directSpecular);
+   `);
+ };
+ return mat;
+}
+
 function livingStudio(){
  const T=THREE,root=worldRoot,land=H,level=P,trail=P.trail,half=HALF;
  const {stone,dirt,moss,oak,flora,wind}=livingTextures(T);
  const lush=P.b.cover?.kind==='grass'||P.b.id==='flood';
  const grove=[],low=document.body.classList.contains('lite');
- const cave=level.b.kind==='cave',winter=level.b.id==='ice',fungus=level.b.id==='fungal';
+ const amber=level.b.id==='amber',cave=level.b.kind==='cave',winter=level.b.id==='ice',fungus=level.b.id==='fungal';
  const cliffs=level.b.id==='flood', region=level.castle?.87:cliffs?.04:lush?.16:.86;
  let terrain,decks=false,actor=null;
  const R=mulberry(91734+P.depth*631),pi=Math.PI,TAU=2*pi,sin=Math.sin,cos=Math.cos,abs=Math.abs;
@@ -2647,45 +2604,54 @@ function livingStudio(){
  function shade(mat,mode){
    const crown=mode.startsWith('crown');
    mat.toneMapped=false;
-   mat.customProgramCacheKey=()=> 'bank5-'+mode+(cave?winter?'ice':fungus?'grove':'rock':'');
+   mat.customProgramCacheKey=()=> 'bank6-'+mode+(mode==='land'?level.b.id+'-'+(mobile||low):'');
    mat.onBeforeCompile=shader=>{
-     Object.assign(shader.uniforms,{soilRegion:{value:region},bankTime:clock,drift:{value:wind},grit:{value:dirt},grass:{value:moss},shale:{value:stone}});
+     Object.assign(shader.uniforms,{bankLevel:{value:level.b.liquid?.level??-500},soilRegion:{value:region},bankTime:clock,drift:{value:wind},grit:{value:dirt},grass:{value:moss},shale:{value:stone}});
      const decl='varying vec3 vBank; uniform float bankTime;\n';
-     const tint=mode==='land'?'varying vec3 vTint; ':'';
+     const tint=mode==='land'?'varying vec3 vTint,vSlope; uniform float bankLevel; ':'';
      const fogged=crown?'varying float vHide; ':'';
      shader.vertexShader=decl+tint+fogged+(crown?'attribute float hides; ':'')+(tint?'attribute vec3 soil; ':'')+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+
-       (tint?'vTint=soil;':'')+(crown?'vHide=hides;':'')+
+       (tint?'vTint=soil;vSlope=normal;':'')+(crown?'vHide=hides;':'')+
        (mode.endsWith('leaf')?'transformed.x += uv.y*.034*sin(bankTime*1.52+position.x*.8+position.z);':'')+
        'vBank=(modelMatrix*vec4(transformed,1.)).xyz;');
      shader.fragmentShader=decl+tint+fogged+'uniform float soilRegion; uniform sampler2D drift, grit, grass, shale;\n'+shader.fragmentShader
        .replace('#include <color_fragment>',mode==='land'?`
          vec2 p=vBank.xz;
          vec3 n=texture2D(drift,p*.138).rgb;
-         vec2 twist=p + (n.rg-.5)*.117;
-         float path=smoothstep(.15,.83,vColor.r + (n.r-.5)*1.12+(n.g-.5)*.38);
+         vec2 large=texture2D(drift,p*.029).rg;
+         vec2 twist=p + (n.rg-.5)*.24+(large-.5)*.84;
+         vec3 weights=abs(normalize(vSlope));
+         float slope=1.-weights.y;
+         float path=smoothstep(.15,.83,vColor.r + (n.r-.5)*.85+(n.g-.5)*.34);
          vec3 dry=texture2D(grit,twist*.31).rgb;
-         vec3 base=texture2D(grass,twist*.315).rgb;
-         vec3 bed=texture2D(shale,twist*.25+vBank.y*.16).rgb;
-         dry=mix(dry,bed,.21+n.r*.16)*vec3(.91,.93,.95);
-         base=base*vec3(.68,.81,.94)+vec3(.037,.053,.046);
-         vec3 col=mix(base,dry,path);
-         col=mix(col,bed*vec3(.64,.7,.71),vColor.g);
-
-         vec3 regional=max(vTint,vec3(.11))*(.49+1.34*mix(bed,dry,path));
-         col=mix(col,regional,soilRegion);
+         vec3 base=texture2D(grass,mat2(.27,.14,-.14,.27)*twist).rgb;
+         vec3 bed=texture2D(shale,twist*.21).rgb;
+         float bands=vBank.y*.264+twist.x*.041+large.x*.28;
+         vec3 cliff=texture2D(shale,vec2(twist.x*.185,bands)).rgb;
+         ${!mobile&&!low?`
+         float crossFace=smoothstep(.12,.76,weights.x);
+         cliff=mix(cliff,texture2D(shale,vec2(twist.y*.185,bands)).rgb,crossFace);`:``}
+         float crag=smoothstep(.28,.92,.57*vColor.g+.95*slope+(n.r-.5)*.49);
+         float seam=sin(31.*bands+2.7*n.r);
+         vec3 rockFace=mix(cliff,bed,.21)*(vec3(.54,.62,.68)+.078*seam);
+         dry=mix(dry,bed,.17+n.r*.12)*vec3(.91,.93,.95);
+         base=base*vec3(.65,.79,.92)+vec3(.037,.053,.046);
+         vec3 regional=max(vTint,vec3(.085))*(.46+1.23*mix(bed,dry,path));
+         vec3 floorTint=mix(base,regional,soilRegion);
+         vec3 trackTint=dry;
+         float fleck=smoothstep(.27,.72,large.y+.28*(n.r-.5));
          ${cave?`
-         float slope=1.-abs(normalize(cross(dFdx(vBank),dFdy(vBank))).y);
-         vec2 strata=vec2(dot(twist,vec2(.73,.65)),vBank.y+.17*twist.x);
-         vec3 cliff=texture2D(shale,strata*vec2(.17,.24)).rgb;
-         float crag=smoothstep(.22,.86,.66*vColor.g+.68*slope+(n.r-.5)*.49);
-         float lane=smoothstep(.13,.91,vColor.r+(n.r-.5)*.6+(n.g-.5)*.22);
-         float fleck=smoothstep(.35,.68,n.g+.18*(n.r-.5));
-         vec3 rockFace=mix(cliff,bed,.35)*vec3(.55,.65,.71);
-         vec3 floorTint=${winter?'mix(vec3(.45,.63,.74),vec3(.66,.8,.91),fleck)*(.49+.41*bed)':fungus?'mix(bed*vec3(.57,.57,.6),base*vec3(.52,.81,.62),fleck)':'mix(regional,bed,.32)'};
-         vec3 trackTint=${winter?'mix(dry*vec3(.58,.68,.81),bed*vec3(.72,.79,.87),fleck)':'dry*vec3(.88,.77,.71)+vec3(.023,.017,.016)'};
-         col=mix(mix(floorTint,rockFace,crag),trackTint,lane*.92);
-         `:''}
-         diffuseColor.rgb=col*(.66+.6*texture2D(drift,p*.06).r)*vColor.b;
+           floorTint=${winter?'mix(vec3(.29,.49,.63),vec3(.73,.84,.91),fleck)*(.49+.48*bed)':fungus?'mix(bed*vec3(.62,.54,.67),base*vec3(.45,.81,.62),fleck)':amber?'mix(bed*vec3(.38,.31,.36),dry*vec3(.91,.65,.39),fleck)':'mix(regional,bed,.22)'};
+           trackTint=${winter?'mix(dry*vec3(.42,.56,.68),bed*vec3(.72,.79,.87),fleck)':'dry*vec3(.87,.75,.66)+vec3(.025,.022,.021)'};
+           ${amber?'rockFace*=vec3(1.05,.82,.71); rockFace+=vec3(.26,.084,.013)*smoothstep(.88,.995,seam)*fleck;':''}
+         `:`
+           floorTint*=mix(vec3(.77,.91,.89),vec3(1.07,1.01,.85),fleck);
+           rockFace=mix(rockFace,regional,.29);
+         `}
+         vec3 col=mix(mix(floorTint,trackTint,path*.91),rockFace,crag);
+         float wet=1.-smoothstep(-.07,.91,vBank.y-bankLevel+(n.g-.5)*.42);
+         col=mix(col,mix(col,bed,.31)*vec3(.51,.58,.67),wet*.83);
+         diffuseColor.rgb=col*(.72+.48*large.r)*vColor.b;
        `:crown?`#include <color_fragment>
          if(vHide>.001 && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))<vHide)discard;
        `:'#include <color_fragment>')
@@ -2698,7 +2664,15 @@ function livingStudio(){
          reflectedLight.indirectDiffuse*=mix(vec3(.94,1.,1.02),vec3(.95),lit);
 
        `);
+     if(mode==='land')shader.fragmentShader=shader.fragmentShader.replace('#include <envmap_fragment>',`
+       outgoingLight=outgoingLight/(1.+.42*outgoingLight)+.038*diffuseColor.rgb;
+     `);
      if(mode==='crownleaf')shader.fragmentShader=shader.fragmentShader
+       .replace('#include <map_fragment>',`
+         vec4 leaf=texture2D(map,vUv);
+         float blossom=step(vColor.g*1.085,vColor.r);
+         diffuseColor*=vec4(mix(leaf.rgb,vec3(dot(leaf.rgb,vec3(.31,.59,.1))*1.36),blossom),leaf.a);
+       `)
        .replace('#include <envmap_fragment>',`
          vec3 green=diffuseColor.rgb;
          float ambient=clamp(dot(reflectedLight.indirectDiffuse,vec3(.39,.48,.13))+.33,.34,.72);
@@ -2723,6 +2697,7 @@ function livingStudio(){
  }
  surface('stone',stone);surface('moss',moss);surface('oak',oak);surface('bronze',null);surface('rope',dirt);
  pal.glow=new T.MeshBasicMaterial({vertexColors:true});
+ pal.quartz=mineralFinish(T);
  for(let i=0;i<4;i++){
    const m=new T.MeshPhongMaterial({map:flora[i],alphaTest:.47,side:T.DoubleSide,vertexColors:true,specular:0x000000});
    pal['leaf'+i]=shade(m,'leaf');
@@ -2741,7 +2716,8 @@ function livingStudio(){
    for(let j=0;j<a.position.count;j++){
      v.fromBufferAttribute(a.position,j).applyMatrix4(scratch.matrix);out.p.push(v.x,v.y,v.z);
      const k=1-dark*Math.max(0,Math.min(1,.5-a.position.getY(j)));
-     out.rgb.push(col.r*k,col.g*k,col.b*k);
+     if(a.color)out.rgb.push(col.r*k*a.color.getX(j),col.g*k*a.color.getY(j),col.b*k*a.color.getZ(j));
+     else out.rgb.push(col.r*k,col.g*k,col.b*k);
      v.fromBufferAttribute(a.normal,j).applyMatrix3(nr).normalize();out.n.push(v.x,v.y,v.z);
      out.uv.push((a.uv?.getX(j)||0)*uv[0]+uv[2],(a.uv?.getY(j)||0)*uv[1]+uv[3]);
    }
@@ -2790,32 +2766,53 @@ function livingStudio(){
  // Soft grounding under foliage, stone and timber. Painted into the terrain's AO channel below.
  function shadow(x,z,r,k=.43){if(!decks)patches.push([x,z,r,k])}
 
- function stoneMesh(){
-   const geo=new T.IcosahedronGeometry(1,1),p=geo.attributes.position,u=geo.attributes.uv;
-   const seed=R()*30;
+ function stoneMesh(index){
+   const geo=new T.IcosahedronGeometry(1,index<6?1:0),p=geo.attributes.position,u=geo.attributes.uv;
+   const seed=R()*30,slab=index%3===0,eroded=index%3===1;
+   const colors=new T.BufferAttribute(new Float32Array(p.count*3),3);
    for(let i=0;i<p.count;i++){
      let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-     const k=.95+.116*sin(x*5.7+y*13+z*2+seed)+.05*cos(z*12+seed);
-     x=(Math.sign(x)*Math.pow(abs(x),.72)+y*.105)*k;
-     z=Math.sign(z)*Math.pow(abs(z),.72)*k;
-     y=Math.sign(y)*Math.pow(abs(y),.61)*k+x*.12;
+     const k=.96+.14*sin(x*5.7+y*13+z*2+seed)+.06*cos(z*12+seed);
+     x=(Math.sign(x)*Math.pow(abs(x),eroded?.98:.69)+y*.17)*k;
+     z=Math.sign(z)*Math.pow(abs(z),slab?.58:.93)*k;
+     y=Math.sign(y)*Math.pow(abs(y),slab?.49:.9)*k+x*.15;
+     if(slab)y=Math.min(.59+x*.16-z*.12,y);
      p.setXYZ(i,x,y,z);
-     u.setXY(i,x*.46+z*.15+.5,z*.51+y*.34+.5);
    }
-   geo.computeVertexNormals();return geo
+   geo.computeVertexNormals();
+   const n=geo.attributes.normal;
+   for(let i=0;i<p.count;i++){
+     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+     const up=abs(n.getY(i))>.58,side=abs(n.getX(i))>abs(n.getZ(i));
+     u.setXY(i,.5+.48*(up||!side?x:z),.5+.48*(up?z:y));
+     const k=.83+.22*n.getY(i)+.08*sin(x*3+seed+y*15);
+     colors.setXYZ(i,k,k*.98+.02,k*.96+.04);
+     n.setXYZ(i,n.getX(i)+.52*x,n.getY(i)+.52*y,n.getZ(i)+.52*z);
+   }
+   geo.setAttribute('color',colors);geo.normalizeNormals();return geo
  }
- const chunks=Array.from({length:8},stoneMesh);
+ const chunks=Array.from({length:9},(_,i)=>stoneMesh(i));
+ const chips=chunks.slice(6),boulders=chunks.slice(0,6);
  function rock(x,y,z,w,h,d,alive=true,k=1){
-   const a=f(-pi,pi);
-   stamp('stone',sample(chunks),x,y,z,w,h,d,bias(sample([0x979e99,0xbabdac,0x899295,0xadb4aa,0x8e958b]),k),[f(-.15,.15),a,f(-.18,.18)],[w*.73+.4,h*.58+.5,R(),R()],.35);
-   if(w>.45&&alive&&R()<.52)stamp('moss',sample(chunks),x+.04,y+h*.68,z,w*.83,h*.36,d*.79,0x737e65,[0,a,.05],[.6,.6,R(),R()],.2);
-   if(y+h>.62&&w>.35)shadow(x,z,w*1.6,.57);
+   const a=f(-pi,pi),big=w>.65||h>.75,slate=big&&w>h*.87&&R()<.52;
+   const tint=bias(sample(winter?[0x879fb9,0xacbed0,0x8992aa]:level.b.id==='amber'?[0xd1a579,0xa69186,0xd39871]:[0x979e99,0xbabdac,0x899295,0xadb4aa,0x8e958b]),k*1.14);
+   const roll=f(-.19,.19),pitch=f(-.17,.17);
+   stamp('stone',slate?chunks[R()<.5?0:3]:sample(big?boulders:chips),x,y,z,w,h,d,tint,[pitch,a,roll],[w*.67+.38,h*.61+.37,R(),R()],.41);
+   if(slate)stamp('stone',chunks[0],x+.07*w,y+h*.45,z-.04*d,w*.79,h*.47,d*.76,tint.clone().multiplyScalar(1.13),[pitch,a+.14,roll],[w*.49+.2,h*.46+.2,R(),R()],.23);
+   if(big&&!decks){
+     for(let j=0,n=1+Math.floor(R()*3);j<n;j++){
+       const angle=a+j*2.39,px=x+cos(angle)*w*.91,pz=z+sin(angle)*d*.91,q=f(.21,.48)*Math.min(1.6,w);
+       if(abs(land(px,pz)-y)<h+.42)stamp('stone',sample(chips),px,land(px,pz),pz,q,q*.74,q*.91,tint,[0,angle,.14],[.34,.37,R(),R()],.46);
+     }
+   }
+   if(w>.45&&alive&&R()<.51)stamp('moss',sample(boulders),x+.04,y+h*.64,z,w*.73,h*.35,d*.72,0x737e65,[pitch,a,roll],[.6,.6,R(),R()],.25);
+   if(w>.35)shadow(x,z,Math.max(1.1,w*1.67),.65);
  }
 
  // Convex, drooping sprays at the tips of forked boughs. Each spans a small
  // part of the crown, so rotating the camera never reveals a full flat tree.
  const sprays=[-.17,.13,.04].map(bend=>{
-   const geo=new T.PlaneGeometry(1,1,3,3),pos=geo.attributes.position;
+   const geo=new T.PlaneGeometry(1,1,2,mobile||low?1:2),pos=geo.attributes.position;
    for(let i=0;i<pos.count;i++){
      const x=pos.getX(i),y=pos.getY(i);
      pos.setXYZ(i,x*(1+.19*y),y-.26*x*x,.23-1.06*x*x-.66*y*y+bend*x*y*3);
@@ -2829,9 +2826,11 @@ function livingStudio(){
    const rand=mulberry(830977^Math.round(x*1938)^Math.round(z*991));
    const range=(a,b)=>a+(b-a)*rand(),yaw=rand()*TAU;
    const fir=type==='snowpine'||type==='pine2',dead=type==='deadtree';
-   const h=range(4.85,6.85)*size,spread=range(.92,1.18)*size;
+   const bloom=type==='sakura',orchard=bloom||type==='maple';
+   const h=range(4.59,7.15)*size,spread=range(.84,1.25)*size*(bloom?1.18:1);
+   const lean=range(-.88,.88)*size;
    const main=V(x,y,z),knee=V(x+.24*cos(yaw),y+h*.38,z+.29*sin(yaw));
-   const crown=V(x+range(-.49,.49)*size,y+h,z+range(-.48,.48)*size);
+   const crown=V(x+lean*cos(yaw),y+h,z+lean*sin(yaw));
    actor={x,y,z,type,parts:[],top:y+h+1.6*size,mid:y+h*.85,r:(dead?2.16:fir?2.48:3.18)*spread,fade:0};
    grove.push(actor);shadow(x,z,3.55*size,.81);
    const base=main.clone().lerp(knee,Math.min(.62,(.78*size+.26)/(h*.38)));
@@ -2845,7 +2844,8 @@ function livingStudio(){
      const end=V(bx,Math.min(y+.19,land(bx,bz)-.055),bz);
      rod('bark',main.clone().add(V(0,range(.54,.91)*size,0)),end,.22*size,color,.06,5);
    }
-   const hue=type==='snowpine'?0xc1e1ea:type==='autumn'?[0xd97f3b,0xbe562a,0xe5a34d][Math.floor(rand()*3)]:
+   const hue=bloom?[0xff869e,0xffc7cf,0xda779a,0xffddd2][Math.floor(rand()*4)]:
+     type==='snowpine'?0xc1e1ea:type==='autumn'||type==='maple'?[0xd97f3b,0xbe562a,0xe5a34d][Math.floor(rand()*3)]:
      [0x7d9771,0x80966e,0x91a36c,0x728977][Math.floor(rand()*4)];
    const spray=(pt,a,r,tilt,lit)=>{
      const g=sprays[Math.floor(rand()*3)],k=range(.86,1.09)*lit;
@@ -2853,7 +2853,7 @@ function livingStudio(){
      stamp('leaf2',g,pt.x,pt.y,pt.z,r*range(.94,1.27),r*range(.79,1.07),r*.94,bias(hue,k),
        [tilt,a,spin],rand()>.5?[1,1,0,0]:[-1,1,1,0],.22,key);
    };
-   const n=dead?6:fir?13:low||mobile?8:11;
+   const n=dead?6:orchard?low||mobile?5:7:fir?low||mobile?9:12:low||mobile?7:10;
    for(let j=0;j<n;j++){
      const level=j/n,a=yaw+2.39996*j+range(-.22,.22);
      const dir=V(cos(a),0,sin(a));
@@ -2873,10 +2873,10 @@ function livingStudio(){
      const scale=spread*(fir?1.52-level*.54:1.64);
      spray(tip,pi*.5-a,scale,range(-1.27,-.53),.85+.22*level);
      spray(twig,pi*.5-a+range(.63,1.75),scale*.88,range(-1.39,-.42),.94+.28*level);
-     if(!low)spray(elbow.clone().lerp(tip,.28),-a,scale*.86,range(-1.62,-.91),.81+.22*level);
+     if(!low&&!mobile&&!orchard)spray(elbow.clone().lerp(tip,.28),-a,scale*.86,range(-1.62,-.91),.81+.22*level);
    }
    if(!dead){
-     for(let i=0;i<5;i++){
+     for(let i=0;i<(orchard?3:5);i++){
        const a=yaw+i*2.39,pt=crown.clone().add(V(.59*cos(a),.02+i*.1,.59*sin(a)).multiplyScalar(spread));
        spray(pt,pi*.5-a,spread*(fir?1.08:1.62),-1.11,1.22);
      }
@@ -2911,19 +2911,16 @@ function livingStudio(){
  const hood=lathe([[.92,-.034],[1,0],[.94,.23],[.76,.42],[.46,.57],[.21,.63],[0,.65]],16);
  const bud=lathe([[.86,-.05],[1,.08],[.78,.74],[.42,.96],[0,1.03]],9);
  const gills=lathe([[0,-.17],[.4,-.14],[.88,-.08],[1,0]],16);
- function iceFan(x,y,z,s){
-   const a=f(0,TAU),angle=f(-.32,.32),h=f(1.6,3.8)*s;
-   rock(x,y,z,s*.82,s*.55,s*.74,false,1.14);
-   for(let i=-1;i<=1;i++){
-     const tilt=angle+i*.41;
-     const r=s*(i===0?.37:f(.12,.26)),l=h*(i===0?1:f(.29,.64));
-     const base=V(x+i*.27*s*cos(a),y-.16*s,z+i*.27*s*sin(a));
-     const dir=V(sin(tilt)*cos(a),cos(tilt),sin(tilt)*sin(a));
-     const mid=base.clone().addScaledVector(dir,l*.7);
-     rod('bronze',base,mid,r,sample([0x4c879e,0x4f92ae,0x73adc3]),.71,5);
-     rod('bronze',mid,base.clone().addScaledVector(dir,l),r*.71,0xbcf2f8,.03,5);
-   }
-   shadow(x,z,1.3*s,.64);
+ const cuts=new Map();
+ function geode(x,y,z,s,kind){
+   const style=kind==='obsidian'?'obsidian':level.b.id==='amber'?'amber':kind!=='crystal'?'ice':sample(['ridge','jade','violet','violet']);
+   const variant=Math.floor(R()*7),key=style+variant;
+   if(!cuts.has(key))cuts.set(key,mineralCut(T,level.depth*763+variant,style,mobile||low));
+   const h=(kind==='icecol'?3.45:kind==='icespike'?2.54:kind==='obsidian'?3.28:1.75)*s*f(.78,1.19);
+   const w=s*f(1.33,2.11);
+   rock(x,y-.05*s,z,s*.72,s*.41,s*.64,false,1.13);
+   stamp('quartz',cuts.get(key),x,y+.09*s,z,w,h,w,bias(0xffffff,f(.79,1.03)),[f(-.11,.11),f(0,TAU),f(-.14,.14)]);
+   shadow(x,z,1.58*s,.76);
  }
  function caveShelf(){
    const snow=level.b.id==='ice',mossy=level.b.id==='fungal';
@@ -2943,19 +2940,21 @@ function livingStudio(){
    }
  }
  function scatter(kind,spots){
-   if(kind==='mushroom'||kind==='icespike'||kind==='icecol'||kind==='stalag'){
+   if(['mushroom','icespike','icecol','stalag','crystal','obsidian','ore'].includes(kind)){
      for(const a of spots){
        if(kind==='mushroom')toadstool(a.x,a.y,a.z,a.s);
        else if(kind==='stalag'){
          rock(a.x,a.y+.36*a.s,a.z,.64*a.s,1.16*a.s,.73*a.s,fungus);
          rock(a.x+.37*a.s,a.y,a.z,.55*a.s,.69*a.s,.56*a.s,fungus);
-       }else iceFan(a.x,a.y,a.z,a.s*(kind==='icecol'?1.25:.85));
+       }else if(kind==='ore'){
+         rock(a.x,a.y,a.z,.87*a.s,.68*a.s,.78*a.s,false,1.18);
+         geode(a.x,a.y+.29*a.s,a.z,.44*a.s,'crystal');
+       }else geode(a.x,a.y,a.z,a.s,kind);
      }
      return true;
    }
-   if(trail?.wild&&kind==='maple')kind='autumn';
-   if(['pine','pine2','snowpine','autumn','deadtree'].includes(kind)){
-     for(const a of spots)tree(a.x,a.z,a.s*.81,kind);
+   if(['pine','pine2','snowpine','autumn','deadtree','maple','sakura'].includes(kind)){
+     for(const a of spots)tree(a.x,a.z,a.s*(kind==='sakura'?.54:kind==='maple'?.65:.81),kind);
    }else if(kind==='rock'){
      for(const a of spots)rock(a.x,a.y+.15*a.s,a.z,.85*a.s,.66*a.s,.8*a.s,lush);
    }else if(kind==='bush'&&lush){
@@ -3016,7 +3015,7 @@ function livingStudio(){
    }
    g.setAttribute('soil',a.color);
    g.setAttribute('color',new T.BufferAttribute(arr,3));
-   mesh.material=shade(new T.MeshPhongMaterial({vertexColors:true,specular:0x101010,shininess:8}),'land');
+   shade(mesh.material,'land');
  }
  function river(g,L){
    const a=g.attributes.position,arr=new Float32Array(a.count*3),size=Math.min(half+8,L.size*.5);
@@ -3029,6 +3028,7 @@ function livingStudio(){
    }
    g.setAttribute('color',new T.BufferAttribute(arr,3));
    const water=new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x000000});
+   water.customProgramCacheKey=()=> 'bankWater-'+(cave?level.b.id:'sea');
    water.onBeforeCompile=s=>{
      s.uniforms.waveTime=clock;s.uniforms.wNoise={value:wind};s.uniforms.bed={value:stone};
      s.vertexShader='varying vec3 waterP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwaterP=position;');
@@ -3059,7 +3059,15 @@ function livingStudio(){
        float foam=(edge*.46+rim*.59)*smoothstep(.36,.86,micro+b.y*.66+.1);
        float wake=1.-smoothstep(.02,.165,abs(vColor.x+a.y*.47+.19*b.y-.31-.14*sin(t*3.3+q.x*5.)));
        foam+=wake*.51*smoothstep(.35,.68,micro+a.x);
-       outgoingLight=(sea*vec3(1.,1.24,1.22)+vec3(.72,.88,.84)*foam+sparkle*vec3(1.14,1.09,.93))*light;
+       ${cave?`
+       vec3 deep=${amber?'vec3(.129,.034,.014)':winter?'vec3(.036,.103,.18)':fungus?'vec3(.018,.087,.107)':'vec3(.063,.032,.17)'};
+       vec3 shallows=${amber?'vec3(.54,.22,.038)':winter?'vec3(.29,.48,.56)':fungus?'vec3(.096,.296,.26)':'vec3(.28,.36,.52)'};
+       float ripple=smoothstep(.38,.75,.52*micro+.25*fleck+.22*rip);
+       vec3 reflection=mix(deep,shallows,.19+.42*shoal+.15*a.y+.27*ripple);
+       reflection=mix(reflection,stone*shallows,.42*edge);
+       outgoingLight=(reflection+(.09*foam+.16*sparkle+.07*ripple)*vec3(1.,.88,.75))*light;
+       `:'outgoingLight=(sea*vec3(1.,1.24,1.22)+vec3(.72,.88,.84)*foam+sparkle*vec3(1.14,1.09,.93))*light;'}
+
      `);
    };
 
@@ -3282,7 +3290,7 @@ function livingStudio(){
      if(++built>=num)break;
    }
    function rendNear(x,z){
-     return [trail.place,trail.secret,...trail.sides].some(v=>Math.hypot(x-v.x,z-v.z)<4);
+     return [trail.place,trail.secret,...trail.sides].some(v=>v&&Math.hypot(x-v.x,z-v.z)<4);
    }
  }
  // Crumbled houses on small islands between the causeways.
@@ -3528,10 +3536,9 @@ function livingStudio(){
       tcol[ti * 3] = cTmp.r; tcol[ti * 3 + 1] = cTmp.g; tcol[ti * 3 + 2] = cTmp.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
-    var soilTex = terrainDetail(Math.max(8, Math.round(HALF / 2.8)));
-    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, map:soilTex, flatShading: false, roughness: 0.95, metalness: 0 });
-    var terrain = new THREE.Mesh(g, mat);
-    if(land){g.setAttribute('landMask',new THREE.BufferAttribute(land,2));terrainMaterial(mat,!!meadow);}
+    g.setAttribute('landMask',new THREE.BufferAttribute(land,2));
+    var mat = new THREE.MeshPhongMaterial({vertexColors:true,specular:0x0b0c0e,shininess:12});
+    var terrain = new THREE.Mesh(g,mat);
     terrain.receiveShadow = true; terrain.castShadow = b.kind!=='island' && !isMobile && !document.body.classList.contains('lite');
     studio.ground(terrain);track(g); track(mat); W(terrain);
   }
@@ -3545,7 +3552,7 @@ function livingStudio(){
       liquidMat.emissive.multiplyScalar(P.b.id==='lava'?.72:.29);
 
     }
-    if(P.b.kind==='island'||['flood','ice','fungal'].includes(P.b.id)){
+    if(P.b.kind==='island'||['flood','ice','fungal','amber','crystal'].includes(P.b.id)){
       liquidMat.dispose();liquidMat=worldRoot.userData.living.river(g,L);
     }else animateLiquid(liquidMat,P.b.kind==='cave');
     liquidMesh = new THREE.Mesh(g, liquidMat); liquidMesh.position.y = L.level; liquidMesh.userData.cave = P.b.kind === 'cave';
@@ -4007,8 +4014,8 @@ function livingStudio(){
     const label=document.createElement('div');
     label.className='ctag';label.style.cssText='color:#ffdc94;pointer-events:none;background:#23160cce;border:1px solid #b98544;border-radius:6px;padding:4px 8px;white-space:pre;text-align:center';
     $('floaters').append(label);track({dispose:()=>label.remove()});
-    const v=worldRoot.userData.convoy={time:0,hp:100,attackers:[],cool:0,loss:0,cd:0,cart,crew};
-    let phase=0,stroke=0;
+    const v=worldRoot.userData.convoy={time:0,cart,crew};
+    let phase=0;
     const bake=villagePainter();
     for(let i=0;i<2;i++){
       const x=route.x+i*route.dx*route.travel,z=route.z+i*route.dz*route.travel;
@@ -4016,7 +4023,6 @@ function livingStudio(){
       stand.position.set(x+4*route.dz,0,z-4*route.dx);stand.position.y=H(stand.position.x,stand.position.z);
       stand.visible=route.travel>0;
       bake(stand,0,0,0,(o,b)=>{
-        b(0x54311b,0,1.35,0,.12,2.7,.12);b(i?0x832823:0x295469,.5,2.3,0,1,.65,.085);
         for(let j=0;j<3;j++){let px=j===2?.44:j*.89;
           b(0x955c30,px,.38+(j===2?.76:0),.7,.83,.76,.76);
           for(let side of [-.3,.3])b(0x452a17,px+side,.38+(j===2?.76:0),.7,.07,.8,.8)}
@@ -4028,7 +4034,6 @@ function livingStudio(){
     v.route=route;
     const endpoint={x:route.x+route.dx*route.travel,z:route.z+route.dz*route.travel};
     if(journal.deliveryDay===day()){v.time=Math.PI;v.delivered=true}
-    if(journal.raidDay===day())v.loss=1;
     for(let i=0;i<3;i++){
       const box=W(new THREE.Group());box.name='WatchSupplies';
       bake(box,0,0,0,(o,b)=>{
@@ -4059,7 +4064,7 @@ function livingStudio(){
         if(carrying)for(const arm of actor.userData.bones?.slice(2)||[])if(arm)arm.rotation.x=-1;
       }
       cargo.forEach((box,i)=>{
-        box.visible=cart.visible&&!v.loss;
+        box.visible=cart.visible;
         if(!box.visible)return;
         const delivered=v.delivered||seconds>=4*i+2;
         if(delivered){
@@ -4075,46 +4080,18 @@ function livingStudio(){
     }
     function escort(dt){
       const p=cart.position,near=Math.hypot(player.x-p.x,player.z-p.z);
-      v.cool-=dt;v.cd-=dt;stroke=Math.max(0,stroke-dt);
       if(!dt)return v.time;
-      if(v.loss||v.delivered){
-        if((v.loss?journal.raidDay:journal.deliveryDay)!==day() && near>20){
-          v.loss=0;v.hp=100;v.time=0;v.delivered=false;v.unloadTime=0;v.cool=0;
+      if(v.delivered){
+        if(journal.deliveryDay!==day() && near>20){
+          v.time=0;v.delivered=false;v.unloadTime=0;
         }
         return v.time;
       }
       if(!soundRoad()||!route.travel)return v.time;
       if(v.unloading){unload(dt);return v.time}
-      if(v.attackers.length){
-        v.attackers=v.attackers.filter(g=>!g.dead);
-        if(!v.attackers.length){
-          if(near<12&&!S.dead){S.gold+=85;saveDirty=true;refreshAll();toast('Обоз спасён · +85 золота')}
-          v.cool=65;
-        }else if(v.hp<=0){
-          journal.raidDay=day();saveDirty=true;v.loss=22;v.cool=65;cart.rotation.z=.23;
-          v.attackers.forEach(g=>{g.dead=true;g.mesh.visible=false});v.attackers=[];
-          if(near<25)toast('Гоблины унесли провизию. Дозор остался без припасов.');
-        }else{
-          const guard=crew[1].position;
-          const foe=v.attackers.find(g=>Math.hypot(g.x-guard.x,g.z-guard.z)<3.6);
-          if(foe&&v.cd<=0){
-            v.cd=1.6;stroke=.45;foe.hp=Math.max(0,foe.hp-3);foe.flash=.15;
-            addRing(foe.x,foe.y+.3,foe.z,0xffcf77,.8,.23);
-            if(!foe.hp){foe.dead=true;foe.deadT=0}
-          }
-        }
-      }else{
-        v.time=Math.min(Math.PI,v.time+dt*Math.min(.16,3.8/Math.max(1,route.travel)));
-        if(v.time===Math.PI){
-          v.unloading=true;v.unloadTime=0;
-        }
-        if(dt>0&&v.cool<=0&&!LV.glade&&!S.dead&&near<24&&route.travel>0&&Math.abs(Math.cos(v.time))<.32){
-          for(let i=0;i<2;i++){
-            const a=passSpot(p,5+i,[]),g=spawnGoblin(a.x,a.z,false,-1,LV.battle?.base||2,{type:i?'grunt':'scout',minion:true,ease:.85});
-            g.convoy=v;g.state='chase';g.hp=g.maxHp=Math.max(24,g.hp);v.attackers.push(g);
-          }
-          toast('Засада на дороге! Помоги охране обоза.');
-        }
+      v.time=Math.min(Math.PI,v.time+dt*Math.min(.16,3.8/Math.max(1,route.travel)));
+      if(v.time===Math.PI){
+        v.unloading=true;v.unloadTime=0;
       }
       return v.time;
     }
@@ -4126,19 +4103,18 @@ function livingStudio(){
         const side=i?-1.48:1.48,front=i?1.55:.4;
         const x=p.x+side*Math.cos(angle)+front*Math.sin(angle),z=p.z-side*Math.sin(angle)+front*Math.cos(angle);
         a.position.set(x,H(x,z)+.035*Math.abs(Math.sin(phase))*speed,z);
-        const enemy=i&&v.attackers.find(g=>!g.dead);
-        a.rotation.y=enemy?Math.atan2(enemy.x-x,enemy.z-z):angle;
+        a.rotation.y=angle;
         a.userData.act?.(dt,'rest');
         if(!a.userData.bones&&a.userData.act)a.userData.bones=['thigh_r','thigh_l','upperarm_r','upperarm_l'].map(n=>a.getObjectByName(n));
-        a.userData.bones?.forEach((b,j)=>{if(b)b.rotation.x=(j===2&&i&&stroke?-1.4*Math.sin(stroke*7):.24*speed*Math.sin(phase+i)*[1,-1,-1,1][j])});
+        a.userData.bones?.forEach((b,j)=>{if(b)b.rotation.x=(.24*speed*Math.sin(phase+i)*[1,-1,-1,1][j])});
       });
       cargoPose();
-      const caption=v.unloading?'Разгрузка · '+Math.floor(v.unloadTime/4)+'/3':v.loss?'Обоз разграблен':v.delivered?'Дозор получил провизию':!soundRoad()?
+      const caption=v.unloading?'Разгрузка · '+Math.floor(v.unloadTime/4)+'/3':v.delivered?'Дозор получил провизию':!soundRoad()?
         (LV.clearedN<LV.n?'Зачисти лагеря · '+LV.clearedN+'/'+LV.n+'\nОбоз выедет после победы над вожаком':LV.bossSpawned?'Победи вожака, чтобы обоз выехал':'Призови вожака у алтаря и победи его'):
-        (v.attackers.length?'Защити обоз':'Провизия для дозора')+' · '+v.hp+'%';
+        'Провизия для дозора';
       if(label.textContent!==caption)label.textContent=caption;
       label.hidden=!!LV.glade||!cart.visible||S.paused;
-      if(!label.hidden)placeTag(label,p.x,p.y+2.7,p.z,v.attackers.length?30:14);
+      if(!label.hidden)placeTag(label,p.x,p.y+2.7,p.z,14);
     };
     return escort;
   }
@@ -5342,7 +5318,7 @@ function livingStudio(){
       horse.position.y=H(cart.position.x+2.69*Math.sin(cart.rotation.y),cart.position.z+2.69*Math.cos(cart.rotation.y))-cart.position.y+.017*Math.cos(2*pace);
       horse.rotation.y=.095*Math.sin(2*cart.rotation.y-2*Math.atan2(dx,dz));
       var convoy=worldRoot.userData.convoy;
-      var speed=(!LV.cleared&&S.prologueStage<2)||convoy.unloading||convoy.delivered||convoy.loss>0||convoy.attackers.length?0:Math.min(1.9,.08*route.travel)*Math.abs(Math.sin(u));
+      var speed=(!LV.cleared&&S.prologueStage<2)||convoy.unloading||convoy.delivered?0:Math.min(1.9,.08*route.travel)*Math.abs(Math.sin(u));
       convoy.pose(dt,speed);wheelAngle+=speed*dt/.46;
       const horseStride=horse.userData.stride=(horse.userData.stride||0)+(Math.min(1,speed*2.7)-(horse.userData.stride||0))*Math.min(1,dt*9);
       for(var j=0;j<4;j++){
@@ -6096,7 +6072,7 @@ function livingStudio(){
       }
       addObs(FIRE.x + 2.5, FIRE.z - 2.2, 1.0);
     }
-    if (P.b.kind === 'island' && P.depth === 1 && S.prologueStage >= 1) buildPrologueVillage();
+    if (!battlesOnly() && P.b.kind === 'island' && P.depth === 1 && S.prologueStage >= 1) buildPrologueVillage();
   }
 
   /* ================= ШАХТА ================= */
@@ -6130,7 +6106,7 @@ function livingStudio(){
   function buildMine() {
     var M = P.mine, my = H(M.x, M.z); mineGlows = [];
     mineRot = Math.atan2(P.hub.x - M.x, P.hub.z - M.z);
-    mineFront = toWorld(0, 4.4); mineLight = null; mineGlows = []; if(!voyageTeam&&(P.depth!==4||!S.firstCrystal||ARENA_REQ||GAME_MODE==='travel'))return;
+    mineFront = toWorld(0, 4.4); mineLight = null; mineGlows = []; if(!voyageTeam)return;
     var mine = new THREE.Group(); mine.position.set(M.x, my, M.z); mine.rotation.y = mineRot;
     var darkMat = new THREE.MeshBasicMaterial({ color: 0x040302 });
     var mineRock = new THREE.MeshStandardMaterial({color:new THREE.Color(P.b.pal.rock).multiplyScalar(1.65).lerp(C(0xa38879),.21),map:surfaceMap('stone'),vertexColors:true,roughness:.91,flatShading:true});
@@ -6242,495 +6218,6 @@ function livingStudio(){
     if(!q.eggQuest)return 'Последнее яйцо дракона · расспроси Миру в деревне';
     if(!q.webKey)return 'Разбей фиолетовый разлом в лагере гоблинов';
     return 'Тайное логово · печати '+(q.seals||0)+'/3';
-  }
-  var nestFrame=null;
-// The gallery shares the hero and renderer with the world, not its collision map.
-// Do not change the live player's coordinates or the checkpoint of a one-life run.
-let galleryLink;
-function atShaft(){
-  return P?.depth===4&&S.firstCrystal&&mineFront&&Math.hypot(player.x-mineFront.x,player.z-mineFront.z)<4.8;
-}
-function galleryProximity(){
-  const show=GAME_MODE==='deep'&&!voyageTeam&&!ARENA_REQ&&!passRun?.job&&canAct()&&atShaft();
-  if(show&&!galleryLink){
-    const b=galleryLink=document.createElement('button');b.type='button';b.className='btn sm';
-    b.textContent='Шахта · Над пропастью';b.id='mineLink';
-    b.onclick=enterGallery;$('hudGoal').parentElement.appendChild(b);
-  }
-  if(galleryLink)galleryLink.hidden=!show;
-}
-function enterGallery(){
-  if(nestFrame||!canAct()||voyageTeam||coopSceneActive||!saveReady||GAME_MODE!=='deep')return;
-  if(ARENA_REQ||passRun?.job||S.ride||BF.fly||evade||jumps||guard.danger||S.sinceHit<2||
-    goblins.some(g=>!g.dead&&g.state==='chase'&&Math.hypot(g.x-player.x,g.z-player.z)<12)){
-    toast('Заверши бой и встань на землю, чтобы спуститься в шахту');return;
-  }
-  const startingGlade=LV.glade&&LV.galleryStart&&Math.hypot(player.x-LV.galleryStart.x,player.z-LV.galleryStart.z)<10;
-  if(!startingGlade&&!atShaft()&&Math.hypot(player.x-FIRE.x,player.z-FIRE.z)>SAFE_R){
-    toast('Вернись к началу поляны, к костру или подойди к шахте на Перевале Стражей');return;
-  }
-  const journal=S.villageJournal||(S.villageJournal={});
-  const data=journal.highGallery||(journal.highGallery={});
-  const T=THREE,room=new T.Scene(),eye=new T.PerspectiveCamera(42,1,.1,80);
-  const dlg=document.createElement('dialog');dlg.id='highGallery';
-  dlg.innerHTML=`<style>
-    body.inGallery *{visibility:hidden!important}
-    body.inGallery #gl,body.inGallery #highGallery,body.inGallery #highGallery *{visibility:visible!important}
-    #highGallery::backdrop{background:transparent}
-    #highGallery{position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;background:linear-gradient(180deg,#07141cde,transparent 24%,transparent 72%,#041118e6);border:0;padding:0;touch-action:none;user-select:none;color:#ffeecc;font:15px system-ui}
-    #highGallery header{position:absolute;top:3%;left:3%;text-shadow:0 2px 6px black}
-    #highGallery h2{color:#ffda99;font:bold clamp(20px,3vw,32px) Georgia,serif;margin:3px 0}
-    #highGallery small{font:bold 11px system-ui;letter-spacing:2px;color:#8ce4df}
-    #highGallery button{touch-action:none;min-height:46px;min-width:52px;color:#ffe1ad;border:1px solid #c89151;background:#201812ed;font:bold 15px system-ui;border-radius:12px;padding:8px 13px;cursor:pointer}
-    #highGallery button:active{background:#80421e}
-    #highGallery .out{position:absolute;right:3%;top:3%}
-    #highGallery footer{position:absolute;inset:auto 3% max(4%,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px}
-    #highGallery .leap{margin-left:auto;background:#e6ac64;color:#22160f}
-    #highGallery .clue{position:absolute;bottom:calc(5% + 54px);left:50%;transform:translateX(-50%);width:max-content;box-sizing:border-box;max-width:90%;text-align:center;line-height:1.45;text-shadow:0 1px 5px black;padding:6px 12px;border-radius:8px;background:#0a1116cf}
-    #highGallery .use{position:absolute;top:21%;left:50%;transform:translateX(-50%);background:#143334ef;border-color:#94eee7;color:#bcfff9;white-space:nowrap}
-    #highGallery .count{color:#addddc;font-weight:600}
-    @media(max-width:550px),(max-height:490px){#highGallery{font-size:13px}#highGallery .count{display:none}#highGallery small{font-size:9px}#highGallery .out{min-height:36px;font-size:13px}#highGallery .clue{bottom:calc(3% + 53px)}}
-    @media(max-height:490px){#highGallery .use{top:3%}#highGallery .clue{max-width:72%;font-size:12px;padding:4px 8px;bottom:5%}#highGallery footer{gap:4px}#highGallery .clue{max-width:48%}}
-    #highGallery header em{display:block;font:600 12px system-ui;color:#98efce;margin-top:3px}
-    #highGallery .clue{background:#071922e6;color:#ffdfaa;border:1px solid #bc97567a}
-    @media(max-height:490px){#highGallery small{display:none}#highGallery header em{font-size:11px}#highGallery .use{top:26%}#highGallery .clue{bottom:calc(4% + 50px);max-width:90%}}
-  </style>
-  <header><small>ВЕРХНЯЯ ШАХТА</small><h2>Над пропастью</h2><span></span><em>Без потери жизни · попытки без лимита</em></header>
-  <button class="out">← Выйти</button>
-  <div class="clue" role="status"></div>
-  <button class="use" hidden></button>
-  <footer><button data-left aria-label="Налево">◀</button><button data-right aria-label="Направо">▶</button>
-  <div class="count">A / D &nbsp;·&nbsp; Пробел — прыжок &nbsp;·&nbsp; E — действие</div>
-  <button class="leap">Прыжок</button></footer>`;
-  const el=k=>dlg.querySelector(k), hint=el('.clue'),use=el('.use'),leap=el('.leap');
-  const shelves=[
-    [-2,4,0],[6.8,9.25,0],[9.25,10.38,.56],[10.38,11.48,1.10],[11.48,12.58,1.64],
-    [13.95,18,3.54],[9.52,12.28,5.62],[3.1,6.52,6.52],[-2,1.02,9.94]
-  ];
-  const chests=[
-    {i:5,x:16.55,gold:85,key:'ore',label:'Сундук штейгера'},
-    {i:7,x:4.15,gold:120,key:'third',label:'Печать ветра'},
-    {i:8,x:-.65,gold:240,key:'vault',label:'Сокровище свода'}
-  ];
-  const art=buildGallery(room,shelves,chests,data);
-  let x=1,y=0,vx=0,vy=0,ground=0,checkpoint=0,count=0,coyote=0,face=1;
-  let time=0,message='',until=0,closed=false,action=null,climb=null,camX=2,camY=1.6;
-  const keys=new Set(), held=new Map();
-  function say(s,t=2.3){message=s;until=time+t}
-  function commit(){saveDirty=true;saveGame()}
-  function label(node,s){if(node.textContent!==s)node.textContent=s}
-  function offer(title,fn){action=fn;use.hidden=!fn;if(fn)label(use,(phoneLayout?'':'E · ')+title)}
-  function interact(){
-    const n=chests.filter(c=>data[c.key]).length;
-    label(el('header span'),'Тайники  '+n+' / 3'+(data.third?'    ·    Третий прыжок':''));
-    const c=chests.find(c=>c.i===ground&&Math.abs(c.x-x)<1.36&&!data[c.key]);
-    if(c){
-      offer(c.label,()=>{
-        if(data[c.key]||c.i!==ground||Math.abs(c.x-x)>=1.36)return;
-        data[c.key]=true;S.gold+=c.gold;
-        c.model.visible=false;commit();sfx('gold');
-        say((c.key==='third'?'Открыт тройной прыжок! ':'')+'+'+c.gold+' золота',3);
-        interact()
-      });
-    }else if(ground===6&&!data.rope){
-      offer('Спустить лестницу',()=>{
-        if(ground!==6||data.rope)return;
-        art.ladder.visible=data.rope=true;commit();sfx('swing');say('Короткий путь открыт навсегда');interact()
-      });
-    }else if(data.rope&&(ground===6||ground===3)&&Math.abs(x-10.93)<1.05){
-      offer(ground===3?'Подняться':'Спуститься',()=>{
-        if(ground!==3&&ground!==6)return;
-        climb={start:y,end:ground===3?6:3,t:0};ground=null;vx=vy=0;interact()
-      });
-    }else offer('',null);
-    const line=climb?'Держись за перекладины':ground===8?(data.vault?'Тайник открыт. Можно выйти из шахты':'Тайная комната · под самым сводом'):
-      ground===7?(data.third?'К своду влево. Прыгни у края и ещё два раза на пике каждого прыжка':'Открой Печать ветра для третьего прыжка'):
-      ground===6?'Печать ветра слева даёт третий прыжок':
-      ground===5?'Дважды прыгни влево, на уступ над лестницей':
-      ground===0?'Осторожно, в настиле разрывы! Прыгни вправо у края. Трос поймает при падении.':
-      ground===4?'Держи вправо. Прыгни у края и ещё раз в верхней точке':
-      ground!==null?'По ступеням иди вправо. У обрыва понадобится двойной прыжок':
-      count>=jumpLimit()?'Направляй героя к настилу':checkpoint===7&&data.third?
-        (count===1?'Влево · на пике прыгни второй раз':'Влево · на пике прыгни третий раз'):
-        (checkpoint>=5?'К уступу слева':'К настилу справа')+' · на пике прыгни ещё раз';
-    label(hint,time<until?message:line);
-    label(leap,'Прыжок · '+Math.max(0,jumpLimit()-count))
-  }
-  function jump(){
-    if(closed||climb)return;
-    if(ground===null&&coyote<=0)count=Math.max(1,count);
-    if(count>=jumpLimit())return;
-    vy=7.65;count++;ground=null;coyote=0;until=0;sfx('swing');
-  }
-  function step(dt){
-    if(climb){
-      climb.t=Math.min(1,climb.t+dt*.9);
-      x=10.93;y=lerp(climb.start,shelves[climb.end][2],sstep(0,1,climb.t));
-      if(climb.t===1){checkpoint=ground=climb.end;climb=null;count=0}
-      return;
-    }
-    const touch=[...held.values()],dir=Number(keys.has('KeyD')||keys.has('ArrowRight')||touch.includes(1))-Number(keys.has('KeyA')||keys.has('ArrowLeft')||touch.includes(-1));
-    if(dir)face=dir;
-    vx=lerp(vx,dir*5.2,1-Math.exp(-dt*(dir?26:35)));
-    x=clamp(x+vx*dt,-1.7,17.74);
-    const within=s=>x>=s[0]-.08&&x<=s[1]+.08;
-    coyote=Math.max(0,coyote-dt);
-    // Adjacent planks form a staircase. Only switch from a supported foot,
-    // never pull a falling character up through a platform or across a gap.
-    if(ground!==null){
-      const step=ground+(vx>0?1:-1),here=shelves[ground],next=shelves[step];
-      if(next && (vx>0?x>=here[1]&&here[1]===next[0]:x<=here[0]&&here[0]===next[1])
-          && Math.abs(here[2]-next[2])<.6){
-        ground=step;y=next[2];vy=count=coyote=0;checkpoint=Math.max(checkpoint,step);
-      }else if(ground===4&&x>=here[1]-.07&&vx>0){
-        // The broken ladder is a real gap. Allow a running jump from the lip.
-        x=here[1]-.07;vx=0;
-      }else if(!within(here)){ground=null;coyote=.105}
-    }
-    if(ground===null){
-      const old=y;vy-=21*dt;y+=vy*dt;
-      if(vy<0)for(let i=shelves.length-1;i>=0;i--){
-        const s=shelves[i];if(!within(s)||old<s[2]||y>s[2])continue;
-        y=s[2];vy=count=0;ground=i;if(i>checkpoint)checkpoint=i;break;
-      }
-    }
-    if(y<-2.6){
-      ground=checkpoint;const pad=shelves[ground];x=(pad[0]+pad[1])/2;y=pad[2];
-      vy=vx=count=coyote=0;keys.clear();held.clear();
-      say('Трос удержал! Жизнь в безопасности. Попробуй снова',1.8)
-    }
-  }
-  function press(e){
-    if(e.ctrlKey||e.altKey||e.metaKey)return;
-    const k=e.code;
-    if(k==='Tab'){e.stopPropagation();return}
-    if(k==='Enter'&&e.target.tagName==='BUTTON'){e.stopPropagation();return}
-    e.stopImmediatePropagation();e.preventDefault();
-    if(e.type==='keyup'){keys.delete(k);return}
-    if(e.repeat)return;
-    if(k==='Escape'){exit();return}
-    if(k==='Space'||k===KB.jump||k==='ArrowUp')jump();
-    else if(k==='KeyE'||k===KB.loot)action?.();
-    else keys.add(k)
-  }
-  function stop(){keys.clear();held.clear()}
-  function exit(){
-    if(closed)return;
-    closed=true;nestFrame=null;undoMotion();stop();clearWalk();
-    window.removeEventListener('keydown',press,true);window.removeEventListener('keyup',press,true);
-    window.removeEventListener('blur',stop);
-    dlg.close();dlg.remove();document.body.classList.remove('inGallery');
-    art.dispose();S.paused=false;refreshAll();
-  }
-  for(const d of [-1,1]){
-    const b=el(d<0?'[data-left]':'[data-right]');
-    b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.set(e.pointerId,d)};
-    b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>held.delete(e.pointerId);
-  }
-  leap.onpointerdown=e=>{e.preventDefault();jump()};
-  leap.onclick=e=>{if(!e.detail)jump()};
-  use.onclick=()=>action?.();el('.out').onclick=exit;
-  dlg.oncancel=e=>{e.preventDefault();exit()};
-  window.addEventListener('keydown',press,true);window.addEventListener('keyup',press,true);window.addEventListener('blur',stop);
-  stopAutoForManualInput();clearWalk();endEscort();resetGuard();
-  player.target=player.pending=player.route=player.dest=null;
-  input.down=false;S.paused=true;document.body.appendChild(dlg);
-  document.body.classList.add('inGallery');dlg.showModal();
-  const model=new T.Group();room.add(model);
-  releaseMartialPose(knightModel,true);interact();
-  nestFrame=function(dt,t){
-    if(document.hidden){stop();return}
-    time+=dt;
-    for(let rest=dt;rest>.000001;rest-=1/120)step(Math.min(rest,1/120));
-    interact();art.tick(t,x,y,ground);
-    const aspect=camera.aspect;
-    eye.aspect=aspect;
-    camX=lerp(camX,x+face*(aspect<1?1.06:1.55),1-Math.exp(-dt*5));
-    camY=lerp(camY,Math.max(1.35,y+1.23),1-Math.exp(-dt*6.2));
-    const dist=Math.max(10.3,9/aspect);
-    eye.position.set(camX+.38,camY+dist*.235,dist);eye.lookAt(camX,camY,0);eye.updateProjectionMatrix();
-    model.position.set(x,y,0);
-    model.rotation.y=angLerp(model.rotation.y,climb?Math.PI:face*1.35,Math.min(1,dt*22));
-    const parent=pm.parent,visible=pm.visible,scale=pm.scale.clone(),pos=pm.position.clone();
-    try{
-      model.add(pm);pm.visible=true;pm.position.set(0,0,0);pm.scale.set(Math.sign(scale.x),1,1);
-      if(usingWayfarer()){
-        knightPlay(Math.abs(vx)>.12||climb?'km_walk_forward_sword':'idle_sword',false);
-        knightMixer.update(dt);
-        if(ground===null&&!climb)motionPose(null,vy,1);
-      }
-      renderer.render(room,eye)
-    }finally{
-      undoMotion();parent.add(pm);pm.visible=visible;pm.scale.copy(scale);pm.position.copy(pos);pm.updateMatrixWorld(true)
-    }
-  };
-}
-function buildGallery(room,shelves,chests,data){
-  const T=THREE,r=mulberry(41456),tex=livingTextures(T),resources=new Set(),batch=new Map();
-  function own(o){resources.add(o);return o}
-  const cube=own(new T.BoxGeometry()),rock=own(new T.DodecahedronGeometry(1,0)),gem=own(new T.OctahedronGeometry(1)),chain=own(new T.TorusGeometry(.11,.022,5,9));
-  function mat(color,map,emissive=0){
-    return own(new T.MeshStandardMaterial({color,map:map||null,roughness:.82,emissive,flatShading:true}))
-  }
-  const basalt=mat(0x52667c,tex.stone),slate=mat(0x9bafb4,tex.stone),wall=mat(0x314858,tex.dirt),
-    wood=mat(0xcd9663,tex.oak),raw=mat(0xffd69a,tex.oak),dark=mat(0x5e4435,tex.oak),
-    iron=mat(0x484148),brass=mat(0xd58947),light=mat(0xffdd9d,null,0xffac41),
-    mineral=mat(0x42c7e4,null,0x114467),core=mat(0xa6fff6,null,0x35afa3);
-  const dummy=new T.Object3D();
-  function put(g,m,x,y,z,w,h,d,rz=0,rx=0,ry=0){
-    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();
-    if(!batch.has(m))batch.set(m,new Map());
-    const list=batch.get(m);if(!list.has(g))list.set(g,[]);
-    list.get(g).push(dummy.matrix.clone());
-  }
-  const box=(...args)=>put(cube,...args);
-  room.background=new T.Color(0x07121b);
-  room.fog=new T.Fog(0x092033,12,30);
-  room.add(new T.HemisphereLight(0xffedd9,0x6da6c0,1.05));
-  const top=new T.DirectionalLight(0xffe2b9,1.15);top.position.set(-5,12,4);room.add(top);
-  const rim=new T.DirectionalLight(0x86e9ff,1.1);rim.position.set(7,5,-4);room.add(rim);
-  const lanterns=[];
-  const cv=document.createElement('canvas');cv.width=cv.height=128;
-  const ctx=cv.getContext('2d'),gl=ctx.createRadialGradient(64,64,0,64,64,64);
-  for(const [t,a] of [[0,1],[.12,.7],[.32,.24],[.64,.06],[1,0]])gl.addColorStop(t,'rgba(255,255,255,'+a+')');
-  ctx.fillStyle=gl;ctx.fillRect(0,0,128,128);
-  const halo=own(new T.CanvasTexture(cv));
-  function glow(x,y,z,size,color,opacity){
-    const s=new T.Sprite(own(new T.SpriteMaterial({map:halo,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false})));
-    s.position.set(x,y,z);s.scale.setScalar(size);room.add(s);return s
-  }
-  function lamp(x,y,z){
-    for(const dy of [-.24,.24])box(iron,x,y+dy,z,.39,.07,.38);
-    box(light,x,y,z,.22,.4,.21);
-    for(const dx of [-.14,.14])box(brass,x+dx,y,z+.13,.038,.49,.038);
-    put(chain,brass,x,y+.34,z,.85,.85,.85);
-    lanterns.push(glow(x,y,z+.24,2.7,0xff983b,.8));
-  }
-  // Old galleries, timber bracing, copper lamps, and seams of luminous ore.
-  for(let ix=-7;ix<29;ix+=2.6)for(let iy=-8;iy<24;iy+=2.55){
-    const recess=ix>3&&ix<12;
-    put(rock,wall,ix+r(),iy,-(recess?10:6)+r()*1.7,1.9+r(),2.3+r()*1.8,1.9+r(),r(),r(),r());
-  }
-  for(let x=-5;x<27;x+=4.4){
-    box(dark,x,4,-3,.39,25,.4);
-    for(let y=-4;y<19;y+=5.55){
-      box(wood,x+2.2,y,-3,4.55,.29,.45);
-      box(iron,x,y-.48,-3,.43,.09,.43);
-      for(const s of [-1,1])box(dark,x+s*.73,y-.82,-3,2.2,.22,.23,s*.81);
-      for(let j=0;j<7;j++){
-        const d=.27+r();
-        const px=x+.48+r()*.7;
-        put(rock,basalt,px,y+.055,-2.82,.24,.14,.27,.15);
-        put(gem,j===3?core:mineral,px,y+d*.43,-2.8,.12,d*.65,.18,r()-.48)
-      }
-      glow(x+1.12,y+.32,-2.57,2.8,0x27ecfa,.32)
-    }
-  }
-  for(const x of [1,7.85,13.2,17.4]){
-    for(let i=0;i<34;i++)put(chain,iron,x,14-i*.173,-1.96,1,1.22,1,0,0,i%2*1.28);
-    lamp(x,7.8,-1.96);
-  }
-  for(let i=0;i<shelves.length;i++){
-    const [l,h,y]=shelves[i],len=h-l,c=(l+h)/2,beam=i===1||i===6||i===7;
-    if(!beam){
-      box(slate,c,y-.28,0,len,.52,1.94);
-      for(let j=l+.23;j<h;j+=.55)put(rock,basalt,j,y-.7,-.08,.5,.39+r()*.19,1.09,r()*.12,r()*.18,r()*.2)
-    }
-    const n=Math.ceil(len/.43);
-    for(let j=0;j<n;j++)box(j%3?wood:raw,l+(j+.5)*len/n,y-.048,0,len/n-.016,.117,2.12+r()*.15,(r()-.5)*.045);
-    for(const z of [-.87,.87]){
-      box(dark,c,y-.22,z,len,.22,.22);
-      for(const sx of [-1,1]){
-        const end=c+sx*(len/2-.17);
-        box(iron,end,y-.19,z,.085,.32,.28);
-        if(len>2){
-          box(wood,end,y-.84,z,.19,1.47,.21);
-          box(wood,end-sx*.53,y-.87,z,1.52,.17,.19,sx*-.78);
-          box(brass,end,y-.56,z,.218,.069,.254);
-        }
-      }
-    }
-    if(len>2){
-      for(const end of [l+.18,h-.18])box(wood,end,y+.49,-.93,.16,1.05,.17);
-      box(wood,c,y+.84,-.93,len,.116,.14);
-      lamp(i===0?h-.18:l+.18,y+1.27,-.93)
-    }
-  }
-  // Splintered ends hang below the missing span. The open gap stays readable.
-  for(let i=0;i<5;i++){
-    const x=4.08+.11*i,y=-.42-i*.4;
-    box(dark,x,y,0,.36,.115,1.95,-1.19+i*.045);
-    box(iron,x-.08,y,.86,.06,.47,.06,.25);
-  }
-  for(const x of [12.93,13.51]){
-    box(wood,x,2,-1,.123,1.74,.11,-.16);
-    box(wood,x+.33,4.27,-1,.123,1.65,.11,.08);
-  }
-  for(const y of [1.46,1.9,2.34,3.8,4.2,4.6])box(raw,13.22+(y>3?.33:0),y,-.91,.73,.081,.112);
-  // Upper vault.
-  for(const x of [-1.77,.91]){
-    for(let i=0;i<6;i++)box(i%2?slate:basalt,x,10.15+i*.43,-.81,.46,.419,.69);
-    for(const y of [10.06,12.41])box(brass,x,y,-.8,.55,.13,.75);
-  }
-  for(let i=0;i<12;i++)box(dark,-1.7+.23*i,11.23,-1.31,.217,2.61,.12);
-  for(let i=0;i<6;i++)box(iron,-1.56+i*.46,11.45,-1.16,.06,2.9,.12);
-  lamp(-1.77,11.59,-.34);lamp(.91,11.59,-.34);
-  for(let i=0;i<13;i++){
-    const a=i/12*Math.PI;
-    box(i===6?brass:slate,-.43+1.35*Math.cos(a),12.5+1.35*Math.sin(a),-.8,.5,.35,.72,a)
-  }
-  glow(-.4,11.2,-1.2,4.8,0x70eaff,.72);
-  for(const [m,geos] of batch)for(const [g,list] of geos){
-    const inst=own(new T.InstancedMesh(g,m,list.length));
-    list.forEach((v,i)=>inst.setMatrixAt(i,v));inst.frustumCulled=false;room.add(inst)
-  }
-  const ladder=new T.Group();room.add(ladder);ladder.visible=!!data.rope;
-  for(let i=-2;i<12;i++){
-    const o=new T.Mesh(cube,i<0?brass:raw);ladder.add(o);
-    o.position.set(10.93+(i<0?(i===-2?-.348:.348):0),i<0?3.37:1.3+i*.37,-.1);
-    o.scale.set(i<0?.08:.72,i<0?4.56:.084,.104)
-  }
-  for(const [j,c] of chests.entries()){
-    const g=c.model=new T.Group();room.add(g);g.position.set(c.x,shelves[c.i][2],-.29);
-    galleryCoffer(g,[1,4,3][j]);g.visible=!data[c.key];
-    c.glow=glow(c.x,g.position.y+.9,.02,2.85,[0x81d0ff,0xffc15d,0xc584ff][j],.48)
-  }
-  const lamps=[0,1].map(()=>{const l=new T.PointLight(0xffac50,2.65,5.5,1.42);room.add(l);return l});
-  const dust=own(new T.BufferGeometry()),colors=own(new T.PointsMaterial({color:0xffe6a2,size:.044,opacity:.65,transparent:true,depthWrite:false}));
-  dust.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:750},(_,i)=>i%3===0?r()*25-4:i%3===1?r()*19-4:r()*4-2),3));
-  const specks=new T.Points(dust,colors);room.add(specks);
-  const shadow=new T.Mesh(own(new T.PlaneGeometry(1.95,1.12)),own(new T.MeshBasicMaterial({map:halo,transparent:true,opacity:.85,color:0x100a06,depthWrite:false})));
-  shadow.rotation.x=-Math.PI/2;room.add(shadow);
-  return {ladder,tick(t,x,y,pad){
-    const dist=p=>(x-p.position.x)**2+(y+1-p.position.y)**2;
-    lanterns.sort((a,b)=>dist(a)-dist(b));
-    for(let i=0;i<lamps.length;i++){
-      lamps[i].position.copy(lanterns[i].position);lamps[i].position.z+=.52;
-      lamps[i].intensity=2.55+Math.sin(t*7+i)*.15
-    }
-    room.fog.near=eyeDistance()-1;room.fog.far=room.fog.near+13;
-    function eyeDistance(){return Math.max(10.3,9/camera.aspect)}
-    for(const c of chests){c.glow.visible=c.model.visible;c.glow.material.opacity=.4+.2*Math.sin(t*3)}
-    specks.position.y=Math.sin(t*.6)*.36;
-    shadow.visible=pad!==null;shadow.position.set(x,y+.039,0)
-  },dispose(){for(const o of resources)o.dispose?.()}}
-}
-
-  function enterNest(){
-    var q=S.villageJournal;
-    if(nestFrame||!q?.eggQuest||!q.webKey||q.hatched||S.dead||transitioning)return;
-    var dlg=document.createElement('dialog');
-    dlg.id='webNest';
-    dlg.innerHTML=`<style>
-      body.inNest *{visibility:hidden!important}
-      body.inNest #gl,body.inNest #webNest,body.inNest #webNest *{visibility:visible!important}
-      #webNest::backdrop{background:transparent}
-      #webNest{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0;border:0;background:linear-gradient(#080414aa,transparent 35%,transparent 60%,#090311fa);color:#ffeac4;text-align:center}
-      #webNest h2{margin:5dvh 0 0;font:clamp(20px,4vw,36px) Georgia,serif;text-shadow:0 2px 6px black}
-      #webNest section{position:absolute;bottom:4%;left:5%;width:90%}
-      #webNest p{max-width:500px;margin:6px auto 12px;font:clamp(14px,2vw,18px)/1.35 Georgia,serif;text-shadow:0 2px 4px black}
-      #webNest button{margin:3px;padding:10px 12px;min-height:42px;border:1px solid #de9955;color:#ffdfad;background:#25131bee;border-radius:10px;cursor:pointer;font:600 14px system-ui}
-      #webNest button:disabled{opacity:.55;color:#92ffbd}
-      #webNest .exit{position:absolute;right:2%;top:2%;border:0}
-      @media(max-height:500px){#webNest section{bottom:1%}#webNest h2{margin-top:2vh}}
-    </style><h2>Логово за Паутиной</h2><button class="exit" aria-label="Выйти из логова">✕</button><section><p aria-live="polite"></p><div></div></section>`;
-    var room=new THREE.Scene(),eye=new THREE.PerspectiveCamera(42,1,.1,60);
-    room.background=new THREE.Color(0x160d26);room.fog=new THREE.FogExp2(0x21142e,.078);
-    room.add(new THREE.HemisphereLight(0xffe6ff,0x542639,1.1));
-    var fire=new THREE.PointLight(0xff7722,3.8,8,1.4);fire.position.set(1,2,1.5);room.add(fire);
-    var rim=new THREE.DirectionalLight(0xb590ff,1.75);rim.position.set(-4,4,-3);room.add(rim);
-    function surface(c,e){return new THREE.MeshStandardMaterial({color:c,emissive:e||0,roughness:.6})}
-    function mesh(geo,mat,x,y,z){var m=new THREE.Mesh(geo,mat);room.add(m);m.position.set(x,y,z);return m}
-    var stone=surface(0x35263e),basalt=surface(0x211929),rock=new THREE.DodecahedronGeometry(1),glint=surface(0x9656d8,0x432068);
-    mesh(new THREE.CylinderGeometry(8,8,.5,32),basalt,0,-.3,0);
-    for(var i=0;i<34;i++){
-      var a=i*2.4,r=4+i%4*.65,x=Math.cos(a)*r,z=Math.sin(a)*r;
-      if(z>1&&Math.abs(x)<3)continue;
-      var crag=mesh(rock,i%2?stone:basalt,x,0,z);
-      crag.scale.set(1.7,2+i%6,1.65);crag.rotation.y=a;
-    }
-    var shard=new THREE.OctahedronGeometry(1);
-    for(var i=0;i<16;i++){
-      var m=mesh(shard,glint,(i%2?1:-1)*(1.7+i%5*.25),.15,-2+i*.18);
-      m.scale.set(.18,.42+i%4*.27,.2);m.rotation.z=Math.sin(i*7)*.55;
-    }
-    for(var i=0;i<18;i++){
-      var a=i*Math.PI/9,m=mesh(rock,stone,Math.cos(a)*1.12,.1,Math.sin(a)*1.12);
-      m.scale.set(.34,.23+i%3*.04,.29);m.rotation.y=a;
-    }
-    var shell=new THREE.SphereGeometry(1,32,24),pos=shell.attributes.position;
-    for(var i=0;i<pos.count;i++){
-      var y=pos.getY(i),w=.72*(1-y*.21);
-      pos.setXYZ(i,pos.getX(i)*w,y,pos.getZ(i)*w);
-    }
-    shell.computeVertexNormals();
-    var egg=mesh(shell,surface(0x75283c,0x230619),0,1.24,0),rings=[],gold=surface(0xffb03d,0xbd4811);
-    for(var i=0;i<3;i++){
-      var ring=mesh(new THREE.TorusGeometry(.92+i*.12,.028,6,56),gold,0,1.24,0);
-      ring.rotation.x=1.05+i*.46;rings.push(ring);
-    }
-    var cracks=[];
-    for(var i=0;i<8;i++){
-      var points=[];
-      for(var j=0;j<=16;j++){
-        var y=-.94+j*.114,angle=i*Math.PI/4+.14*Math.sin(i*9+j*17)+.08*Math.sin(j*4);
-        var r=.727*(1-y*.21)*Math.sqrt(1-y*y);
-        points.push(new THREE.Vector3(Math.sin(angle)*r,y,Math.cos(angle)*r));
-      }
-      var crack=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),64,.009,4,false),gold);
-      egg.add(crack);cracks.push(crack);
-    }
-    var baby=null,age=0,wasPaused=S.paused;
-    var msg=dlg.querySelector('p'),actions=dlg.querySelector('div');
-    var seals=['Искра','Пламя','Пепел'];
-    function exit(){
-      nestFrame=null;S.paused=wasPaused;document.body.classList.remove('inNest');dlg.close();dlg.remove();
-      window.removeEventListener('keydown',key,true);
-      if(baby)petDispose(baby.mesh);
-      var resources=new Set();
-      room.traverse(m=>{if(m.isMesh){resources.add(m.geometry);resources.add(m.material)}});
-      resources.forEach(o=>o.dispose());refreshAll();
-    }
-    function key(e){if(e.key==='Escape'){e.preventDefault();exit()}e.stopImmediatePropagation()}
-    function button(label,fn,done){
-      var b=document.createElement('button');b.textContent=label;b.onclick=fn;b.disabled=!!done;actions.append(b);
-    }
-    function hatch(){
-      if(q.hatched||q.seals!==3)return;
-      var si=petSpIdx('dragon'),old=petOwnedIdx(si,0);
-      q.foster=old>=0;q.hatched=true;
-      if(old<0)petAdd(si,0,true,true);
-      else if(S.pets[old].l<PET_MAXL)petAddXp(S.pets[old],petNeed(S.pets[old].l));
-      saveDirty=true;saveGame();
-      egg.visible=false;age=0;
-      baby={mesh:petBuild(si,0),ph:0};room.add(baby.mesh);
-      msg.textContent=q.foster?'Твой дракон укрыл малыша крылом. Теперь он будет его растить.':'Он узнал твой голос. В «Герой → Питомцы» надень на дракончика оберег и возьми его в команду.';
-      actions.replaceChildren();button('Вернуться на остров',exit);
-    }
-    function drawSeals(){
-      var n=q.seals||0;
-      rings.forEach((m,i)=>m.visible=i>=n);
-      cracks.forEach((m,i)=>m.visible=i<n*3);
-      egg.material.emissiveIntensity=1+n*.7;
-      actions.replaceChildren();
-      msg.textContent=['На камне высечено «Я рождаюсь искрой, вырастаю пламенем, засыпаю пеплом». Сними три печати по порядку.','Первая цепь рассыпалась. Что вырастает из искры?','Камни дрожат. Что остаётся после огня?','Изнутри доносится тихий стук. Кто-то ждёт ответа.'][n];
-      if(n===3){button('Постучать в ответ',hatch);return}
-      for(let i of [1,2,0])button((i<n?'✓ ':'')+seals[i],()=>{
-        if(i!==n){msg.textContent='Печать молчит. Вспомни надпись — искра, пламя, пепел.';return}
-        q.seals=n+1;saveDirty=true;saveGame();drawSeals();
-      },i<n);
-    }
-    S.paused=true;document.body.classList.add('inNest');document.body.append(dlg);
-    dlg.querySelector('.exit').onclick=exit;window.addEventListener('keydown',key,true);
-    drawSeals();dlg.showModal();
-    nestFrame=function(dt,t){
-      age+=dt;eye.aspect=camera.aspect;eye.position.set(0,2.25,Math.max(5.5,4/eye.aspect));eye.lookAt(0,1,0);eye.updateProjectionMatrix();
-      fire.intensity=3.8+.6*Math.sin(t*4);
-      egg.position.y=1.24+.055*Math.sin(t*2);egg.rotation.z=.045*Math.sin(t*3);
-      rings.forEach((m,i)=>m.rotation.y=t*(.5+i*.11)+i*2);
-      if(baby){baby.mesh.scale.setScalar(Math.min(1.55,1.04+eye.aspect*.47)*Math.min(1,age*2));baby.mesh.rotation.y=.5*Math.sin(t);petAnim(baby,dt,t,false)}
-      renderer.render(room,eye);
-    };
   }
   function availableQuest(name){
     var q=S.villageJournal||(S.villageJournal={});
@@ -7640,8 +7127,7 @@ function buildGallery(room,shelves,chests,data){
     if(npc.words&&npc.kind!=='king')line=saved?'Деревня спасена. Путь к королю открыт через портал.':npc.words;
     if(dawnOpen()&&npc.kind==='mira'&&dawnState().end)line=dawnEpilogue('mira');
     if(npc.kind==='king'&&S.barrierActivated){
-      if(needsPass())line='На печати след колеса. Найди обоз на Перевале Стражей. Сопроводи его или отними груз у гоблинов. Построй частокол и удержи перевал. В мешках спрятана вторая половина письма.';
-      else if(S.chapter2Stage===2)line=(passStock().choice==='raid'?'Ты забрал письмо силой.':'Кучер передал мне письмо.')+' Здесь мой почерк. Я приказал снять печать завтра. Кто-то уже прожил этот день. Обыщи Сторожевую башню на глубине 17.';
+      if(S.chapter2Stage===2)line='Под печатью дозора я нашёл приказ. Здесь мой почерк. Я приказал снять печать завтра. Кто-то уже прожил этот день. Обыщи Сторожевую башню на глубине 17.';
       else if(S.chapter2Stage===4)line='Ночной Ключ — это ты. На обратной стороне приказа детской рукой выведено «Если солнце сядет, Мира забудет тебя». Из башни доносится второй удар колокола. Впервые за сто лет тени двинулись.';
     else if(dawnOpen())line=dawnEpilogue('king');
     }
@@ -7650,7 +7136,7 @@ function buildGallery(room,shelves,chests,data){
       line += ' Ты заслужил награду, герой. Королевские кузнецы подготовили магнит: он притянет золото и вещи, откроет сундуки в выбранном радиусе. Магнит можно включать и выключать кнопкой на панели.';
     }
     if(npc.kind==='king' && S.prologueStage<4){S.prologueStage=4;if(LV){LV.cleared=true;activatePortal();}saveDirty=true;try{saveGame();refreshQuest();}catch(eK){}}
-    if(npc.kind==='king' && S.barrierActivated && !needsPass() && (S.chapter2Stage===0 || S.chapter2Stage===2 || S.chapter2Stage===4)){S.chapter2Stage++;saveDirty=true;try{saveGame();refreshQuest();}catch(eChapter){}}
+    if(npc.kind==='king' && S.barrierActivated && (S.chapter2Stage===0 || S.chapter2Stage===2 || S.chapter2Stage===4)){S.chapter2Stage++;saveDirty=true;try{saveGame();refreshQuest();}catch(eChapter){}}
     if (!document.getElementById('villageTalkStyle')) {
       var st=document.createElement('style'); st.id='villageTalkStyle'; st.textContent='#villageTalk{position:fixed;inset:0;z-index:100020;display:grid;place-items:center;padding:18px;box-sizing:border-box;background:#09070bd9;color:#f5e5ce;font-family:var(--font-body,system-ui,sans-serif)}#villageTalk .talkCard{width:min(520px,100%);box-sizing:border-box;padding:clamp(22px,4vw,32px);border:1px solid #bd8a4c;border-radius:14px;background:linear-gradient(145deg,#30201a,#130e0e);box-shadow:0 20px 70px #000b}#villageTalk small{color:#ffb36b;letter-spacing:.14em;font-weight:800}#villageTalk h2{margin:8px 0 12px;color:#ffe3b9;font:700 28px/1.1 var(--font-display,Georgia,serif)}#villageTalk p{margin:0 0 22px;line-height:1.6;font-size:16px}#villageTalk button{width:100%;border:1px solid #ffd28d;border-radius:9px;padding:12px;background:linear-gradient(#ffbd78,#e7793d);color:#28150e;font:700 15px var(--font-body,system-ui,sans-serif);cursor:pointer}'; document.head.appendChild(st);
     }
@@ -7690,9 +7176,9 @@ function buildGallery(room,shelves,chests,data){
   }
   function buildCamps(n) {
     if(P.castle){camps=[];return;}
-    var b = P.b, flagMat = new THREE.MeshStandardMaterial({ color: 0xb02a22, roughness: 1, flatShading: true, side: THREE.DoubleSide });
+    var b = P.b;
     var tentMats = b.tent.map(function (c) { return new THREE.MeshStandardMaterial({ map:surfaceMap("stone"),color: c, roughness: 1, flatShading: true }); });
-    track(flagMat); tentMats.forEach(track);
+    tentMats.forEach(track);
     var villageTents=b.kind==='island'&&P.depth<=3, tentGeo=null,tentDoorGeo=null,tentDoorMat=null,tentPoleGeo=null;
     if(villageTents){
       var tentShape=new THREE.Shape();tentShape.moveTo(-1.1,0);tentShape.lineTo(1.1,0);tentShape.lineTo(0,1.75);tentShape.closePath();
@@ -7720,15 +7206,11 @@ function buildGallery(room,shelves,chests,data){
         c.tag=document.createElement('div');c.tag.className='ctag';campLabelRoot.appendChild(c.tag);
         camps.push(c);return;
       }
-      if(P.trail?.fresh||P.sculpt)worldRoot.userData.living.camp(g,c);
-      else if(villageTents){addVillageTent(g,-1.6,.02,.4,1,tentMats[c.idx%3]);addVillageTent(g,1.7,.02,-.9,.76,tentMats[(c.idx+1)%3]);}
-      else{var tent = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.7, 5), tentMats[c.idx % 3]); tent.position.set(-1.6, 0.8, 0.4); tent.castShadow = true; g.add(tent);
-      var tent2 = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.3, 5), tentMats[(c.idx + 1) % 3]); tent2.position.set(1.7, 0.6, -0.9); tent2.castShadow = true; g.add(tent2);}
+      if(!villageTents||P.trail?.fresh||P.sculpt)worldRoot.userData.living.camp(g,c);
+      else{addVillageTent(g,-1.6,.02,.4,1,tentMats[c.idx%3]);addVillageTent(g,1.7,.02,-.9,.76,tentMats[(c.idx+1)%3]);}
       for (var q = 0; q < 6; q++) { var st2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), rockMat), an = q / 6 * 6.283; st2.position.set(Math.cos(an) * 0.5, 0.08, Math.sin(an) * 0.5); st2.rotation.set(q, q * 2, 0); g.add(st2); }
       c.flame = flameMesh(.22,.7); c.flame.position.y = 0.45; g.add(c.flame);
       c.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff9a40, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8, fog: false })); c.glow.scale.set(2.4, 2.4, 1); c.glow.position.y = 0.7; g.add(c.glow);
-      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.8, 5), timberMat); pole.position.set(0.2, 1.4, 1.9); pole.castShadow = true; g.add(pole);
-      c.flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), flagMat.clone()); c.flag.position.set(0.68, 2.4, 1.9); g.add(c.flag);
       for (var cr = 0; cr < 3; cr++) { var crate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), timberMat); crate.position.set(-0.6 + cr * 0.55, 0.25 + (cr === 1 ? 0.5 : 0), -1.7); crate.rotation.y = cr; crate.castShadow = true; g.add(crate); }
       if (P.largeRegion && (c.idx === 1 || c.idx === 4 || c.idx === P.sites.length - 1)) {
         var landmarkWood = new THREE.MeshStandardMaterial({ color:0x493326, roughness:1, flatShading:true });
@@ -7916,7 +7398,7 @@ function buildGallery(room,shelves,chests,data){
     outpost={g:g,flag:flag,x:x,z:z,y:y,tag:tag,revealed:false,claimed:false,isOutpost:true};
   }
   function revealOutpost() { if(!outpost || outpost.claimed) return; outpost.revealed=true; outpost.tag.textContent='Знамя аванпоста · поднять'; outpost.tag.style.visibility=''; }
-  function claimOutpost() {if(convoy?.guest){convoy.guided();return} if(!outpost || outpost.claimed || !LV || !LV.outpostMission || !LV.cleared) return; outpost.claimed=true; S.firstOutpost=true; setupPass(); outpost.flag.material.color.setHex(0xe1ad4f); outpost.tag.textContent='Аванпост отбит · путь открыт'; activatePortal(); saveDirty=true; try{saveGame();refreshQuest();}catch(e){} toast('<b>Аванпост отбит!</b> Вернись в деревню за мостом или иди на утёс.','#ffc478'); sfx('portal'); addRing(outpost.x,outpost.y+2.4,outpost.z,0xffc478,4,1); }
+  function claimOutpost() {if(convoy?.guest){convoy.guided();return} if(!outpost || outpost.claimed || !LV || !LV.outpostMission || !LV.cleared) return; outpost.claimed=true; S.firstOutpost=true; outpost.flag.material.color.setHex(0xe1ad4f); outpost.tag.textContent='Аванпост отбит · путь открыт'; activatePortal(); saveDirty=true; try{saveGame();refreshQuest();}catch(e){} toast('<b>Аванпост отбит!</b> Вернись в деревню за мостом или иди на утёс.','#ffc478'); sfx('portal'); addRing(outpost.x,outpost.y+2.4,outpost.z,0xffc478,4,1); }
   function activatePortal() {
     patrol.after('портал');
     if (!portal || portal.active) return;
@@ -8163,374 +7645,11 @@ function buildGallery(room,shelves,chests,data){
     }
     return {cart,wheels,legs,shins,horse,horseHead,tail};
   }
-  var passRun=null;
-  function passStock(){
-    var j=S.villageJournal||(S.villageJournal={});
-    return j.pass||(j.pass={wood:0,stone:0,ore:0,gems:0,food:0,shaft:0,fort:0,hidden:0,trips:0});
-  }
-  function needsPass(){return S.firstOutpost&&S.barrierActivated&&S.chapter2Stage===2&&!(passStock().choice&&passStock().defended)}
-  function passCost(s){return s.fort===0?[4,3,2]:s.fort===1?[6,6,4]:null}
-  const passKeys=['wood','stone','ore'],passNames=['Дерево','Камень','Руда'];
-  function passNext(s){
-    const c=passCost(s);
-    if(!c)return 'guard';
-    return s.wood<c[0]?'wood':s.stone<c[1]||s.ore<c[2]?'mine':'fort';
-  }
-  function passHint(){
-    const s=passStock(),r=passRun;
-    if(r?.job){
-      const alive=r.foes.filter(g=>!g.dead).length;
-      if(r.job==='guard')return 'Оборона · волна '+r.wave+'/2 · врагов '+alive;
-      if(alive)return (r.job==='raid'?'Охрана':'Засада')+' · врагов '+alive;
-      if(r.waiting)return 'Вернись к повозке';
-      return 'Караван · осталось '+Math.ceil(Math.abs(r.goal-r.dist))+' м';
-    }
-    if(!s.choice)return 'Выбери задание каравана';
-    if(s.defended)return 'Перевал защищён';
-    if(s.fort)return 'Защити форпост';
-    return {wood:'За деревом на лесосеку',mine:'За материалами в шахту',fort:'Построй частокол'}[passNext(s)];
-  }
-  function passSave(msg){
-    if(passRun){passRun.result=msg;passRun.focus=true}
-    saveDirty=true;refreshQuest();saveGame();toast(msg);
-  }
-  function passSpot(a,dist,exclude){
-    for(let i=0;i<200;i++){
-      const t=i*2.4,x=a.x+Math.sin(t)*dist,z=a.z+Math.cos(t)*dist;
-      if(dragOk(x,z)&&!exclude.some(p=>Math.hypot(p.x-x,p.z-z)<5.2))return {x,z};
-      if(i%20===19)dist*=.93;
-    }
-    return {x:a.x,z:a.z};
-  }
-  function passDecor(r,at,finish){
-    // Bake static lumber, bindings and lanterns. Two separate meshes let
-    // building upgrades appear without respawning the wagon or the level.
-    const timber=wharfParts(worldRoot,true),iron=wharfParts(worldRoot);
-    const post=0x9d6642,rail=0xba8655,nail=0x47372d,cut=0xd49d62;
-    const pair=[-1,1],p=(a,h=0)=>[a.x,H(a.x,a.z)+h,a.z];
-    function lamp(a,h){
-      timber.beam(post,p(a,-.42),p(a,h),.14,.11);
-      iron.beam(nail,p(a,h-.2),p(a,h),.145);
-      iron.beam(0xffc767,p(a,h),p(a,h+.42),.145,.166,6);
-      iron.beam(nail,p(a,h+.42),p(a,h+.6),.245,.04,6);
-      beacon(worldRoot,0xffac41,...p(a,h+.2),1.85);
-    }
-    const {fort,wood,mine}=r.points;
-    const woodY=H(wood.x,wood.z);
-    const stock=(x,y,z)=>[x+wood.x,woodY+y,z+wood.z];
-    for(let i=0;i<4;i++)for(let j=0;j<4-i;j++){
-      const y=.18+.304*i,z=(j-1.5+i*.5)*.37,L=1.36+.19*Math.sin(i+3*j);
-      timber.beam(rail,stock(-L,y,z),stock(L,y,z),.183,.173,10);
-      for(const sign of pair)iron.beam(cut,stock(sign*L,y,z),stock(sign*(L+.034),y,z),.145,.145,10);
-    }
-    for(const i of pair){
-      for(const j of pair)timber.beam(post,stock(i*1.21,-.85,j*.76),stock(i*1.21,2.38-j*.22,j*.76),.108);
-      timber.beam(post,stock(i*1.21,2.66,-1),stock(i*1.21,2.1,1),.115);
-    }
-    for(let j=0;j<10;j++){
-      const x=j*.36-1.8;
-      timber.quad(j%2?rail:post,stock(x,2.78,-1.15),stock(x+.352,2.78,-1.15),stock(x+.352,2.14,1.15),stock(x,2.14,1.15),.19,1);
-    }
-    const root=W(new THREE.Group());root.position.set(...p(fort));
-    root.rotation.y=Math.atan2(finish.x-fort.x,finish.z-fort.z);
-    const wall=wharfParts(root,true),tower=wharfParts(root,true);
-    const ring=(a,y)=>[Math.sin(a)*2.4,y,-Math.cos(a)*2.4];
-    for(let i=-14;i<=14;i++){
-      const a=i*.166,h=1.72+.15*Math.sin(i*12.23);
-      wall.beam(i%2?rail:post,ring(a,-1.4),ring(a,h),.207,.185,8);
-      wall.beam(cut,ring(a,h),ring(a,h+.45),.186,.01,8);
-      if(i<14)for(const y of [.5,1.35])wall.beam(nail,ring(a,y),ring(a+.166,y),.22,.22,6);
-    }
-    for(const i of pair){
-      for(const j of pair){
-        const x=i*.87,z=j*.85-.6;
-        tower.beam(post,[x,-.83,z],[x,4.75,z],.135,.121);
-        tower.beam(rail,[x,.46,z],[-x,2.81,z],.1);
-        tower.beam(rail,[x,2.97,z],[x,2.97,-z-1.2],.16);
-      }
-      tower.beam(post,[-1.2,3.8,i*.92-.6],[1.2,3.8,i*.92-.6],.085);
-      for(let j=0;j<9;j++){
-        const z=j*.332-2.09;
-        tower.quad(j%2?0xa65940:0x93492e,[0,5.55,z],[i*1.52,4.42,z],[i*1.52,4.42,z+.331],[0,5.55,z+.331],1,.18);
-      }
-      for(let j=0;j<2;j++)tower.beam(rail,[i*.96,3.29+j*.24,-1.53],[i*.96,3.29+j*.24,.34],.094);
-    }
-    for(let j=0;j<9;j++)tower.beam(rail,[-1.22,3.1,-1.71+j*.28],[1.22,3.1,-1.71+j*.28],.19,.19,4);
-    r.walls=wall.finish();r.tower=tower.finish();sightCutout(r.tower.material);sightCutout(r.walls.material);
-    const site=wharfParts(root,true);
-    site.beam(post,[-1,-1,.27],[-1,3.04,.27],.102);
-    site.beam(rail,[-1.26,2.89,.27],[.53,2.89,.27],.074);
-    site.quad(0xad3827,[-.93,2.82,.27],[.41,2.82,.27],[.41,2.04,.3],[-.93,1.75,.27]);
-    for(const i of pair)site.beam(post,[i*.72,-.74,1.21],[i*.72,.85,1.21],.12);
-    for(let j=0;j<3;j++)site.beam(rail,[-1,.87,.94+j*.25],[1,.87,.94+j*.25],.16,.16,4);
-    site.finish();
-    for(let i=.8;i<=r.len+.1;i+=6)lamp(at(i,Math.cos(i)>0?2.16:-2.16),1.36);
-    lamp({x:wood.x+1.58,z:wood.z+1.03},1.54);
-    lamp({x:fort.x+1.6,z:fort.z+1.42},1.73);
-    timber.finish();iron.finish();
-    const route=[[FIRE,finish],[finish,fort],[FIRE,wood],[FIRE,mine]];
-    const paint=worldRoot.children.find(o=>o.geometry?.attributes.position===P.lootSurface.tp)?.geometry.attributes;
-    if(paint){
-      const {position,color}=paint;
-      for(let i=0;i<position.count;i++){
-        const x=position.getX(i),z=position.getZ(i);
-        let d=99;
-        for(const [a,b] of route)d=Math.min(d,segDist(x,z,a,b));
-        if(d<2.1)color.setX(i,Math.max(color.getX(i),sstep(2.07,.77,d)));
-      }
-      color.needsUpdate=true;
-    }
-  }
-  function setupPass(){
-    if(passRun||P.depth!==4||!S.firstOutpost||ARENA||ARENA_REQ||GAME_MODE==='travel')return;
-    const rig=wagonRig(),s=passStock(),r=passRun={rig,points:{},tags:[],foes:[],hp:100,dist:0,len:0};
-    const bake=villagePainter(),used=[FIRE,mineFront,portal];
-    // Reserve a real destination, with space for the team on both ends.
-    let best=-Infinity;
-    for(let i=0;i<72;i++){
-      const a=i*Math.PI/36,dx=Math.sin(a),dz=Math.cos(a);
-      let slope=0,prev;
-      for(let l=4;l<=32;l+=.75){
-        const x=FIRE.x+l*dx,z=FIRE.z+l*dz,y=H(x,z);
-        if(!dragOk(x,z)||Math.hypot(x-portal.x,z-portal.z)<4||Math.hypot(x-mineFront.x,z-mineFront.z)<3)break;
-        if(prev!==undefined)slope+=Math.abs(y-prev);prev=y;
-        const score=l-9.5-slope*.66;
-        if(l>10&&score>best){best=score;r.len=l-9.5;r.dx=dx;r.dz=dz}
-      }
-    }
-    if(!r.len){r.dx=0;r.dz=1;r.len=3}
-    const at=(d,u=0)=>({x:FIRE.x+(5+d)*r.dx+r.dz*u,z:FIRE.z+(5+d)*r.dz-r.dx*u});
-    const cart=at(0),finish=at(r.len);
-    for(let i=0;i<r.len+4;i+=2)used.push(at(i));
-    function point(k,p,label){
-      used.push(p);r.points[k]=p;
-      const b=document.createElement('button');b.type='button';b.className='ctag passPin';b.dataset.passPin=k;
-      b.textContent=label;b.onclick=e=>{e.stopPropagation();if(canAct())passWindow(k)};
-      $('floaters').append(b);r.tags.push({b,p,k});
-    }
-    point('cart',cart,'Караван');point('mine',mineFront,'Шахта');
-    point('fort',passSpot(finish,6.1,used),'Форпост');
-    point('wood',passSpot(FIRE,12,used),'Лесосека');
-    point('pool',passSpot(FIRE,24,used),'Лунный источник');
-    point('ruin',passSpot(FIRE,29,used),'Забытый склеп');
-    passDecor(r,at,finish);
-    for(let k of ['pool','ruin']){
-      let p=r.points[k],root=W(new THREE.Group());root.position.set(p.x,H(p.x,p.z),p.z);
-      bake(root,0,0,0,function(o,b){
-        if(k==='pool'){
-          o(0x36bacc,0,.09,0,1.6,.15,1.6);
-          for(let i=0;i<12;i++)o(0x657785,1.6*Math.sin(i*.524),.14,1.6*Math.cos(i*.524),.43,.34,.39);
-        }else if(k==='ruin'){
-          for(let i of [-1,1])b(0x514753,i,1,0,.54,2,.8);
-          b(0x756671,0,2,0,2.9,.45,1);o(0xb77afb,0,1.1,0,.21,.6,.21);
-        }
-      });
-    }
-    const hud=r.hud=document.createElement('button');hud.id='passHud';hud.className='btn sm';
-    hud.onclick=()=>{if(canAct())passWindow()};$('hudGoal').after(hud);
-    r.dir=s.atPost?-1:1;
-    passMove(r,s.atPost?r.len:0);passMove(r,0);
-  }
-  function passMove(r,d){
-    r.dist+=d;
-    var p=r.points.cart,g=r.rig;
-    p.x=FIRE.x+(5+r.dist)*r.dx;p.z=FIRE.z+(5+r.dist)*r.dz;
-    g.cart.position.set(p.x,H(p.x,p.z),p.z);g.cart.rotation.y=Math.atan2(r.dir*r.dx,r.dir*r.dz);
-    g.horse.position.y=H(p.x+2.69*r.dir*r.dx,p.z+2.69*r.dir*r.dz)-g.cart.position.y;
-    g.wheels.forEach((w,i)=>{w.rotation.x=r.dist/.46;g.legs[i].rotation.x=d?.43*Math.sin(r.dist*4+i*1.57):0});
-  }
-  function passWave(r){
-    var a=r.points[r.job==='guard'?'fort':'cart'];r.wave++;
-    for(var i=0;i<2+r.wave;i++){
-      var p=passSpot(a,5+i,[]),g=spawnGoblin(p.x,p.z,false,-1,LV.battle?Math.min(LV.battle.high,LV.battle.base+r.wave):4+r.wave,{type:i===0?'archer':i===1?'brute':'grunt',minion:true,ease:.85});
-      g.passRaid=true;g.state='chase';r.foes.push(g);
-    }
-    toast(r.job==='raid'?'Гоблины охраняют награбленное!':'Засада! Защити припасы');
-  }
-  function passPins(r){
-    const used=[];
-    for(const f of tide.scene?.spots||[]){
-      if(f.tag.style.visibility==='visible'&&Number.isFinite(f.pinX))used.push({x:f.pinX,y:f.pinY,w:72});
-    }
-    for(const {p,b,k} of r.tags){
-      const secret=k==='pool'||k==='ruin';
-      b.hidden=r.hud.hidden||!!r.job||!!(secret&&passStock().hidden&(k==='pool'?1:2));
-      if(b.hidden)continue;
-      placeTag(b,p.x,H(p.x,p.z)+2.7,p.z,secret?6:20);
-      if(b.style.visibility==='hidden')continue;
-      const x=(.5+.5*vtmp.x)*VW,y=(.5-.5*vtmp.y)*VH,w=secret?75:46;
-      // Leave space for the title, skill docks, touch controls and the portal.
-      const edge=VW>660?48:6,top=VH>500?140:84,bot=VH>500?140:80;
-      if(x<w+edge||x>VW-w-edge||y<top||y>VH-bot||
-         used.some(q=>Math.abs(x-q.x)<w+q.w&&Math.abs(y-q.y)<33))b.style.visibility='hidden';
-      else used.push({x,y,w});
-    }
-  }
-  function passTick(dt){
-    const r=passRun,s=passStock(),job=r.job;
-    r.walls.visible=s.fort>0;r.tower.visible=s.fort>1;
-    r.hud.hidden=S.paused||S.dead||transitioning;
-    if(r.hud.hidden)return;
-    const label=job?'Прочность '+Math.ceil(r.hp)+'%':!s.choice?'Караван и стройка':'Стройка и запасы';
-    if(r.hud.textContent!==label)r.hud.textContent=label;
-    if(!job)return;
-    const p=r.points[job==='guard'?'fort':'cart'];
-    r.waiting=Math.hypot(player.x-p.x,player.z-p.z)>8;
-    r.foes=r.foes.filter(g=>!g.dead);
-    updateHudText($('nextSlot'),passHint());
-    if(r.foes.length){
-      r.hp-=dt*r.foes.length*(job==='guard'&&s.fort===2?.55:1);
-      if(r.hp<=0){
-        r.foes.forEach(g=>{g.dead=true;g.mesh.visible=false});r.foes=[];r.job=null;
-        passSave('Припасы потеряны. Можно попробовать снова.');
-      }
-      return;
-    }
-    if(r.waiting){passMove(r,0);return}
-    if(job==='escort'){
-      const left=Math.abs(r.goal-r.dist);
-      if(left>.001){
-        passMove(r,r.dir*Math.min(dt*2.85,left));
-        if(!r.wave&&Math.abs(r.goal-r.dist)<=r.tripLength*.55){passMove(r,0);passWave(r)}
-        return;
-      }
-      s.atPost=r.goal>0;passMove(r,0);
-    }
-    if(job==='guard'&&r.wave<2){passWave(r);return}
-    r.job=null;
-    if(job==='guard'){s.defended=true;s.gems+=2;passSave('Перевал защищён! +2 кристалла');return}
-    s.choice=s.choice||job;s.trips++;
-    const raid=job==='raid',gold=raid?450:220;
-    S.gold+=gold;s.wood+=raid?1:3;s.food+=2;
-    const roll=Math.random();
-    const event=roll<.33?(s.ore+=2,'+2 руды'):roll<.66?(s.gems++,'+1 кристалл'):(s.stone+=3,'+3 камня');
-    passSave((raid?'Обоз захвачен':s.atPost?'Караван у форпоста':'Караван у костра')+' · +'+gold+' золота · '+(raid?'+1 дерево':'+3 дерева')+' · +2 еды · '+event);
-  }
-  function passGo(r,key,fn){
-    tideClose();
-    if(r!==passRun||r.job||!canAct())return;
-    stopAutoForManualInput();clearWalk();
-    player.pending=player.target=player.dest=player.route=player.routeD=null;player.navT=0;
-    const p=r.points[key];
-    if(!p||Math.hypot(p.x-player.x,p.z-player.z)<3.8){fn();return}
-    player.pending={passTask:true,run:r,fn,x:p.x,z:p.z};
-    player.dest={x:p.x,z:p.z};
-    toast('Идём к цели. Ручное движение отменит подход.');
-  }
-  function passWindow(section){
-    const r=passRun;if(!r||transitioning||S.dead)return;
-    const s=passStock(),build=s.fort?'Дозорная башня':'Частокол',cost=passCost(s);
-    const tab=r.job?(r.job==='guard'?'fort':'cart'):!section?(s.choice?'fort':'cart'):['cart','fort'].includes(section)?section:'stock';
-    const head=tab==='cart'?'Караван':tab==='stock'?'Запасы':s.fort?'Форпост':'Построй частокол';
-    const receipt=r.result?'<div class="passReceipt">'+r.result+'</div>':'';
-    const tabs=[['cart','Караван'],['fort','Стройка'],['stock','Запасы']].map(([key,name])=>'<button data-tab="'+key+'" aria-pressed="'+(key===tab)+'">'+name+'</button>').join('');
-    tideOpen('passBook',closeTideHTML+'<div class="tideLabel">Перевал Стражей</div><h2 id="tideTitle">'+head+'</h2>'+
-      (r.job?'':'<nav>'+tabs+'</nav>')+receipt+'<div class="passBody"></div>');
-    const body=tide.panel.querySelector('.passBody');
-    tide.panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>passWindow(b.dataset.tab));
-    function line(t){const el=document.createElement('p');el.textContent=t;body.append(el)}
-    function cmd(t,key,fn,primary=false){
-      const b=document.createElement('button');b.textContent=t;b.dataset.task=key;
-      if(primary)b.className='mainAct';
-      b.onclick=()=>passGo(r,key,fn);body.append(b)
-    }
-    function begin(job){
-      r.job=job;r.focus=true;r.hp=100;r.wave=0;r.result='';r.waiting=false;
-      if(job!=='escort')passWave(r);
-      else{
-        r.dir=s.atPost?-1:1;r.goal=s.atPost?0:r.len;
-        r.tripLength=Math.abs(r.goal-r.dist);
-        passMove(r,0);toast('Держись в пределах 8 м от каравана. При засаде отбейся от гоблинов.');
-      }
-      refreshQuest();
-    }
-    function collect(k,next){
-      if(k==='wood'){s.wood+=3;s.food++;passSave('Лесосека · +3 дерева · +1 еда')}
-      else{
-        s.shaft++;s.stone+=3;s.ore+=2;
-        const gem=s.shaft%3?0:Math.min(3,s.shaft/3);s.gems+=gem;
-        passSave('Шахта · +3 камня · +2 руды'+(gem?' · кристаллы +'+gem:''));
-      }
-      passWindow(next)
-    }
-    if(r.job){
-      line(passHint()+' · прочность '+Math.ceil(r.hp)+'%');
-      line('Оставайся рядом с '+(r.job==='guard'?'форпостом':'повозкой')+'. Уход с перевала прервёт задание.');
-      const back=document.createElement('button');back.className='mainAct';back.onclick=tideClose;back.textContent='Продолжить';body.append(back);return;
-    }
-    if(tab==='cart'){
-      line(s.choice?'Можно отправиться ещё раз. Первый выбор король уже запомнил.':'Король запомнит первый выбор. Проведи повозку через засаду или напади на гоблинский обоз.');
-      line('Сопровождение приносит 3 дерева, 2 еды и 220 золота. Держись рядом, пока повозка не остановится у '+(s.atPost?'костра.':'форпоста.'));
-      cmd(s.atPost?'Сопроводить к костру':'Сопроводить к форпосту','cart',()=>begin('escort'),true);
-      cmd('Ограбить обоз · 450 золота и 1 дерево','cart',()=>begin('raid'));
-      return;
-    }
-    const icons=['<path d="M3 15 15 5q6-1 6 6L9 21M3 15c4-2 8 2 6 6-4 2-8-2-6-6Zm6-4 7-5m-6 10 8-7"/>','<path d="m2 16 4-9 9-4 7 11-2 6H6Zm4-9 7 4 2-8m-2 8-2 9m2-9 9 3"/>','<path d="M11 22 6 7l6-5 5 5-6 15Zm1-20-1 20M7 12l-4-1-1 4 8 7m6-11 5-3 1 5-10 9"/>'];
-    const meter=document.createElement('div');meter.className='passMeter';
-    meter.innerHTML=passKeys.map((key,i)=>{
-      const n=s[key],need=tab==='fort'&&cost?cost[i]:0;
-      return '<div class="'+(n<need?'short':'')+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+icons[i]+'</svg>'+passNames[i]+'<strong>'+n+(need?' / '+need:'')+'</strong></div>';
-    }).join('');
-    if(tab==='fort'){
-      if(s.fort){
-        line((s.fort===2?'Башня и частокол готовы.':'Частокол готов.')+(s.defended?' Перевал защищён.':' Победи две волны гоблинов.'));
-        cmd((s.defended?'Повторить оборону':'Защитить форпост')+' · 2 волны','fort',()=>begin('guard'),!s.defended);
-        if(!s.choice)cmd('Выбрать задание каравана','',()=>passWindow('cart'));
-        if(!cost)return;
-        line('Дозорная башня снижает урон по форпосту на 45%.')
-      }
-      body.append(meter);
-      const next=passNext(s);
-      if(next==='fort'){
-        line('Всё собрано. Герой подойдёт к форпосту и начнёт стройку.');
-        cmd(s.fort?'Построить башню':'Построить частокол','fort',()=>{
-          if(passNext(s)!=='fort')return;
-          passKeys.forEach((key,i)=>s[key]-=cost[i]);s.fort++;
-          passSave(build+' · готово');passWindow('fort')
-        },!s.fort||s.defended);
-      }else{
-        line('Не хватает '+['дерева','камня','руды'].map((name,i)=>s[passKeys[i]]<cost[i]?(cost[i]-s[passKeys[i]])+' ед. '+name:'').filter(Boolean).join(', ')+'.');
-        cmd(next==='wood'?'На лесосеку · срубить 3 дерева':'В шахту · добыть 3 камня и 2 руды',next,()=>collect(next,'fort'),!s.fort||s.defended);
-      }
-      return;
-    }
-    body.append(meter);
-    line('Еда '+s.food+' · Кристаллы '+s.gems+' · Тайники '+((s.hidden&1)+(s.hidden>>1))+'/2');
-    for(const [i,k] of ['pool','ruin'].entries()){
-      const a=r.points[k];
-      if(!(s.hidden&(1<<i))&&Math.hypot(player.x-a.x,player.z-a.z)<6)
-        cmd(i?'Открыть склеп':'Исследовать источник',k,()=>{s.hidden|=1<<i;s.gems+=2;passSave(i?'На плите твоё имя. Дата — завтра. +2 кристалла':'В воде отражаются две Миры. +2 кристалла');passWindow('stock')},true);
-    }
-    cmd('Лесосека · +3 дерева и 1 еда','wood',()=>collect('wood','stock'),section==='wood');
-    cmd('Шахта · +3 камня и 2 руды','mine',()=>collect('mine','stock'),section==='mine');
-    if(S.firstCrystal&&!voyageTeam)cmd('Над пропастью · без потери жизни','mine',enterGallery);
-    const dragon=S.pets[petOwnedIdx(petSpIdx('dragon'),0)];
-    if(dragon&&dragon.l<PET_MAXL)cmd('Дракон +1 ур. · 2 кристалла и 1 еда','',()=>{
-      if(s.gems<2||!s.food)return toast('Нужны 2 кристалла и еда');
-      s.gems-=2;s.food--;petAddXp(dragon,petNeed(dragon.l));passSave('Дракон · уровень '+dragon.l);passWindow('stock');
-    });
-    line('Ярус шахты '+(1+Math.floor(s.shaft/3))+' · добыча '+(s.shaft%3)+'/3. На следующем ярусе найдёшь кристаллы.'+(s.hidden===3?'':' Тайники отмечены голубым и фиолетовым светом.'));
-  }
-  function passPanel(list){
-    const r=passRun;
+  function townQuestNote(list){
     if(S.prologueStage>=3){
       const note=document.createElement('p');
       note.textContent='Город · глубина 2 · '+townGoal(townState());list.prepend(note);
     }
-    if(!S.firstOutpost)return;
-    if(r){
-      const rest=document.createElement('details'),summary=document.createElement('summary');
-      summary.textContent='Другие задания';rest.append(summary,...list.childNodes);list.append(rest);
-      if(r.job||r.focus||needsPass()){
-        $('questGuideGoal').textContent=passHint();
-        $('questGuideRoute').textContent=r.job?'Не покидай перевал до конца задания.':needsPass()?'Помоги каравану и защити форпост.':'Форпост можно закончить позже. Путь на Осколочный утёс открыт.';
-        if(r.job)$('questGuideTravel').hidden=true;
-      }
-    }
-    const b=document.createElement('button');b.className='btn passOpen';
-    b.textContent=r?(r.job?'Вернуться к заданию':'Караван и стройка'):'Перевал Стражей · '+passHint();
-    b.onclick=()=>{closeQuestGuide();if(!r)travelCampaignNode(4);else if(!r.job)passWindow()};
-    list.prepend(b)
   }
 
   function disposeLevel() {
@@ -8538,7 +7657,6 @@ function buildGallery(room,shelves,chests,data){
     tideClean();
     if(typeof resetGuard==='function')resetGuard();
     apMap=null;if(townPanel)leaveTownPanel();
-    if(passRun){passRun.tags.forEach(t=>t.b.remove());passRun.hud.remove();passRun=null}
     if (worldRoot) {
       scene.remove(worldRoot);
       worldRoot.traverse(function (o) {
@@ -8700,7 +7818,7 @@ function wildLayout(d,k,rare){
 
 function depthPlan(d) {
   if (GAME_MODE!=='deep'||voyageTeam||ARENA_REQ||isDragonDepth(d)||d<2||
-      (!recordRun()&&d<=24)||S.villageJournal?.oldLayout===d) return null;
+      (!battleGuide()&&d<=24)||S.villageJournal?.oldLayout===d) return null;
   const rng=mulberry(0x410a1d^Math.imul(d,0x45d9f3b));
   // Shuffle each set without adjacent repeats at a set boundary.
   const block=Math.floor((d-2)/8),slot=(d-2)%8;
@@ -8776,6 +7894,7 @@ function depthPlan(d) {
 }
 
 function layDepth(p){
+  if(battlesOnly()){p.goal='camps';p.secret=false}
   const {rng,nodes,at,half,k}=p,base=nodes[0],height=Math.max(2.2,P.liqLevel+1.6);
   p.height=height;
   if(p.wild){
@@ -8857,16 +7976,16 @@ function layDepth(p){
     }
     reserved.push(best);pad(best,2.7);join(origin,best,false,true);return best;
   }
-  if(p.wild&&!p.maze){
+  if(!battlesOnly()&&p.wild&&!p.maze){
     const n=Math.floor(rng()*3);
     for(let i=0;i<n;i++)spur(P.sites[Math.floor(rng()*p.n)]);
   }
   if(p.goal==='seals')p.sides=[spur(P.sites[0]),spur(P.sites.at(-1))];
-  p.place=spur(P.sites[Math.floor(rng()*p.n)]);
+  if(!battlesOnly())p.place=spur(P.sites[Math.floor(rng()*p.n)]);
   p.encounter=p.roam?(rng()<.5?'cache':'ruins'):p.rare?'vault':['ruins','market','houses','cache'][Math.floor(rng()*4)];
   if(p.fresh){
     const choose=mulberry(71033+p.d*973);
-    p.secret=spur(P.sites[Math.floor(choose()*p.n)]);
+    if(!battlesOnly())p.secret=spur(P.sites[Math.floor(choose()*p.n)]);
     p.find=Math.floor(choose()*4);
     if(p.roam&&p.find===2)p.find=1;
     const set=[0,1,2,3,4,5];
@@ -8949,13 +8068,14 @@ function depthApproach(pt){
   }
 }
 function depthGoal(p){
+  if(battlesOnly())return recordGoal();
   if(p.claimed)return 'Тайник открыт';
   if(p.goal==='seals')return 'Зажги маяки · '+p.targets.filter(t=>t.done).length+'/2';
   if(p.goal==='captains')return 'Победи дозорных · '+p.targets.filter(t=>t.dead).length+'/'+p.targets.length;
   return (p.roam?'Победи отряды · ':'Освободи лагеря · ')+Math.min(LV.clearedN,2)+'/2';
 }
 function depthPrize(p){
-  if(!p||p!==P.trail||p.claimed||!LV||LV.arena||S.dead)return;
+  if(battlesOnly()||!p||p!==P.trail||p.claimed||!LV||LV.arena||S.dead)return;
   if(p.goal==='camps'?LV.clearedN<2:p.targets.length!==2||p.targets.some(t=>!t.done&&!t.dead))return;
   p.claimed=true;
   spawnChest(player.x+1.55,player.z+1,p.rare?3:p.d%4===0?2:1);
@@ -9044,6 +8164,7 @@ function hiddenEncounter(p){
 }
 function depthLandmarks(p){
   for(const bridge of p.bridges)worldRoot.userData.living.bridge(p,bridge);
+  if(battlesOnly())return;
   if(p.secret)hiddenEncounter(p);
   const stone=0x827974,cap=0xb3a38b,wood=0x573425,gold=0xd4a257;
   function arch(g,x,z,broken){
@@ -9234,6 +8355,10 @@ function depthPrint(p){
 
 function depthMap(p){
   if(S.dead||transitioning||p!==P.trail)return;
+  if(!p){
+    if(!battlesOnly()||!LV||LV.world||LV.arena)return;
+    p=P.battleMap||(P.battleMap={d:LV.depth,name:LV.b.title,half:HALF,bridges:[],targets:[],stops:[]});
+  }
   const f=v=>v.toFixed(2),r=p.half+2;
   const pin=(v,fill,size=2)=>'<circle cx="'+f(v.x)+'" cy="'+f(v.z)+'" r="'+f(size*r/55)+'" fill="'+fill+'" stroke="#171415" stroke-width=".62"/>';
   const road=(a,b,color,width)=>'<path d="M'+f(a.x)+' '+f(a.z)+'L'+f(b.x)+' '+f(b.z)+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round"/>';
@@ -9241,10 +8366,10 @@ function depthMap(p){
   svg+='<rect x="-'+r+'" y="-'+r+'" width="'+r*2+'" height="'+r*2+'" rx="2" fill="#171c1d" stroke="#997949" stroke-width=".55"/>';
   svg+='<image x="-'+HALF+'" y="-'+HALF+'" width="'+HALF*2+'" height="'+HALF*2+'" href="'+depthPrint(p)+'"/>';
   svg+='<g transform="translate('+r*.78+' '+(-r*.76)+') scale('+r/55+')" fill="#eacb8c" stroke="#352920" stroke-width=".5"><circle r="5.6" fill="none" stroke="#d8ba83"/><path d="M0 -9L2 -2 8 0 2 2 0 9 -2 2 -8 0 -2 -2Z"/><path d="M0 0V9L-2 2 -8 0Z" fill="#ad8153"/></g>';
-  for(const [color,width] of [['#352518',2.2],['#efc378',1.03]])for(const [a,b] of P.roads)svg+=road(a,b,color,width*r/55);
+  for(const [color,width] of [['#352518',2.2],['#efc378',1.03]])for(const [a,b] of P.roads||[])svg+=road(a,b,color,width*r/55);
   for(const {u} of p.bridges)svg+=road(p.at(u,-6),p.at(u,6),'#fbe1ad',2.52);
   for(const c of camps)svg+=pin(c.roam&&!c.cleared?(c.goblins.find(g=>!g.dead)||c):c,c.cleared?'#9ac37b':'#e65b47',2.4);
-  svg+=pin(P.portal,'#c3a5ff')+pin(P.altar,'#ffb531',2.8)+pin(P.hub,'#f0893d')+pin(p.place,'#aad786');
+  svg+=pin(P.portal,'#c3a5ff')+pin(P.altar,'#ffb531',2.8)+pin(P.hub,'#f0893d')+(battlesOnly()?'':pin(p.place,'#aad786'));
   for(const t of p.targets)if(!t.done&&!t.dead)svg+=pin(t,'#6dffff',1.89);
   svg+=pin(player,'#fff',2.16)+'<circle cx="'+f(player.x)+'" cy="'+f(player.z)+'" r="'+r*.064+'" fill="none" stroke="#fff" stroke-width=".45"/></svg>';
   const pending=p.targets.find(t=>!t.done&&!t.dead);
@@ -9257,10 +8382,10 @@ function depthMap(p){
   else if(!LV.bossSpawned)actions.push(['К алтарю',()=>walkTide(altar)]);
   const trader=p.stops.find(s=>!s.secret&&s!==pending&&!p.targets.includes(s));
   if(trader&&!p.sold)actions.push(['К травнице',()=>walkTide(trader),true]);
-  actions.push([recordRun()?'Мои рекорды':'Сюжет',openQuestGuide,true]);
-  const note=p.claimed?'Награда получена.':'За дополнительную цель ты получишь сундук. Можно сразу идти к алтарю.';
+  actions.push([battleGuide()?'Мои рекорды':'Сюжет',openQuestGuide,true]);
+  const note=battlesOnly()?(LV.cleared?'Портал открыт.':'Победи босса у алтаря, чтобы открыть портал.'):p.claimed?'Награда получена.':'За дополнительную цель ты получишь сундук. Можно сразу идти к алтарю.';
   tale('Глубина '+p.d+' · '+p.name,depthGoal(p),
-    svg+'<div style="font-size:.87em;display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;color:#efdab8"><span style="color:white">● Ты</span><span style="color:#ffb531">● Алтарь</span><span style="color:#c3a5ff">● Портал</span><span style="color:#fc9280">● '+(p.roam?'Охотники':'Лагерь')+'</span><span style="color:#aad786">● '+(trader?'Травница':'Тайник')+'</span>'+(pending?'<span style="color:#6dffff">● Цель</span>':'')+'</div><p>'+note+(p.secret?(p.found?' Тайная тропа исследована.':' Ищи цветные огоньки у боковой тропы.'):'')+'</p>',actions);
+    svg+'<div style="font-size:.87em;display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;color:#efdab8"><span style="color:white">● Ты</span><span style="color:#ffb531">● Алтарь</span><span style="color:#c3a5ff">● Портал</span><span style="color:#fc9280">● '+(p.roam?'Охотники':'Лагерь')+'</span>'+(battlesOnly()?'':'<span style="color:#aad786">● '+(trader?'Травница':'Тайник')+'</span>')+(pending?'<span style="color:#6dffff">● Цель</span>':'')+'</div><p>'+note+(!battlesOnly()&&p.secret?(p.found?' Тайная тропа исследована.':' Ищи цветные огоньки у боковой тропы.'):'')+'</p>',actions);
 }
 
 
@@ -9268,16 +8393,20 @@ function depthMap(p){
   function genLevel(depth) {
     disposeLevel();
     var crystalIndex=crystalIndexAtDepth(depth), crystalStage=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex]:null, crystalMission=!!crystalStage&&crystalGateOpen(crystalIndex)&&!crystalFound(crystalIndex), castleScene=S.prologueStage>=3 && S.prologueStage<=5 && depth===2, frontierMission=crystalMission, completedStoryRegion=(crystalIndex>=0&&crystalFound(crystalIndex))||(depth===4&&S.firstOutpost)||(depth===15&&S.chapter2Stage>=2)||(depth===17&&S.chapter2Stage>=4), outpostMission=S.firstCrystal && !S.firstOutpost && depth===4, chapterRegion=S.barrierActivated&&(depth===15||depth===17), baseBiome=BIOMES[0], levelBiome=biomeFor(depth);
+    if(battlesOnly()){
+      crystalIndex=-1; crystalStage=null;
+      crystalMission=frontierMission=castleScene=completedStoryRegion=outpostMission=chapterRegion=false;
+    }
     var b = castleScene ? Object.assign({},baseBiome,{id:'royal-castle',title:'Королевский замок',sub:'Безопасная резиденция короля. Поговори с ним.',props:[],names:['Королевский двор']}) : frontierMission ? Object.assign({},levelBiome,{title:crystalStage.name,sub:crystalStage.sub}) : outpostMission ? Object.assign({},levelBiome,{title:'Перевал Стражей',sub:'Верни аванпост королевству: очисти лагеря, победи главаря и подними знамя.'}) : chapterRegion ? Object.assign({},levelBiome,{title:depth===15?'Кривая гать':'Сторожевая башня',sub:completedStoryRegion?'След найден. Вернись к королю Эдгару или продолжай путь.':depth===15?'Найди знак пропавшего дозора: очисти лагеря и победи хранителя печати.':'Останови людей Ночного Ключа и забери их донесение.'}) : levelBiome, i;
     if(completedStoryRegion&&crystalStage)b=Object.assign({},b,{title:crystalStage.name,sub:crystalIndex?islandEcho(crystalIndex):'Ищи оставшиеся улики на карте.'});
-    if(completedStoryRegion&&depth===4)b=Object.assign({},b,{title:'Перевал Стражей',sub:'Знамя над перевалом. Караван снова может идти в деревню.'});
-    const shore=dawnZone(depth);
+    if(completedStoryRegion&&depth===4)b=Object.assign({},b,{title:'Перевал Стражей',sub:'Перевал свободен. Путь на Осколочный утёс открыт.'});
+    const shore=!battlesOnly()&&dawnZone(depth);
     if(shore){
       b=shoreBiome(depth);
       completedStoryRegion=depth===18||!!dawnState().victory;
     }
-    const remoteId=oceanIndex(depth),outer=remoteId?seaLand(remoteId):null;
-    const isles=!outer&&seaZone(depth);
+    const remoteId=battlesOnly()?0:oceanIndex(depth),outer=remoteId?seaLand(remoteId):null;
+    const isles=!battlesOnly()&&!outer&&seaZone(depth);
     if(outer){b=oceanBiome(outer);completedStoryRegion=true}
     if(isles){
       b=seaBiome(depth);
@@ -9287,7 +8416,7 @@ function depthMap(p){
     if (largeCoastalRegion) b = Object.assign({}, BIOMES[0], { id:'gray-frontier', title:crystalStage.name, sub:completedStoryRegion?'Кристалл найден. Земли очищены. Переходи через портал.':crystalStage.sub, names:['Затопленная дорога','Старая пристань','Сосновый край','Разбитый дозор','Серые дюны','Каменный пляж','Гоблинский частокол'] });
     rand = mulberry(outer?outer.seed:depth * 7919 + 20261025);
     // Keep the original seed layout for characters already exploring the old map.
-    const longTrail=depth===1 && S.prologueStage>=1 && S.villageJournal?.forestRoute===2;
+    const longTrail=!battlesOnly()&&depth===1 && S.prologueStage>=1 && S.villageJournal?.forestRoute===2;
     HALF = ARENA_REQ ? 48 : (largeCoastalRegion||longTrail) ? 56 : castleScene ? 40 : 42;
     if(shore)HALF=56;
     if(isles)HALF=seaDungeon(depth)?48:57;
@@ -9398,11 +8527,10 @@ function depthMap(p){
   function buildCoopVillage(haven=false) {
     var before = { p: P, half: HALF, h: H, grid: HG, n: GN, gs: GS, rand: rand,
       obstacles: obstacles, cells: pgrid, root: worldRoot, resources: worldDisposables,
-      fire: FIRE, detail: groundDetail };
+      fire: FIRE };
     var root = new THREE.Group(), resources = [];
     try {
       worldRoot = root; worldDisposables = resources;
-      groundDetail = before.detail ? track(before.detail.clone()) : null;
       HALF = 31; rand = mulberry(7919 + 20261025); rand();
       obstacles = []; pgrid = {};
       P = { b: BIOMES[0], depth: 1, nx: rand()*100, nz: rand()*100,
@@ -9418,7 +8546,6 @@ function depthMap(p){
       buildHeightGrid();
       buildTerrain();
       var terrain = root.children[0];
-      if (!before.detail && groundDetail) track(groundDetail);
       FIRE = P.hub;
       buildVillageHouses(true,haven?[[-10.6,-5.5,.57],[2.5,-5.5,-.51],[-14.45,3.8,1.21],[6,4.2,-1.34]]:[[-10,-5],[6,-6],[-11,9],[8,10]]);
       for(let j=0;j<4;j++){
@@ -9463,7 +8590,7 @@ function depthMap(p){
       P = before.p; HALF = before.half; H = before.h; HG = before.grid; GN = before.n; GS = before.gs;
       rand = before.rand; obstacles = before.obstacles; pgrid = before.cells;
       worldRoot = before.root; worldDisposables = before.resources;
-      FIRE = before.fire; groundDetail = before.detail;
+      FIRE = before.fire;
     }
   }
 
@@ -9895,6 +9022,9 @@ function holdLine(raw){
 // The journal travels with this character. The hall outlives the character slot.
 const HALL_KEY='island-hall-v1';
 let heart,fallenSession=null;
+  // Leave the original run type and story checkpoints intact for saves and seasonal boards.
+  function battlesOnly(){return !voyageTeam}
+  function battleGuide(){return (battlesOnly()&&GAME_MODE==='deep')||recordRun()}
 function oath(){return S.villageJournal?.oneLife}
 // The previous s1-story table allowed mid-run enrollment. Only a new run gets this marker.
 const STORY_BOARD='s1-mira';
@@ -9936,7 +9066,7 @@ function lifeBook(){
   if(!LV||S.dead||transitioning)return;
   const stats=[oath().story?['Лучшая глубина',storyBestDepth()]:['Пройдено глубин',oath().cleared],['Побеждено врагов',S.kills],['Достижения',lifeAchievements().length+' / '+ACH.length],['Время в пути',lifeTime(S.tele.play)]];
   const options=[['Продолжить бой']];
-  if(!oath().story&&altar&&!altar.used&&!LV.bossSpawned&&!LV.arena)options.push(['К алтарю',()=>walkTide(altar),true]);
+  if((battlesOnly()||!oath().story)&&altar&&!altar.used&&!LV.bossSpawned&&!LV.arena)options.push(['К алтарю',()=>walkTide(altar),true]);
   options.push(['Зал павших',()=>openHall(),true]);
   tale('Одна жизнь · глубина '+LV.depth,'Путь героя','<div class="recordRows">'+stats.map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('')+'</div>'+(unranked(S)?'Тестовый герой · без рейтинга. ':oath().story?(oath().storyRank===STORY_BOARD?'Рейтинг сюжета · победи босса, чтобы засчитать глубину. ':'Этот герой начал до открытия зачёта. Для рейтинга нужен новый герой. '):'Победи босса, чтобы засчитать глубину. ')+riskNote,options);
 }
@@ -10146,17 +9276,17 @@ function installLifePath(root){
 function askOneLife(root,accept){
     if(root.hidden||oath()||$('lifeOath')||S.dead)return;
     const d=lifeDialog('lifeOath','oathTitle',`<div class="hallArt">${sunsetArt()}</div>
-      <section><div class="hallTag">Выбери свой путь</div><h2 id="oathTitle">Одна жизнь</h2>
+      <section><div class="hallTag">Хардкор</div><h2 id="oathTitle">Одна жизнь</h2>
       <p class="riskInfo">${riskNote}</p>
       <p><strong>Автобой тебя не спасёт, дружок.</strong> Смерть окончательна. Ты потеряешь героя и его вещи. В Зале павших останутся его имя и результат.</p>
-      <small>Единая сложность. Без Феникса и перерождения. В обоих случаях можно продолжить позже.</small>
-      <footer><button id="lifeCancel" autofocus>Назад</button><button class="hallGold" id="lifeMira">Сюжет с Мирой<span>Обучение · свой рейтинг</span></button><button id="lifeAccept">Сразу в бой<span>Рейтинг боя</span></button></footer></section>`);
+      <small>Единая сложность. Без Феникса и перерождения. Можно продолжить позже.</small>
+      <footer><button id="lifeCancel" autofocus>Назад</button><button class="hallGold" id="lifeAccept">Сразу в бой<span>Рейтинг боя</span></button></footer></section>`);
     if(testNick(root.id==='create'?$('cName').value:S.hname)){
       for(const hint of d.querySelectorAll('footer button span'))hint.textContent='Вне рейтинга';
     }
     heart.promise(d);
     $('lifeCancel').onclick=()=>d.close();
-    $('lifeMira').onclick=()=>choose(true);
+
     $('lifeAccept').onclick=()=>choose(false);
     function choose(story){
       if(root.hidden||!d.open||oath()||S.dead)return;
@@ -10843,7 +9973,7 @@ function openHall(latest){
   }
 // One contextual lesson, also available on return to a saved character.
 function miraLesson(list){
-  if(!LV||LV.depth!==1||recordRun()||S.dead||S.prologueStage!==1)return;
+  if(!LV||LV.depth!==1||battleGuide()||S.dead||S.prologueStage!==1)return;
   const q=S.villageJournal||{},stage=LV.trail&&q.trail,step=firstSteps();
   if(!step||q.skipTraining)return;
   const guide={
@@ -10972,22 +10102,23 @@ function qiSetup(limit=qiLimit()){
   paint()
 }
 
-// Both simple modes share the same eligibility check. Never spend an upgrade.
-function spareDrop(it){
-  if(!it||it.chest||it.legend!=null||it.forgeResale!=null||questGear(it)||it.lock||it.plus||it.tor||it.set!=null)return false;
+// Shared by preview, confirmed cleanup and newly picked drops.
+function spareDrop(it,limit=S.invAuto?.pickupLimit||1){
+  if(!it||!Number.isInteger(it.tier)||it.tier<0||it.tier===3||it.tier>4||it.chest||it.legend!=null||it.forgeResale!=null||questGear(it)||it.lock||it.plus||it.tor||it.set!=null)return false;
   if(it.slotBook)return S.slotMax>=40;
   if(it.slot==='bagup')return S.bagMax>=BAG_CAP;
-  if(safeValuable(it))return false;
+  if(![1,2,4].includes(limit)||it.tier>limit||it.rar>limit||isEquipBook(it)&&!(limit>=2&&monkForbidden(it)))return false;
   if(isSkillBook(it))return S.skills[it.sid]>=SK_MAX&&!canLearnBook(it);
-  if(!gearItem(it)||!Number.isFinite(it.power)||![0,1].includes(it.tier))return false;
-  return monkForbidden(it)||mayAutoSell(it,S.eq,{sell:true,tiers:[0,1],groups:[0,1,2,3],closeScores:true});
+  if(!gearItem(it)||!Number.isFinite(it.power))return false;
+  return monkForbidden(it)||weakerGear(it,S.eq,{closeScores:true});
 }
 function simpleMode(){
   const m=S.invAuto.pickupMode;
-  return m==='gold'||(m==='qi'&&isMonk())?m:'';
+  return m==='gold'||(['qi','balance'].includes(m)&&isMonk())?m:'';
 }
+function useQi(mode,qi=S.qi||0){return mode==='qi'||mode==='balance'&&qi<100}
 function canAutoMelt(it){
-  if(simpleMode())return simpleMode()==='qi'&&spareDrop(it);
+  if(simpleMode())return useQi(simpleMode())&&spareDrop(it);
   return qiAllowed(it,qiLimit());
 }
 function meltValue(it){
@@ -11099,7 +10230,7 @@ function quickSale(){
     const ok=takeDrop(it);if(ok)heart?.outfits?.discover(it);return ok;
   }
   function takeDrop(it){
-    if(simpleMode()==='gold'&&spareDrop(it)){
+    if(simpleMode()&&!useQi(simpleMode())&&spareDrop(it)){
       const gold=sellPrice(it);S.gold+=gold;saveDirty=true;
       lootToast('Автопродажа · +'+gold+' з.','#ffe08a');return true;
     }
@@ -11209,8 +10340,8 @@ function quickSale(){
     var books = p.books !== false, bagup = p.bagup !== false, slotbooks = p.slotbooks !== false;
     var sellBooks = p.sellBooks === true, sellExpansions = p.sellExpansions === true;
     var sellUnusable = p.sellUnusable === true;
-    if(!p.on&&p.configured===true&&['gold','qi'].includes(p.pickupMode)){
-      return {...gearSettings({configured:true,equip:false,books:false,slotbooks:false,bagup:false}),pickupMode:p.pickupMode};
+    if(!p.on&&p.configured===true&&['gold','qi','balance'].includes(p.pickupMode)){
+      return {...gearSettings({configured:true,equip:false,books:false,slotbooks:false,bagup:false}),pickupMode:p.pickupMode,pickupLimit:[2,4].includes(p.pickupLimit)?p.pickupLimit:1};
     }
     return { on:p.on === true && (equip || sell || books || bagup || slotbooks || sellBooks || sellExpansions), equip:equip, same:p.same !== false,
       sell:sell, tiers:tiers, groups:groups, books:books, bagup:bagup, slotbooks:slotbooks,
@@ -11315,6 +10446,9 @@ function quickSale(){
     if(questGear(q)||isEquipBook(q)||monkForbidden(q)&&q.tier>=2)return false;
     if (!p.sell || !gearItem(q) || q.lock || q.plus !== 0 ||
         p.tiers.indexOf(q.tier) < 0 || p.groups.indexOf(gearGroup(q)) < 0) return false;
+    return weakerGear(q,eq,p);
+  }
+  function weakerGear(q,eq,p){
     var unusableOff = q.slot === 'off' && eq.weapon && !offOk(eq.weapon,q);
     if (unusableOff) {
       if (!p.sellUnusable) return false;
@@ -11540,29 +10674,100 @@ function packDialog(changed=false){
   function gearSummary(plan) {
     return 'Надеть ' + plan.worn + ' · Продать ' + plan.sold + (plan.sold ? ' · +' + plan.gold + ' з.' : '');
   }
-  function autoChoice(mode){
-    if(S.dead||fallenSession||mode==='qi'&&!isMonk())return;
-    if(isMonk()){qiSwitch(mode==='qi');voyage().meltMax=1}
-    S.invAuto=gearSettings({configured:true,pickupMode:mode,equip:false,books:false,bagup:false,slotbooks:false});
+  function setDropRule(mode,limit=1){
+    if(isMonk()){qiSwitch(mode==='qi'||mode==='balance');voyage().meltMax=1}
+    S.invAuto=gearSettings({configured:true,pickupMode:mode,pickupLimit:limit,equip:false,books:false,bagup:false,slotbooks:false});
+    gearDraft=null;
     $('autoChoices').hidden=true;$('autoCustom').parentNode.open=false;
-    saveDirty=true;refreshAll();saveGame();
-    toast(mode==='off'?'Авто выключено':mode==='gold'?'Лишняя добыча пойдёт на продажу':'Лишняя добыча пойдёт в Ци');
+    saveDirty=true;
+  }
+  function autoChoice(mode){
+    if(S.dead||fallenSession||!isMonk()&&!['gold','off'].includes(mode))return;
+    if(mode==='balance')return lootReview(mode);
+    setDropRule(mode);refreshAll();saveGame();
+    toast(mode==='off'?'Авто выключено':mode==='gold'?'Новая добыча · продажа лишнего':'Новая добыча · лишнее в Ци и опыт');
+  }
+  // Snapshot only when the player opens the preview. Normal pickups check just one item.
+  function lootPlan(mode,limit){
+    const removed=new Set(),melt=[],sale=[];
+    let gold=0,xp=0,qi=0;
+    for(const it of S.bag){
+      if(removed.has(it)||!spareDrop(it,limit))continue;
+      const v=meltValue(it);
+      if(![v.gold,v.qi,v.xp].every(Number.isFinite))continue;
+      removed.add(it);gold+=v.gold;
+      if(useQi(mode,(S.qi||0)+qi)){melt.push(it);xp+=v.xp;qi+=v.qi}
+      else sale.push(it);
+    }
+    const signature=JSON.stringify([S.bag,S.eq,S.skills,S.skT,S.qi,S.level,S.slotMax,S.bagMax,mode,limit,gold,xp,qi,melt.length,sale.length]);
+    return {melt,sale,removed,gold,xp,qi,signature};
+  }
+  function lootReview(mode=simpleMode()||(isMonk()?'balance':'gold'),limit=S.invAuto.pickupLimit||1,changed=false){
+    if(S.dead||fallenSession||sellMode)return;
+    const plan=lootPlan(mode,limit),count=plan.removed.size;
+    tide.dismiss=null;
+    tideOpen('tideBook easySale packPanel lootPanel',closeTideHTML+
+      '<div class="tideLabel">Рюкзак · занято '+S.bag.length+' из '+S.bagMax+'</div><h2 id="tideTitle">Разобрать рюкзак</h2>'+
+      (changed?'<p class="packAlert">Рюкзак изменился. Проверь новый список.</p>':'')+
+      (isMonk()?'<label>Лишние вещи<select id="lootMode"><option value="balance">Сначала Ци, потом золото</option><option value="gold">Продать за золото</option><option value="qi">Всегда в Ци и опыт</option></select></label>'+
+        '<p>Ци '+Math.floor(S.qi||0)+'/100 нужна для приёмов монаха. '+(mode==='balance'?'Когда Ци полная, остальное продаётся.':mode==='qi'?'При полной Ци получишь опыт и золото.':'Всё лишнее пойдёт на продажу.')+'</p>':'')+
+      '<label>Какие вещи брать<select id="lootLimit"><option value="1">Белые и синие</option><option value="2">Включая жёлтые</option><option value="4">Включая жёлтые и оранжевые</option></select></label>'+
+      '<p>Снаряжение слабее надетого'+(isMonk()?', неподходящее оружие и щиты':'')+', лишние книги и расширения сверх лимита. Оставим вещи с замком, заточкой, из комплектов и заданий. Сундук не трогаем.</p>'+
+      '<div id="lootLists"></div><div class="packTotal"><span>Освободится мест · '+count+'</span><b>+'+plan.gold+' золота'+(plan.xp?' · +'+plan.xp+' опыта'+qiGainLabel(plan.qi):'')+'</b></div>'+
+      (limit>1?'<label class="packAlert"><input id="lootConsent" type="checkbox"> Разрешаю убрать и '+(limit===4?'редкие и легендарные':'редкие')+' вещи по этим правилам</label>':'')+
+      '<div class="tideOptions"><button class="lit" id="lootNow">Только сейчас</button><button id="lootAuto">'+(count?'Разобрать и включить авто':'Включить авто')+'</button></div>'+
+      '<small>Авто заменит прежние правила для новой добычи.</small>');
+    if($('lootMode')){
+      $('lootMode').value=mode;
+      $('lootMode').onchange=e=>lootReview(e.target.value,limit);
+    }
+    $('lootLimit').value=String(limit);
+    $('lootLimit').onchange=e=>lootReview(mode,Number(e.target.value));
+    for(const [name,items] of [['В Ци и опыт',plan.melt],['Продать',plan.sale]]){
+      if(!items.length)continue;
+      const row=document.createElement('details'),head=document.createElement('summary'),list=document.createElement('div');
+      head.className='packLine';head.textContent=name+' · '+items.length+' шт.';list.className='packList';
+      for(const it of items){const line=document.createElement('div');line.textContent=itemName(it)+' · '+RAR[it.tier];list.append(line)}
+      row.append(head,list);$('lootLists').append(row);
+    }
+    const consent=$('lootConsent'),now=$('lootNow'),auto=$('lootAuto');
+    const sync=()=>{auto.disabled=!!consent&&!consent.checked;now.disabled=!count||auto.disabled};
+    if(consent)consent.onchange=sync;
+    sync();
+    function apply(both){
+      if(S.dead||fallenSession||!tide.panel.open||auto!==$('lootAuto')||auto.disabled||!both&&!count)return;
+      const next=lootPlan(mode,limit);
+      if(next.signature!==plan.signature||(!isMonk()&&mode!=='gold'))return lootReview(isMonk()?mode:'gold',limit,true);
+      auto.disabled=now.disabled=true;
+      if(both)setDropRule(mode,limit);
+      if(count){
+        S.bag=S.bag.filter(it=>!next.removed.has(it));
+        marks={};S.sel='';lastTapId='';sellAsk=null;gearDraft=null;
+        if(next.melt.length)grantMelt(next);
+        else {S.gold+=next.gold;sfx('coin')}
+        saveDirty=true;
+      }
+      tideClose();refreshAll();saveGame();
+      toast((both?'Авто включено · ':'')+'освобождено мест '+count+' · +'+next.gold+' золота');
+    }
+    now.onclick=()=>apply(false);auto.onclick=()=>apply(true);
+    window.bindLootLayout(tide.panel);
   }
   function drawGearControls() {
     var p = S.invAuto, d = gearDraft;
     var head = $('invAutoToggle'), settings = $('invAutoSettings');
     const mode=simpleMode()||(p.on?'custom':isMonk()&&qiLimit()?'weapons':'off');
     const choices=$('autoChoices');
-    head.textContent='Авто · '+({off:'выкл',gold:'продажа',qi:'в Ци',custom:'свои правила',weapons:'Ци за оружие'})[mode];
+    head.textContent='Авто · '+({off:'выкл',balance:'Ци → золото',gold:'продажа',qi:'в Ци',custom:'свои правила',weapons:'Ци за оружие'})[mode];
     head.removeAttribute('aria-pressed');head.setAttribute('aria-expanded',String(!choices.hidden));
-    head.title='Авто для новой добычи';
-    $('autoQi').hidden=!isMonk();
+    head.title='Правила сбора добычи';
+    $('autoBalance').hidden=$('autoQi').hidden=!isMonk();
     for(const button of choices.querySelectorAll('[data-pickup]')){
       button.setAttribute('aria-pressed',String(mode===button.dataset.pickup));
       button.onclick=()=>autoChoice(button.dataset.pickup);
     }
-    $('autoChoiceHint').textContent='При подборе — вещи слабее надетых, дубликаты книг на макс. уровне и лишние расширения.'+
-      (isMonk()?' Ещё — неподходящее оружие и щиты.':'');
+    $('autoChoiceHint').textContent='Для новой добычи. Старые вещи — кнопка «Разобрать рюкзак».';
+    choices.querySelector('small').textContent=({1:'Белые и синие',2:'Включая жёлтые',4:'Включая жёлтые и оранжевые'})[p.pickupLimit]||'Замок защищает вещь.';
     $('autoExpert').onclick=()=>{choices.hidden=true;drawGearControls();quickSale()};
     $('qiSetup').hidden=!isMonk();
     $('qiSetup').onclick=()=>{choices.hidden=true;drawGearControls();qiSetup()};
@@ -12023,7 +11228,7 @@ function packDialog(changed=false){
         btn('markt', 0, 'Отметить белые') + btn('markt', 1, 'белые и синие') + btn('markt', 2, 'включая жёлтые') + btn('markclr', 0, 'Сбросить') + btn('sellmode', 0, 'Готово');
     } else {
       var moreOpen = $('bagActs').querySelector('.invMore[open]');
-      $('bagActs').innerHTML = btn('packAll',0,packEnabled()?'Разобрать всё · авто вкл':'Разобрать всё','packAll')+'<details class="invMore"' + (moreOpen ? ' open' : '') + '><summary class="btn sm">Ещё ▾</summary><div class="invMoreBody">' + btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать хлам (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
+      $('bagActs').innerHTML = '<button id="reviewBag" type="button" class="btn packAll" data-act="lootReview">Разобрать рюкзак</button>'+'<details class="invMore"' + (moreOpen ? ' open' : '') + '><summary class="btn sm">Ещё ▾</summary><div class="invMoreBody">' + btn('packAll',0,'Экипировка и книги') + btn('sellup', 0, 'Продать белые · ' + whites + ' шт.', 'go', !whites) + btn('sellmode', 1, 'Выбрать для продажи', '', S.bag.length < 1) + btn('buybag', 0, '+5 ячеек · ' + (500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + ' з.', '', S.bagMax >= BAG_CAP || S.gold < 500 + Math.max(0, (S.bagMax - 50) / 5) * 100) + btn('sellup', 1, 'Белые и синие (' + blues + ')', '', !blues) + btn('sellup', 2, 'Включая жёлтые (' + yels + ')', '', !yels) + btn('sellup', 9, 'Продать все (' + alls + ')', '', !alls) + btn('markjunk', 0, 'Показать хлам (' + junkPreview()[0] + ')', '', !junkPreview()[0]) + btn('allstash', 0, 'Всё в сундук', '', !S.bag.length) + '</div></details>';
     }
     if (bagFilter === 'stash') $('bagActs').innerHTML = btn('allbag', 0, 'Всё из сундука в рюкзак', 'go', !S.stash.length) + btn('allstash', 0, 'Всё незакреплённое в сундук', '', !S.bag.length) + '<span class="note" style="margin:0">Нажми вещь, затем «В сундук» или «В рюкзак». Закреплённые ' + islandSigils.lock + ' остаются в рюкзаке.</span>';
     else if (sellMode) $('bagActs').innerHTML += btn('allstash', 0, 'Всё в сундук', '', !S.bag.length);
@@ -12090,7 +11295,6 @@ function packDialog(changed=false){
   function chapter2Objective() {
     if (!S.barrierActivated) return '';
     if (S.chapter2Stage===0) return 'Вернись в замок и поговори с королём Эдгаром';
-    if(needsPass())return 'Перевал Стражей · '+passHint()+' · открой задания';
     if (S.chapter2Stage===2) return 'Вернись к королю Эдгару с печатью дозора';
     if (S.chapter2Stage===4) return 'Вернись к королю Эдгару с донесением';
     if(P?.outer)return portHint();if(oceanOpen()&&LV.depth===24)return 'Порт в атласе';if(seaOpen())return seaHint();if(dawnOpen())return dawnHint();if (S.chapter2Stage>=5) return 'Глава II завершена · дальше свободное исследование';
@@ -12104,6 +11308,11 @@ function packDialog(changed=false){
     $('kills').textContent = S.kills; $('goldN').textContent = shortNum(String(S.gold)); $('goldN').title=String(S.gold); $('campsN').textContent = LV.castle ? '—' : LV.clearedN + ' / ' + LV.n;
     $('findsLabel').hidden = !P.largeRegion; $('findsN').hidden = !P.largeRegion;
     if (P.largeRegion) $('findsN').textContent = (S.grayFinds || []).filter(Boolean).length + ' / 3';
+    if(battlesOnly()&&!LV.arena&&!LV.world){
+      updateHudText($('qmini'),'Глубина '+LV.depth+' · рекорд '+(S.rankBest?.cleared||0));
+      updateHudText($('nextSlot'),(oath()?'Одна жизнь · ':'')+recordGoal());
+      return;
+    }
     var nx = nextGoal();
     var crystalIndex=crystalIndexAtDepth(LV.depth), villagePrologue = S.prologueStage === 1 && LV.depth === 1, frontierMission = LV.frontierMission && !crystalFound(crystalIndex), outpostMission = LV.outpostMission && !S.firstOutpost, crystalTitle=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex].name:'', crystalNo=crystalIndex>=0?CRYSTAL_ORDINALS[crystalIndex].toLowerCase():'';
     let chapter = LV.castle ? 'Королевская аудиенция' : frontierMission ? 'Сюжет · '+crystalTitle : outpostMission ? 'Сюжет · Перевал Стражей' : villagePrologue ? 'Пролог · оборона деревни' : 'Глубина ' + LV.depth + ' · ' + LV.clearedN + '/' + LV.n;
@@ -12122,7 +11331,7 @@ function packDialog(changed=false){
     goal=tideGoal(goal);
     updateHudText($('qmini'),chapter);
     if(oath()?.story)updateHudText($('qmini'),'Одна жизнь · '+chapter);
-    if(recordRun()&&!LV.arena&&!LV.world){
+    if(battleGuide()&&!LV.arena&&!LV.world){
       goal=(oath()?'Одна жизнь · ':'')+recordGoal();
       updateHudText($('qmini'),'Глубина '+LV.depth+' · рекорд '+(S.rankBest?.cleared||0));
     }
@@ -12130,7 +11339,6 @@ function packDialog(changed=false){
       goal=(oath()?'Одна жизнь · ':'')+(LV.cleared?'К порталу':LV.bossSpawned?'Победи босса':'К алтарю')+' · Схема';
       updateHudText($('qmini'),depthGoal(P.trail));
     }
-    if(passRun&&(passRun.job||passRun.focus||needsPass()))goal=passHint();
     updateHudText($('nextSlot'),goal);
   }
   function refreshAll() { refreshQuest(); renderOpen(); }
@@ -12147,6 +11355,7 @@ function packDialog(changed=false){
   function togglePanel(id) { if ($(id).hidden) { openPanel(id); } else closePanels(); }
   var homeCd = 0;
   function onAct(act, v) {
+    if(act==='lootReview'){lootReview();return;}
     if(act==='packAll'){packDialog();return;}
     if (act === 'gearToggle' || act === 'gearSettings' || act === 'gearApply' || act === 'gearHelp') { gearAction(act); return; }
     if (act === 'sharpen') { sharpen(v); S.sel = 'e:' + v; }
@@ -12547,21 +11756,15 @@ function packDialog(changed=false){
     if (outpost && outpost.tag && outpost.revealed && !outpost.claimed) placeTag(outpost.tag,outpost.x,outpost.y+5.1,outpost.z,65);
     else if(outpost && outpost.tag && !outpost.claimed) outpost.tag.style.visibility='hidden';
     if (obeliskTag) obUpdateTag();
-    if(passRun)passPins(passRun);
     if (portalTag && portal) {
       var show = portal.active || Math.hypot(player.x - portal.x, player.z - portal.z) < 26;
       if(show){
-        portalTag.textContent=P.outer?'Морские пути · в порт':passRun?(portal.active?'Портал · дальше':'Святилище переходов'):portal.active?'Святилище · следующий этаж · глубины':'Святилище переходов · глубины';
+        portalTag.textContent=P.outer?'Морские пути · в порт':portal.active?'Святилище · следующий этаж · глубины':'Святилище переходов · глубины';
         placeTag(portalTag,portal.x,portal.y+5.2,portal.z,400);
         const sx=(vtmp.x*.5+.5)*VW,sy=(.5-vtmp.y*.5)*VH;
         const overlaps=(x,y,w)=>Math.abs(x-sx)<w+84&&Math.abs(y-sy)<32;
         if(sy<140&&(sx<300||sx>VW-230||document.body.classList.contains('all-skill-panels'))||
-           tide.scene?.spots?.some(f=>f.tag.style.visibility==='visible'&&overlaps(f.pinX,f.pinY,72))||
-           passRun?.tags.some(({b,p})=>{
-             if(b.hidden||b.style.visibility!=='visible')return false;
-             vtmp.set(p.x,H(p.x,p.z)+2.7,p.z).project(camera);
-             return overlaps((vtmp.x*.5+.5)*VW,(.5-vtmp.y*.5)*VH,62);
-           }))portalTag.style.visibility='hidden';
+           tide.scene?.spots?.some(f=>f.tag.style.visibility==='visible'&&overlaps(f.pinX,f.pinY,72)))portalTag.style.visibility='hidden';
       }else portalTag.style.visibility='hidden';
     }
   }
@@ -15703,7 +14906,6 @@ function packDialog(changed=false){
     if(villageNpcs)for(const n of villageNpcs)person(n.g);
     const convoy=worldRoot?.userData.convoy;
     if(convoy){wagon(convoy.cart);if(convoy.cart.visible)for(const g of convoy.crew)person(g)}
-    if(passRun?.rig)wagon(passRun.rig.cart);
     return best;
   }
   function separateVillageActors(){
@@ -16022,7 +15224,7 @@ function packDialog(changed=false){
         if (!canStand(gx, gz)) { gx = c.x; gz = c.z; }
         var role=pickType(c);
     const pack=huntRole(c,k);if(pack)role=pack.model;
-        if(k===0&&LV.depth===1&&S.prologueStage===1){
+        if(!battlesOnly()&&(k===0&&LV.depth===1&&S.prologueStage===1)){
           var leader=['grunt','assassin','archer','healer','brute'][c.idx];
           if(leader&&DBG.mob[leader]!=='nospawn')role=leader;
         }
@@ -16039,7 +15241,7 @@ function packDialog(changed=false){
             if(route.length>=4)mg.watchRoute=route;
           }
         }
-        if(LV.depth===1&&S.prologueStage===1&&c.idx===0&&!mg.elite){
+        if(!battlesOnly()&&(LV.depth===1&&S.prologueStage===1&&c.idx===0&&!mg.elite)){
           mg.dmg=Math.max(1,Math.round(mg.dmg*.85));mg.aggro=Math.min(5,mg.aggro);
         }
         if (k === 0 && LV.depth >= 2 && !mg.elite) { mkElite(mg); mg.campElite = true; }
@@ -16053,7 +15255,7 @@ function packDialog(changed=false){
   }
   function readyAltar() {
     if (LV.bossSpawned) return;
-    toast(S.prologueStage === 1 && LV.depth === 1 ? '<b>Лагеря очищены!</b> Активируй алтарь и одолей вожака, чтобы спасти деревню.' : '<b>Все гоблины убиты!</b> Призовите босса у алтаря', '#ff9a6a'); refreshQuest();
+    toast(!battlesOnly() && S.prologueStage === 1 && LV.depth === 1 ? '<b>Лагеря очищены!</b> Активируй алтарь и одолей вожака, чтобы спасти деревню.' : '<b>Все гоблины убиты!</b> Призовите босса у алтаря', '#ff9a6a'); refreshQuest();
   }
   // Player consent is scoped to one encounter, never to the next depth or a restored session.
 function confirmAutoBoss(atAltar){
@@ -16535,7 +15737,7 @@ function confirmAutoBoss(atAltar){
       if (Math.hypot(x - FIRE.x, z - FIRE.z) < 12 || P.portal&&Math.hypot(x-P.portal.x,z-P.portal.z)<3) continue;
       var ok = true; drops.forEach(function (q) { if (q.chest && Math.hypot(q.x - x, q.z - z) < 14) ok = false; }); if (!ok) continue;
       if (navNearest && nav && !navOk(x, z)) continue;
-      if(P.trail&&(!reachable(P.reach,x,z)||roadDist(x,z)>6.5||Math.hypot(P.trail.place.x-x,P.trail.place.z-z)<5))continue;
+      if(P.trail&&(!reachable(P.reach,x,z)||roadDist(x,z)>6.5||(P.trail.place&&Math.hypot(P.trail.place.x-x,P.trail.place.z-z)<5)))continue;
       if(!lootStand(x,z,1.12,true)||!lootStand(x,z,.81,true))continue;
       spawnChest(x,z,fieldChestRank());placed++;
     }
@@ -16658,7 +15860,7 @@ function confirmAutoBoss(atAltar){
     giveGold(c.x, c.y + 2.5, c.z, 30 + c.lvl * 8);
     launchOrb(c.x, c.y + 1.2, c.z, riskGear(randSlot(), dropPower(LV.depth, c.idx) + 1, { luck: (LV.depth - 1) * 0.12 + 2.5, minAff: 1 }), 0.5);
     gainXp(10 + c.lvl * 4); spawnDrop(c.x, c.z, skMakeBook(LV.depth, 1.5));
-    if(!c.roam){c.flame.visible = false; c.glow.visible = false; c.flag.material.color.setHex(0x3a3a40);}
+    if(!c.roam){c.flame.visible = false; c.glow.visible = false;}
     addRing(c.x, c.y, c.z, 0x8fd68a, 5, 0.9);
     toast('Место зачищено: <b>' + c.name + '</b>.' + (routeUnlocked(c) ? ' Войди в светящееся кольцо: переход на глубину ' + (LV.depth + routeStep(c)) + '.' : ''), '#8fd68a');
     if (LV.clearedN === LV.n) readyAltar();
@@ -16668,7 +15870,7 @@ function confirmAutoBoss(atAltar){
     if(LV.cleared)return;
     lookout.stage('победа');patrol.after('победа');lookout.metric('победа');
     LV.cleared = true;
-    if(recordRun()&&!LV.arena&&!LV.world)recordBest('cleared',LV.depth);
+    if(battleGuide()&&!LV.arena&&!LV.world)recordBest('cleared',LV.depth);
     if(!LV.arena&&!LV.world){
       const life=oath();
       if(life&&LV.depth===life.cleared+1){life.cleared++;saveDirty=true;}
@@ -16678,8 +15880,8 @@ function confirmAutoBoss(atAltar){
       }
       if(recordRun()||life?.story)window.rankSend?.(true);
     }
-    if (LV.depth >= 10 && !S.magnetUnlocked) setTimeout(function(){ try { giveMagnet(); } catch (eMag) {} }, 700); var villageSaved = S.prologueStage === 1 && LV.depth === 1, crystalMission = LV.frontierMission && !crystalFound(crystalIndexAtDepth(LV.depth)), outpostMission = LV.outpostMission && !S.firstOutpost; if (villageSaved) S.prologueStage = 2; if (GAME_MODE !== 'travel') { expeditionState().anchors[LV.depth] = true; metaDepth(LV.depth); } respawnQ = []; buffLevelGift(LV.depth); try { say('clear'); } catch (eS) {}
-    var chapterClue=(S.chapter2Stage===1&&LV.depth===15)||(S.chapter2Stage===3&&LV.depth===17);
+    if (LV.depth >= 10 && !S.magnetUnlocked) setTimeout(function(){ try { giveMagnet(); } catch (eMag) {} }, 700); var villageSaved = !battlesOnly() && S.prologueStage === 1 && LV.depth === 1, crystalMission = LV.frontierMission && !crystalFound(crystalIndexAtDepth(LV.depth)), outpostMission = LV.outpostMission && !S.firstOutpost; if (villageSaved) S.prologueStage = 2; if (GAME_MODE !== 'travel') { expeditionState().anchors[LV.depth] = true; metaDepth(LV.depth); } respawnQ = []; buffLevelGift(LV.depth); try { say('clear'); } catch (eS) {}
+    var chapterClue=!battlesOnly()&&((S.chapter2Stage===1&&LV.depth===15)||(S.chapter2Stage===3&&LV.depth===17));
     if(chapterClue) S.chapter2Stage=LV.depth===15?2:4;
     if(P.newCoast&&LV.depth===19){dawnState().victory=true;bellSilence();}
     if(P.isles)seaVictory();
@@ -16717,7 +15919,7 @@ function confirmAutoBoss(atAltar){
     if(g.secret){S.kills++;player.target=null;secretReward();return}
     if(g.seaWin){shoreVictory(g);return}if(g.nightVisitor){fieldKill(g);return}
     const job=S.villageJournal?.kingdom?.job;
-    if(job?.kind==='hunt'&&LV.depth>=3&&!g.treasureKind&&job.count<6){
+    if(!battlesOnly()&&job?.kind==='hunt'&&LV.depth>=3&&!g.treasureKind&&job.count<6){
       if(++job.count===6)toast('Поручение выполнено · к герольду на глубину 2');
       saveDirty=true;
     }
@@ -16733,7 +15935,7 @@ function confirmAutoBoss(atAltar){
     if(g.guideScout&&LV.trail){S.kills++;trailStep('home','Путь свободен! За мной, деревня уже близко.');return}
     if (g.minion) { S.kills++; sfx('kill'); if (Math.random() < 0.6) spawnGoldDrop(g.x, g.z, 2 + LV.depth); return; }
     var tk2 = g.lvlBoss ? 'уровневый босс' : g.boss ? 'босс' : (g.type || 'гоблин'); S.tele.killT[tk2] = (S.tele.killT[tk2] || 0) + 1;
-    if(!g.isHut&&LV.depth===1&&S.villageJournal?.patrol&&!S.villageJournal.hunted&&!g.boss&&(S.villageJournal.hunt||0)<3){
+    if(!battlesOnly()&&!g.isHut&&LV.depth===1&&S.villageJournal?.patrol&&!S.villageJournal.hunted&&!g.boss&&(S.villageJournal.hunt||0)<3){
       S.villageJournal.hunt=(S.villageJournal.hunt||0)+1;saveDirty=true;
       refreshQuest();if(S.villageJournal.hunt===3)toast('Первый дозор · вернись к дозорному');
       saveGame();
@@ -16757,12 +15959,23 @@ function confirmAutoBoss(atAltar){
     if(g.web){
       g.obs[2]=0;nav=null;addRing(g.x,g.y+.12,g.z,0xc278ff,3,.6);
       var journal=S.villageJournal||(S.villageJournal={});
-      if(!journal.webKey){
+      if(!battlesOnly()&&!journal.webKey){
         journal.webKey=true;saveDirty=true;saveGame();
         toast(journal.eggQuest?'Осколок Паутины · открой логово в «Заданиях»':'В осколке слышен стук. Расспроси Миру в деревне.','#ebcaff');
       }else toast('Разлом закрыт · подкреплений отсюда больше не будет','#ebcaff');
     }else if (g.isHut) { g.obs[2] = 0; nav = null; addRing(g.x, g.y, g.z, 0xc08a4a, 5, 0.8); sfx('nova'); toast('Хижина разрушена: гоблины больше не появятся', '#ffcf8a'); }
     if(g.lvlBoss){heart?.passage?.win(g);tideWin(g)}
+    // A hero partway through the old nest can finish the reward in combat, once.
+    if(g.lvlBoss&&battlesOnly()&&!LV.arena){
+      const q=S.villageJournal;
+      if(q?.eggQuest&&q.webKey&&!q.hatched){
+        const id=petSpIdx('dragon'),old=petOwnedIdx(id,0);
+        q.foster=old>=0;q.hatched=true;
+        if(old<0)petAdd(id,0,false,true);
+        else if(S.pets[old].l<PET_MAXL)petAddXp(S.pets[old],petNeed(S.pets[old].l));
+        saveDirty=true;
+      }
+    }
     if (g.lvlBoss) { if (S.slotMax < 40) spawnDrop(g.x, g.z, skillSlotBook()); spawnDrop(g.x, g.z, bagUpItem()); spawnDrop(g.x, g.z, skMakeBook(LV.depth, 4)); spawnDrop(g.x, g.z, skMakeBook(LV.depth, 2)); levelCleared(); }
     if (g.campElite) { spawnGoldDrop(g.x, g.z, (4 + 1.2 * g.lvl + LV.depth * 3) * 6); dropItem(g, luck + 3, 0.1); dropItem(g, luck + 3, 0.3); if (Math.random() < 0.5) spawnDrop(g.x, g.z, skMakeBook(LV.depth, 2)); if (Math.random() < 0.6) buffBook(undefined, 1); toast('★ Элита поселения повержена!', '#ffd36a'); }
     if (g.dragon) { dragonReward(g); try { artFromDragon(g, g.firstKill); } catch (ea) {} }
@@ -18994,7 +18207,7 @@ function installStoryMode(root){
   if(M?.tor>0||recordRun())return;
   const block=document.createElement('label');
   block.className='modeStory';
-  block.textContent=GAME_MODE==='deep'?'Сложность сюжета':'Сложность боёв';
+  block.textContent='Сложность боёв';
   const select=combatSelect('storyMode','Сложность вне пути рекордов');
   const help=document.createElement('small');
   const sync=()=>{help.textContent='Уровень врагов в % от твоего. '+combatModes[Number(select.value)].tip+(GAME_MODE==='deep'?' На рекорды выбор не влияет.':'')};
@@ -19064,9 +18277,9 @@ function previewBattle(){
   select.hidden=true;
   if(!Number.isInteger(d)||d<1||d>100000){tip.textContent='';return}
   if(fixed||LV.world){tip.textContent=LV.world?'В путешествии сложность меняется через настройки боя.':fixed;return}
-  if(d===2&&S.prologueStage>=2&&S.prologueStage<=5){tip.textContent='Королевский замок · безопасно';return}
+  if(!battlesOnly()&&(d===2&&S.prologueStage>=2&&S.prologueStage<=5)){tip.textContent='Королевский замок · безопасно';return}
   const ci=crystalIndexAtDepth(d);
-  if((ci>=0&&crystalFound(ci))||(d===4&&S.firstOutpost)||(d===15&&S.chapter2Stage>=2)||(d===17&&S.chapter2Stage>=4)){
+  if(!battlesOnly()&&((ci>=0&&crystalFound(ci))||(d===4&&S.firstOutpost)||(d===15&&S.chapter2Stage>=2)||(d===17&&S.chapter2Stage>=4))){
     tip.textContent='Место зачищено';return;
   }
   const saved=readBattle(d),b=saved||estimateBattle(d);
@@ -21792,7 +21005,7 @@ function drakeVellum(){
   }
   function buildPets() {
     petDisposeLevel(); S.cnt.maxD = Math.max(S.cnt.maxD || 1, P.depth);
-    if((!oath()||oath().story)&&P.depth===1&&S.prologueStage<=1&&!S.villageJournal?.petLesson)return;
+    if(!battlesOnly()&&((!oath()||oath().story)&&P.depth===1&&S.prologueStage<=1&&!S.villageJournal?.petLesson))return;
     var si = petSpFor(P.depth);
     if (si < 0 || petOwnedIdx(si, 0) >= 0) return;
     var spot = petSpot();
@@ -22614,7 +21827,7 @@ function drakeVellum(){
     box.parentNode.insertBefore(kb, box.nextSibling); kb.parentNode.insertBefore(rr, kb.nextSibling);
     var listen = null;
     function kbSave() { try { localStorage.setItem(KB_KEY, JSON.stringify(KB)); } catch (e) {} }
-    function kbHints() { if($('tideMap')) $('tideMap').title='Атлас'+(KB.atlas?' · '+kbName(KB.atlas):''); var m = { 'b-char': 'inv', 'b-loot': 'loot', 'b-skills': 'skills', 'b-pets': 'pets' }; for (var id in m) { var el = $(id), k = el && el.querySelector('kbd'); if (k) k.textContent = kbName(KB[m[id]]); } }
+    function kbHints() { if($('tideMap')) $('tideMap').title=(battlesOnly()?'Карта боя':'Атлас')+(KB.atlas?' · '+kbName(KB.atlas):''); var m = { 'b-char': 'inv', 'b-loot': 'loot', 'b-skills': 'skills', 'b-pets': 'pets' }; for (var id in m) { var el = $(id), k = el && el.querySelector('kbd'); if (k) k.textContent = kbName(KB[m[id]]); } }
     function kbRender() {
       var h = ''; KB_DEF.forEach(function (d) { h += '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:3px 0"><span class="note" style="margin:0">' + d[1] + '</span><button class="btn sm' + (listen === d[0] ? ' go' : '') + '" type="button" data-kb="' + d[0] + '" style="min-width:96px">' + (listen === d[0] ? 'нажми клавишу…' : kbName(KB[d[0]])) + '</button></div>'; });
       h += '<div class="note" style="margin:4px 0">Умения 1–0, Esc и стрелки камеры не меняются. Esc во время выбора — отмена.</div><button class="btn sm" type="button" id="kbReset">Вернуть клавиши по умолчанию</button>';
@@ -22885,7 +22098,7 @@ function drakeVellum(){
   }
   // Only the route controller follows story objectives. Local attack stays local.
   function apStory(){
-    if(recordRun())return false;
+    if(battleGuide())return false;
     if(GAME_MODE==='travel')return false;
     const q=S.villageJournal||{},follow=AP.steps.some(x=>x.on&&x.id==='next');
     const dist=o=>Math.hypot(player.x-o.x,player.z-o.z);
@@ -22909,16 +22122,6 @@ function drakeVellum(){
       if(LV.apDialog===key)return hint(key,'Нажми на '+npc.name+' для продолжения задания');
       LV.apDialog=key;
       talkToVillager(npc);return true;
-    }
-    if(passRun?.job){
-      const f=passRun.foes.find(g=>!g.dead);
-      player.pending=null;
-      if(f)player.target=f;
-      else{
-        const p=passRun.points[passRun.job==='guard'?'fort':'cart'];
-        if(dist(p)>4)go(p);else player.dest=null;
-      }
-      return true;
     }
     if(!follow)return false;
     if(LV.trail){
@@ -22952,12 +22155,11 @@ function drakeVellum(){
       }
     }
     if(LV.castle){
-      if(S.prologueStage===3||S.barrierActivated&&[0,2,4].includes(S.chapter2Stage)&&!needsPass()||
+      if(S.prologueStage===3||S.barrierActivated&&[0,2,4].includes(S.chapter2Stage)||
         S.firstCrystal&&!S.barrierActivated&&q.mira&&!q.memory){
         return talk(villageNpcs.find(n=>n.kind==='king'),'king'+S.prologueStage+'-'+S.chapter2Stage+'-'+!!S.firstCrystal);
       }
     }
-    if(LV.depth===4&&needsPass())return hint(passHint(),passHint()+' · открой «!»');
     if(LV.cleared){
       const obj=outpost?.revealed&&!outpost.claimed?outpost:frontierCrystal?.revealed&&!frontierCrystal.collected?frontierCrystal:null;
       if(obj){player.target=null;player.pending=obj;return true}
@@ -22965,7 +22167,7 @@ function drakeVellum(){
     return false;
   }
   function apNextStory(){
-    if(recordRun())return false;
+    if(battleGuide())return false;
     if(GAME_MODE==='travel'||!LV.cleared)return false;
     if(!S.barrierActivated&&crystalCount()===6&&LV.depth===13){
       if(!LV.apBarrier){LV.apBarrier=true;toast('Собраны все кристаллы · подними барьер на карте');openCampaignMap()}
@@ -22982,7 +22184,6 @@ function drakeVellum(){
 
 
   function apTick(dt) {
-    if(player.pending?.passTask)return;
     if (!AP.on || S.dead || S.paused || transitioning || !LV) return;
     if (!autoEntitled()) { stopAutoExpired(); return; }
     if(LV.boss?.dragon&&!LV.boss.dead&&confirmAutoBoss(false))return;
@@ -23381,8 +22582,8 @@ function drakeVellum(){
     var shortcuts = [
       ['layout','Раскладка','Раскладка','mLay',true], ['menu','☰','Меню','nb-menu'],
       ['hero','⚔','Герой','nb-hero'], ['skills','✦','Навыки','b-skills'],
-      ['pets','♧','Питомцы','b-pets'], ['quest','!','Квесты','b-quests'],
-      ['map','◈','Карта мира','b-map'], ['rank','Рейтинг','Рейтинг','b-rank'],
+      ['pets','♧','Питомцы','b-pets'], ['quest','!',battlesOnly()?'Рекорды':'Квесты','b-quests'],
+      ['map','◈',battlesOnly()?'Карта боя':'Карта мира','b-map'], ['rank','Рейтинг','Рейтинг','b-rank'],
       ['auto','A','Авто всё','b-apset'],
       ['depth','⇵','Глубины','mDepth',true], ['full','⛶','Во весь экран','b-full'],
       ['rebirth','✦','Перерождение','mMeta',true]
@@ -23491,7 +22692,7 @@ function drakeVellum(){
       ['ui:#arenaExitBtn', 'Выход с арены', function () { return arenaExitBtn; }],
       ['ui:#arenaHud', 'Сложность и волна арены', function () { return arenaHud; }],
       ['ui:#quickStep', 'Уклонение от удара', function () { return $('quickStep'); }],
-      ['ui:#tideMap', 'Карта мира', function () { return $('tideMap'); }],
+      ['ui:#tideMap', battlesOnly()?'Карта боя':'Карта мира', function () { return $('tideMap'); }],
       ['player', 'Музыка: пауза и трек', function () { return document.querySelector('.hud .tr .player'); }],
       ['stats', 'FPS', function () { return document.querySelector('.hud .tr .stats'); }],
       ['layQuick', 'Кнопка раскладки', function () { return $('layQuick'); }],
@@ -23511,7 +22712,7 @@ function drakeVellum(){
       var id = 'hudQuick-' + item[0];
       T.push([id, item[2], function () { return $(id); }]);
     });
-    var hudLabels={miniQuest:'Задания',miniAuto:'Автобой и Авто всё',miniFull:'Полный экран',jumpHero:'Прыжок',avoidHit:'Уклонение','nb-social':'Чат',mobileAttack:'Атака',qtog:'Свернуть задания',hudGoal:'Текущая цель'};
+    var hudLabels={miniQuest:battlesOnly()?'Рекорды':'Задания',miniAuto:'Автобой и Авто всё',miniFull:'Полный экран',jumpHero:'Прыжок',avoidHit:'Уклонение','nb-social':'Чат',mobileAttack:'Атака',qtog:'Свернуть задания',hudGoal:'Текущая цель'};
     [...Object.keys(hudLabels),'m-tog','m-next','m-copy'].forEach(function (id) {
       T.push([id, hudLabels[id]||id, function () { return $(id); }]);
     });
@@ -24072,7 +23273,7 @@ function drakeVellum(){
     document.addEventListener('pointerdown',function(ev){
       cancelLayoutHold();
       if(editing || !ev.isPrimary || ev.button!==0 || !S ||
-         ev.target.closest('input,textarea,select,[contenteditable],.laybar,#welcome,#create,#floaters,.wkbar,#meterEditor,#authorLetter,#letterDrop') || bar.contains(ev.target))return;
+         ev.target.closest('input,textarea,select,[contenteditable],.laybar,#welcome,#create,#floaters,.wkbar,.invEditing,#meterEditor,#authorLetter,#letterDrop') || bar.contains(ev.target))return;
       var node=ev.target,entry;
       var candidate=node.closest(inspectable);
       if(candidate&&candidate!==canvas&&!T.some(t=>t[2]()===candidate)&&!candidate.closest('.hud .title,.dock .orb,.hud .tr .stats')){
@@ -24234,7 +23435,7 @@ function drakeVellum(){
     try { W = JSON.parse(localStorage.getItem(WK) || '{}') || {}; } catch (e) {}
     function wsave() { try { localStorage.setItem(WK, JSON.stringify(W)); } catch (e) {} }
     var LIST = [
-      ['charPanel', 'Инвентарь', function () { closePanels(); }, ['#heroCard', '#eqList', '#statGrid', '#lookRow', '#charPanel .goldline', '#selActs', '#bagActs', '#bagFilt', '#bagGrid', '#stashHead', '#stashGrid', '#pickFilt', '#heroDetail']],
+      ['charPanel', 'Инвентарь', function () { closePanels(); }],
       ['skillPanel', 'Навыки', function () { closePanels(); }],
       ['petPanel', 'Питомцы', function () { closePanels(); }, ['#petTeam', '#petDetail', '#petList']],
       ['menuBox', 'Меню', function () { var b = document.getElementById('mClose'); if (b) b.click(); }], ['evoPanel', 'Эволюция', null], ['arenaMod', 'Врата', function () { var b = document.querySelector('#arenaMod [data-am="no"]'); if (b) b.click(); else document.getElementById('arenaMod').hidden = true; }], ['supCbox', 'Поддержка', function () { var b = document.getElementById('supClose'); if (b) b.click(); }],
@@ -24284,19 +23485,19 @@ function drakeVellum(){
       if (it.id !== 'charPanel' && (it.fonts || (o && o.f))) applyWindowFont(it, (o && o.f) || 1);
       e.style.opacity = o && o.o != null ? String(o.o / 100) : '';
       it.fitKey = ''; it.fittedTranslate = null; it.dx = it.dy = 0;
-      if (!o) { e.style.translate = ''; e.style.scale = ''; if (it.id === 'charPanel') e.style.removeProperty('--invfont'); restoreSize(it); return; }
+      if (!o) { e.style.translate = ''; e.style.scale = ''; if (it.id === 'charPanel') e.style.removeProperty('--inventory-text'); restoreSize(it); return; }
       restoreSize(it);
       e.style.translate = (o.x || 0) + 'px ' + (o.y || 0) + 'px'; e.style.scale = o.s && o.s !== 1 ? String(o.s) : '';
-      e.style.transformOrigin = 'center'; if (it.id === 'charPanel') e.style.setProperty('--invfont', String(o.f || 1));
+      e.style.transformOrigin = 'center'; if (it.id === 'charPanel') e.style.setProperty('--inventory-text', String(o.f || 1));
     }
     function addWin(d) {
       var e = document.getElementById(d[0]); if (!e) return;
       var bar = document.createElement('div'); bar.className = 'wkbar' + (d[0] === 'charPanel' ? ' invWkbar' : ''); bar.hidden = true;
-      bar.innerHTML = (d[3] ? '<button type="button" data-w="b" title="Двигать блоки внутри окна (перетаскивай, колесо мыши — размер)">▦</button><button type="button" data-w="br" title="Сбросить блоки внутри окна">⟲▦</button>' : '') + '<button type="button" class="wkd" title="Двигать окно">✥</button><button type="button" data-w="m" title="Меньше">−</button><button type="button" data-w="p" title="Больше">+</button>' + (d[0] === 'charPanel' ? '<button type="button" data-w="fm" title="Уменьшить шрифт">А−</button><button type="button" data-w="fp" title="Увеличить шрифт">А+</button>' : '') + '<button type="button" data-w="r" title="Сбросить положение и размер">⟲</button><button type="button" class="wkx" data-w="x" title="Закрыть">✕</button>';
+      bar.innerHTML = (d[0]==='charPanel' || d[3] ? '<button type="button" data-w="b" title="Двигать блоки внутри окна (перетаскивай, колесо мыши — размер)">▦</button><button type="button" data-w="br" title="Сбросить блоки внутри окна">⟲▦</button>' : '') + '<button type="button" class="wkd" title="Двигать окно">✥</button><button type="button" data-w="m" title="Меньше">−</button><button type="button" data-w="p" title="Больше">+</button>' + (d[0] === 'charPanel' ? '<button type="button" data-w="fm" title="Уменьшить шрифт">А−</button><button type="button" data-w="fp" title="Увеличить шрифт">А+</button>' : '') + '<button type="button" data-w="r" title="Сбросить положение и размер">⟲</button><button type="button" class="wkx" data-w="x" title="Закрыть">✕</button>';
       bar.querySelectorAll('button[title]').forEach(b=>b.setAttribute('aria-label',b.title));
       document.body.appendChild(bar);
       var rs = document.createElement('div'); rs.className = 'wkrs'; rs.hidden = true; rs.title = 'Потяни, чтобы изменить размер окна'; document.body.appendChild(rs);
-      var blks = d[3] || null, bmode = false, bsel = null;
+      var blks = d[0] === 'charPanel' ? null : d[3] || null, bmode = false, bsel = null;
       function bels() { var r = []; (blks || []).forEach(function (q) { var x = document.querySelector(q); if (x) r.push([q, x]); }); return r; }
       // Pixel offsets in a wide, three-column layout do not apply to a tab.
       function blockKey(q) {
@@ -24389,6 +23590,12 @@ function drakeVellum(){
       tools.setAttribute('aria-expanded','false');
       tools.onclick=function(){tools.setAttribute('aria-expanded',String(bar.classList.toggle('toolsOpen'))); place(it);};
       bar.prepend(hd,tools);
+      if (d[0]==='charPanel') {
+        const editor=window.inventoryLayout({panel:e,bar,profiles:W,key:blockKey,save:wsave,fit:()=>place(it)});
+        window.bindLootLayout=editor.loot;
+        it.bapply=editor.applyAll;
+        it.bhook=editor.action;
+      }
       hd.setAttribute('aria-label','Двигать окно '+d[1]);
       hd.addEventListener('pointerdown', function (ev) { var o = W[winKey(it)] || (W[winKey(it)] = { x: 0, y: 0, s: 1 }); drag = { sx: ev.clientX, sy: ev.clientY, ox: it.baseX + it.dx, oy: it.baseY + it.dy, pid: ev.pointerId }; try { hd.setPointerCapture(ev.pointerId); } catch (x) {} ev.preventDefault(); });
       hd.addEventListener('pointermove', function (ev) { if (!drag || ev.pointerId !== drag.pid) return; var o = W[winKey(it)]; o.x = Math.round(drag.ox + (ev.clientX - drag.sx) / it.zoom); o.y = Math.round(drag.oy + (ev.clientY - drag.sy) / it.zoom); put(it); place(it); });
@@ -24487,7 +23694,7 @@ function drakeVellum(){
         return;
       }
       if (it.bar.hidden) it.bar.hidden = false;
-      var hideResize = !it.bar.classList.contains('toolsOpen');
+      var hideResize = !it.bar.classList.contains('toolsOpen') || it.bar.classList.contains('invEditing');
       if (it.rs.hidden !== hideResize) it.rs.hidden = hideResize;
       var bw = it.bar.offsetWidth, bh = it.bar.offsetHeight;
       var nav = $('nhub'), tabs = nav && !nav.hidden && nav.getBoundingClientRect();
@@ -24665,7 +23872,7 @@ function drakeVellum(){
       const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;b.title=title;b.setAttribute('aria-label',title);
       b.onclick=e=>{e.stopPropagation();action()};tools.append(b);return b;
     }
-    tool('miniQuest','!','Квесты',toggleQuestGuide);
+    tool('miniQuest','!',battlesOnly()?'Рекорды':'Квесты',toggleQuestGuide);
     tool('miniAuto','А','Автобой и Авто всё',quickAuto);
     const full=tool('miniFull','','На весь экран',()=>$('b-full').click());
     full.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></svg>';
@@ -25493,7 +24700,6 @@ function fieldChange(f){
   }
   f.vendor=f.weather==='Дождь'||f.weather==='Гроза'?1:0;
   f.merchant.visible=!night;f.mist.visible=fieldFog(f);
-  f.flag.material.color.setHex(f.vendor?0x38866a:0xaa4732);
   f.chest.visible=f.smith.visible=!f.vendor;f.herbs.visible=f.healer.visible=!!f.vendor;
   f.body.material.color.setHex(night?0x9686bf:0x427eaa);
   f.eyes.visible=night
@@ -25530,8 +24736,6 @@ function installField(){
   const place=(a,r)=>roadPlace(a,r,[...f.points,...camps]);
   const pt=place(4.5,10),g=f.merchant=tideRoot(pt);f.smith=new THREE.Group();f.healer=new THREE.Group();g.add(f.smith,f.healer);
   dressResident(f.smith,'elder','Лев');dressResident(f.healer,'guest','Рада');
-  plank(g,.09,2.8,.09,0x604231,.8,1.3,0);
-  f.flag=plank(g,1,.62,.06,0x904321,1.25,2.25,0);
   f.chest=plank(g,1,.72,.72,0x7d492e,-.74,.41,.13);
   f.herbs=new THREE.Group();g.add(f.herbs);
   for(let i=0;i<6;i++)shape(f.herbs,new THREE.OctahedronGeometry(.2),i%2?0xa9d776:0xe4c579,-.58+Math.sin(i)*.27,.45,Math.cos(i)*.26).scale.y=2.3;
@@ -25715,6 +24919,20 @@ function seaBiome(d){
     pal:{...base.pal,a,b,shore:0xefe1c0,road:sand?0xb9a174:0xbb976a},liquid:{...base.liquid,color:water},
     mote:{...base.mote,color:light,n:tree?127:84,rise:tree?.57:.14}}
 }
+function blossomSpray(root,x,y,z,hue,n){
+  const g=new THREE.PlaneGeometry(2.62,2.13,3,2),p=g.attributes.position;
+  for(let i=0;i<p.count;i++)p.setZ(i,.51-.28*p.getX(i)**2-.22*p.getY(i)**2);
+  g.computeVertexNormals();
+  const mat=new THREE.MeshLambertMaterial({color:hue,map:livingTextures(THREE).flora[2],side:THREE.DoubleSide,alphaTest:.43});
+  mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+    vec4 leaf=texture2D(map,vUv);diffuseColor*=vec4(vec3(leaf.g*1.38),leaf.a);`)};
+  const m=new THREE.InstancedMesh(g,mat,6),obj=new THREE.Object3D();
+  for(let i=0;i<6;i++){
+    const a=2.4*i+n;obj.position.set(.66*Math.sin(a),.23*(i%3),.66*Math.cos(a));
+    obj.rotation.set(-.35-.21*(i%4),a,.28*Math.sin(a),'YXZ');obj.updateMatrix();m.setMatrixAt(i,obj.matrix)
+  }
+  m.position.set(x,y,z);root.add(m)
+}
 function orchardTree(g,high){
   const trunk=new THREE.Group();g.add(trunk);
   coastCylinder(trunk,.23,.47,3.8,1.9,0x603e42);
@@ -25722,8 +24940,7 @@ function orchardTree(g,high){
     const a=2.4*i,r=i===6?0:1.7,y=i===6?5.4:3.4+(i%3)*.65;
     const limb=plank(trunk,.26,2.4,.28,0x603e42,Math.sin(a)*r*.55,y-1,Math.cos(a)*r*.55);
     limb.rotation.order='YXZ';limb.rotation.y=a;limb.rotation.x=r*.52;
-    const crown=shape(trunk,new THREE.DodecahedronGeometry(1.47,0),[0xe28487,0xffbead,0xe79cad][i%3],Math.sin(a)*r,y,Math.cos(a)*r);
-    crown.scale.y=.74;
+    blossomSpray(trunk,Math.sin(a)*r,y,Math.cos(a)*r,[0xfa91a7,0xffc9b3,0xe79cad][i%3],i);
     shape(trunk,new THREE.OctahedronGeometry(.15),0xffe6a8,Math.sin(a)*r,y-1.11,Math.cos(a)*r,true)
   }
   if(!high)trunk.scale.setScalar(.54);return trunk
@@ -26406,7 +25623,7 @@ function keeperPin(v,f){
 
 // Chapter III. Use campaign flags for gates, the voyage journal for discoveries.
 function dawnOpen(){
-  return !!(S.barrierActivated&&S.chapter2Stage>=5&&GAME_MODE==='deep'&&!ARENA_REQ&&!recordRun())
+  return !battlesOnly()&&!!(S.barrierActivated&&S.chapter2Stage>=5&&GAME_MODE==='deep'&&!ARENA_REQ&&!recordRun())
 }
 function dawnState(){const v=voyage();return v.dawn||(v.dawn={})}
 function dawnZone(d){return (d===18||d===19)&&dawnOpen()&&(d===18||!!dawnState().crossing)}
@@ -26823,11 +26040,10 @@ function installRoadEvent(){
   }else{
     const g=tideRoot(where);add(0,where,roadTitles[e.kind],e.kind===0?3.7:2.5);
     if(e.kind===0){
-      plank(g,.17,3,.17,0x583322,0,1.5,0);
-      plank(g,1.43,.78,.74,0x923e25,0,1.43,0);
-      plank(g,1,.1,.06,0x2a1812,0,1.6,.38);
-      shape(g,new THREE.ConeGeometry(1.3,.77,4),0x255e64,0,2.19,0).rotation.y=.785;
-      r.flag=plank(g,1.1,.64,.06,0xbf4f24,.59,2.77,0);
+      plank(g,.21,2.38,.22,0x563524,0,1.05,0);
+      plank(g,1.32,.82,.78,0x744126,0,1.44,0);
+      plank(g,.88,.12,.08,0x28180f,0,1.58,.4);
+      for(const side of [-1,1])plank(g,1.02,.12,1.11,0x345553,.4*side,2.05,0).rotation.z=-side*.52;
       r.lamp=beacon(g,0xffb05e,0,1.62,.46,1.38);
       const bird=r.bird=new THREE.Group();g.add(bird);
       shape(bird,new THREE.OctahedronGeometry(.28),0xf3ddad,0,0,0).scale.z=1.6;
@@ -26846,8 +26062,8 @@ function roadTick(r,t){
   const e=r.entry;
   if(r.bird){
     r.bird.visible=!e.done;r.bird.position.set(Math.sin(t*.86)*1.8,2.72+Math.sin(t*3)*.35,Math.cos(t*.86)*1.8);
-    r.bird.rotation.y=t*.86+Math.PI*.5;r.flag.rotation.y=.18*Math.sin(t*3);
-    r.flag.visible=!!e.done;r.lamp.material.color.setHex(e.done?.includes('Лекарства')?0x50ffab:0xffb05e);
+    r.bird.rotation.y=t*.86+Math.PI*.5;
+    r.lamp.material.color.setHex(e.done?.includes('Лекарства')?0x50ffab:0xffb05e);
   }else if(r.water){
     r.water.visible=!!e.done;r.water.position.y=.6+.04*Math.sin(t*3);
     r.lights.forEach((s,i)=>{s.visible=!!e.done||e.step>i;s.position.y=1+.22*Math.sin(t*2+i*2)})
@@ -27797,12 +27013,7 @@ function abandonShoreFight(){
     }
     if (player.pending) {
       var pdr = player.pending;
-      if(pdr.passTask){
-        if(pdr.run!==passRun||passRun.job||S.dead)player.pending=player.dest=null;
-        else if(Math.hypot(pdr.x-player.x,pdr.z-player.z)<3.8){
-          player.pending=player.dest=player.route=null;pdr.fn();return;
-        }else if(!player.dest)player.dest={x:pdr.x,z:pdr.z};
-      }else if(pdr.wild){
+      if(pdr.wild){
         if(pdr!==wild[0])player.pending=player.dest=null;
         else if(wildGroup().length){player.pending=player.dest=null;tameStart()}
         else if(!player.dest||Math.hypot(pdr.x-player.dest.x,pdr.z-player.dest.z)>.65)player.dest={x:pdr.x,z:pdr.z};
@@ -27903,7 +27114,7 @@ function abandonShoreFight(){
     if (sharpLight && sharpGlow) sharpLight.intensity = (0.65 + (sharpGlow.userData.sharp || 1) * 0.18) * (0.9 + Math.sin(t * 4.2) * 0.1);
 
     /* портал */
-    if (portal && !P.outer && !(AP.on&&LV.castle&&S.prologueStage<4) && !LV.trail && !depthRequested && !player.pending?.passTask && !(passRun&&passRun.job)) {
+    if (portal && !P.outer && !(AP.on&&LV.castle&&S.prologueStage<4) && !LV.trail && !depthRequested) {
       var pd = Math.hypot(player.x - portal.x, player.z - portal.z);
       if (pd < 2.3) {
         if (portal.active) { depthRequested = true; enterPortal(); }
@@ -28013,11 +27224,11 @@ function abandonShoreFight(){
       var dxp = player.x - g.x, dzp = player.z - g.z, dp = Math.hypot(dxp, dzp), homeD = Math.hypot(g.x - g.hx, g.z - g.hz);
       if(g.arenaMob&&!S.dead)g.state='chase';
       if(g.arenaMob&&dp>(isMobile||LITE?42:60))g.mesh.visible=false;
-      else if (!g.convoy && dp > (isMobile || LITE ? 42 : 60)) { g.mesh.visible = false; if (g.state === 'chase') { g.state = 'return'; g.pth = null; g.pathCd = 0; } if (g.state !== 'return') continue; }
+      else if (dp > (isMobile || LITE ? 42 : 60)) { g.mesh.visible = false; if (g.state === 'chase') { g.state = 'return'; g.pth = null; g.pathCd = 0; } if (g.state !== 'return') continue; }
       else g.mesh.visible = !(GFX.near && dp > 30);
       const reserve=g.arenaMob&&!g.arenaFront;
       g.moving = false;if(!reserve)extPassive(g, dt); g.atkCd -= dt; if (g.swing > 0) g.swing -= dt; if (g.flash > 0) g.flash -= dt;
-      var safe = !g.arenaMob && !g.seaWin && !g.convoy && !g.guideScout && !g.passRaid && !g.lvlBoss && (Math.hypot(player.x - FIRE.x, player.z - FIRE.z) < SAFE_R); if (g.hitT > 0) g.hitT -= dt;
+      var safe = !g.arenaMob && !g.seaWin && !g.guideScout && !g.lvlBoss && (Math.hypot(player.x - FIRE.x, player.z - FIRE.z) < SAFE_R); if (g.hitT > 0) g.hitT -= dt;
       if ((S.dead || safe) && g.state === 'chase') { g.state = 'return'; g.pth = null; g.pathCd = 0; }
       if(!reserve&&!g.hunt&&g.battle?.mode>=2)pressureTick(g,dt,dp,safe);
       var pulled = !S.dead && !g.dragon && S.art && artOn('aura');
@@ -28072,11 +27283,6 @@ function abandonShoreFight(){
         if(g.counterTime<=0 && jumpY<.85 && dp<=2.25*g.baseScale+.4){
           g.swing=.3;damagePlayer(g.dmg*1.15,g.lvl,g.pierce,false,g.name);
         }
-      }else if(g.convoy&&(dp>2.2||S.dead)){
-        const pos=g.convoy.cart.position,dx=pos.x-g.x,dz=pos.z-g.z;
-        g.face=Math.atan2(dx,dz);
-        if(Math.hypot(dx,dz)>1.65)moveG(g,pos.x,pos.z,g.speed,dt);
-        else if(g.atkCd<=0){g.swing=.35;g.atkCd=1.6;g.convoy.hp=Math.max(0,g.convoy.hp-5);addRing(pos.x,pos.y+.4,pos.z,0xff6533,1.3,.24)}
       }else if (pulled && safe) { g.state="idle"; g.pth=null; }
       else if (!pulled && g.treasureKind && !S.dead && !safe && dp < 13) {
         var escape = Math.atan2(-dzp,-dxp);
@@ -28326,12 +27532,14 @@ document.body.appendChild(tide.panel);
 tide.panel.oncancel=e=>{e.preventDefault();tideClose()};
 function tideClose(){
   if(!tide.panel.open)return;
+  tide.panel.lootCleanup?.();
   tide.panel.close();S.paused=tide.paused;
   const fn=tide.dismiss;tide.dismiss=null;
   if(fn)fn();
 }
 function tideOpen(cls,html){
   if(!tide.panel.open){tide.paused=S.paused;clearWalk();input.down=false;S.paused=true}
+  tide.panel.lootCleanup?.();
   tide.panel.className=cls;
   tide.panel.innerHTML=html;
   if(!tide.panel.open)tide.panel.showModal();
@@ -28391,7 +27599,7 @@ function paintTide(){
     if(!f.show()||(f.id.startsWith('field')&&v.aim!==f&&!fieldNear(f,13))||(f===v.keeper?.cache&&v.aim!==f&&keeperDistance(f)>7)){f.tag.style.visibility='hidden';continue}
     const title=typeof f.title==='function'?f.title():f.title;
     if(title!==f.tag.textContent)f.tag.textContent=title;
-    placeTag(f.tag,f.x,f.y,f.z, v.aim===f?80:32);if(v.keeper||v.hearth||v.sea||v.field||v.port||passRun)keeperPin(v,f);
+    placeTag(f.tag,f.x,f.y,f.z, v.aim===f?80:32);if(v.keeper||v.hearth||v.sea||v.field||v.port)keeperPin(v,f);
   }
 }
 function lostSeal(){
@@ -28671,7 +27879,7 @@ function grayBoss(b){
   }
 }
 function tideStage(){
-  if(GAME_MODE==='travel'||LV.world||ARENA_REQ||LV.arena||S.prologueStage<1||(LV.depth>13&&!P.newCoast&&!P.isles&&!P.outer))return;
+  if(battlesOnly()||GAME_MODE==='travel'||LV.world||ARENA_REQ||LV.arena||S.prologueStage<1||(LV.depth>13&&!P.newCoast&&!P.isles&&!P.outer))return;
   const v=tide.scene={spots:[],conquered:!!voyage().won?.[LV.depth],time:0};
   if(P.largeRegion)grayScene(v);tideChapter(v);storyScene(v);
   if(LV.frontierMission&&v.conquered){LV.cleared=true;LV.bossSpawned=true;if(altar)altar.used=true;revealFrontierCrystal()}
@@ -28795,7 +28003,7 @@ function tidePrize(){
     $('floaters').appendChild(portalTag);
     var b = LV.b;
     var nightN = !P.outer && !P.isles && !P.newCoast && !LV.castle && depth > 1 && Math.random() < 0.5 ? 1 : 0; mix = nightN; mixTarget = nightN; applyState(nightN);
-    var villagePrologue = S.prologueStage >= 1 && depth === 1, castleScene = !!LV.castle;
+    var villagePrologue = !battlesOnly() && S.prologueStage >= 1 && depth === 1, castleScene = !!LV.castle;
     $('ttl').textContent = villagePrologue ? 'Пограничная деревня' : b.title;
     villageNpcs.forEach(function(npc){
       npc.tag.style.pointerEvents='auto';npc.tag.style.cursor='pointer';npc.tag.style.padding='4px';
@@ -28809,21 +28017,24 @@ function tidePrize(){
         player.dest=player.target=player.pending=null;talkToVillager(npc);
       });
     });
-    heart?.passage?.enter(depth);spawnLevelEnemies(); if(!castleScene) expeditionBuild(); if(depth===4&&!castleScene)setupPass();
+    heart?.passage?.enter(depth);spawnLevelEnemies(); if(!castleScene) expeditionBuild();
     if(!LV.world&&!LV.storyCleared&&!ARENA_REQ&&!LV.arena&&!LV.castle&&LV.depth!==1&&!isDragonDepth(LV.depth))placeChests();
     player.x = HERO0.x; player.z = HERO0.z; player.y = H(player.x, player.z); player.dest = null; player.target = null; player.pending = null; player.face = 2.4;
+    if(battlesOnly()&&!ARENA_REQ&&!LV.arena)S.inv=Math.max(S.inv||0,5);
     $('hint').style.visibility='';
     if(villagePrologue){arrangeResidents();villageLife();forestMeeting();heart?.passage?.reposition()}
     tideStage();if(P.largeRegion)buildFrontierFinds();
     if(P.trail)depthLandmarks(P.trail);
     worldRoot.userData.living.finish();
     if(tide.scene)$('hint').classList.add('gone');
+    if(!battlesOnly()){
     installRoadEvent();
     if(P.newCoast)installCoast();
     installKeeper();
     installHearth();
     if(P.isles)installIsles();
     if(P.outer)installPort();else installField();
+    }
     camTarget.set(player.x, player.y + 1, player.z); pg.position.set(player.x, player.y, player.z);
     if (!playerLight) { playerLight = new THREE.PointLight(0xffe2b0, 1, 18, 2); playerLight.position.set(0, 2.2, 0); pg.add(playerLight); }
     if(P.outer){mix=mixTarget=signalNight()?1:0;applyState(mix)}else if(!tide.scene?.field)applyState(0);
@@ -28835,8 +28046,8 @@ function tidePrize(){
     if(castleScene) $('lcSub').textContent=S.barrierActivated?chapter2Objective():'Найди короля Эдгара и поговори с ним о будущем королевства.';
     if(LV.glade){$('lcTitle').textContent='Лесная поляна';$('lcSub').textContent=LV.trail?trailGoal():'Девочка у тропы узнала тебя. Нажми на Миру.';}
     if(LV.battle&&!LV.storyCleared)$('lcSmall').textContent+=' · '+combatModes[LV.battle.mode].name;
-    $('hudGoal').title=oath()&&recordRun()?'Одна жизнь · Зал павших':recordRun()?'Открыть личные рекорды':'Открыть задания';
-    $('hudGoal').setAttribute('aria-controls',recordRun()?'tidePanel':'questGuide');
+    $('hudGoal').title=oath()&&battleGuide()?'Одна жизнь · Зал павших':battleGuide()?'Открыть личные рекорды':'Открыть задания';
+    $('hudGoal').setAttribute('aria-controls',battleGuide()?'tidePanel':'questGuide');
     $('b-quests').title=$('hudGoal').title;
     $('b-quests').setAttribute('aria-label',$('hudGoal').title);
     recordHeader();
@@ -28844,9 +28055,16 @@ function tidePrize(){
       if(S.villageJournal?.oldLayout!==undefined)delete S.villageJournal.oldLayout;
       $('hudGoal').title='Схема дорог · '+P.trail.name;
       $('hudGoal').setAttribute('aria-controls','tidePanel');
-      $('lcSub').textContent=depthGoal(P.trail)+' · за сундук. К боссу можно идти сразу.';
+      $('lcSub').textContent=battlesOnly()?'Зачисти лагеря или призови босса у алтаря.':depthGoal(P.trail)+' · за сундук. К боссу можно идти сразу.';
     }
-    cardEl.classList.add('on'); clearTimeout(cardTimer); cardTimer = setTimeout(function () { cardEl.classList.remove('on'); }, 3800);
+    cardEl.classList.toggle('battleTitle',battlesOnly());
+    if(battlesOnly()&&!LV.arena&&!LV.world&&!ARENA_REQ){
+      $('lcSmall').textContent=(oath()?'Одна жизнь · ':'')+'Глубина '+depth;
+      $('lcTitle').textContent=b.title;
+      $('lcSub').textContent=depth===1?'Победи босса у алтаря и войди в портал.':'';
+    }
+    cardEl.classList.add('on');clearTimeout(cardTimer);
+    cardTimer=setTimeout(()=>cardEl.classList.remove('on'),battlesOnly()?1800:3800);
     Music.forDepth(depth,castleScene);
     S.hp = Math.max(S.hp, S.maxHp * 0.5); homeCd = 0;
     refreshAll(); saveGame(); if (kaG.parent !== scene) scene.add(kaG); try { gfxApply(); renderer.compile(scene, camera); } catch (er) {}
@@ -29916,7 +29134,7 @@ function chooseRecordRun(){
   startLevel(1,true);
 }
 function recordHeader(){
-  if(!recordRun()||!LV||LV.arena||LV.world)return;
+  if(!battleGuide()||!LV||LV.arena||LV.world)return;
   if(voyageTeam){
     $('lcSmall').textContent=lookout.ticket.hard?'ОТРЯД · ОДНА ЖИЗНЬ':'ВМЕСТЕ В ГЛУБИНЫ';
     $('lcTitle').textContent='Глубина '+LV.depth+' · '+LV.b.title;
@@ -29942,10 +29160,10 @@ function recordBook(){
   const best=heroRecord(),number=n=>Math.max(0,Number(n)||0).toLocaleString('ru-RU');
   const facts=[['Глубина после победы',best.cleared],['Высший уровень',best.lvl],['Самый сильный удар',best.dmg],['Победы в этом забеге',S.kills]];
   const rows=facts.map(([name,n])=>'<div><span>'+name+'</span><b>'+number(n)+'</b></div>').join('');
-  const choices=[[recordRun()?'Продолжить бой':'Вернуться в игру']];
-  if(recordRun()&&!LV.arena&&!LV.world&&!ARENA_REQ){
+  const choices=[[battleGuide()?'Продолжить бой':'Вернуться в игру']];
+  if(battleGuide()&&!LV.arena&&!LV.world&&!ARENA_REQ){
     if(altar&&!altar.used&&!LV.bossSpawned)choices.push(['К алтарю',()=>walkTide(altar),true]);
-    choices.push(['Начать сюжет с Мирой',offerStoryReturn,true]);
+
   }
   tale('Глубины · сезон 1','Личные рекорды',
     '<div class="recordRows">'+rows+'</div>Глубина засчитывается после победы над боссом. Сезонный рейтинг открыт в главном меню.',choices);
@@ -29971,7 +29189,7 @@ function offerStoryReturn(){
 function recordsAtlas(scale,index,pins,far){
   if(scale===0)atlasAction('Карта острова',()=>showAtlas(1,3));
   if(scale===1&&index===3)atlasAction('Посмотреть тропы',()=>showAtlas(0));
-  if(!oath()&&scale<=1)atlasAction('Начать сюжет с Мирой',()=>{tideClose();offerStoryReturn()},true);
+
   $('chartQuest').textContent='Рекорды';
   $('chartOld').textContent='В бой';
   $('chartQuest').onclick=()=>{tideClose();recordBook()};
@@ -30286,7 +29504,7 @@ function tideChapter(v){
       plank(base,.4,3.2,.4,0x543b32,x,1.42,z);
       shape(old,new THREE.ConeGeometry(.63,2+n*.23,6),0xf88337,x,1,z,true);
       beacon(old,0xff7832,x,1,z,3.7);
-      shape(fresh,new THREE.DodecahedronGeometry(1.48),n%2?0x52704a:0x778e48,x,3,z);
+      blossomSpray(fresh,x,3,z,n%2?0x98b970:0xd9c374,n);
     }
     for(const x of [-1,1]){
       const deer=makeBeastMesh('wolf',LV.b);deer.position.set(x*1.2,.1,1.2);deer.rotation.y=x*1.4;fresh.add(deer)
@@ -30302,13 +29520,16 @@ function tideChapter(v){
     beacon(fresh,0x91e8ff,0,1,.4,3.8);
   }else if(i===4){
     for(let n=0;n<4;n++){
-      const x=n*1.38-2,h=3+[0,3,1,2][n];
-      shape(base,new THREE.ConeGeometry(.86,h,5),0x85a4ba,x,h*.45,0);
-      beacon(old,0x91dfff,x,h,0,5);
-      shape(fresh,new THREE.OctahedronGeometry(.35),0xffcf6e,x,.45,.84,true)
+      const x=n*1.45-2.2,h=[2.5,4.7,1.8,3.54][n],z=[-.13,-.86,.42,-.19][n];
+      const gem=new THREE.Mesh(mineralCut(THREE,883+n,n===2?'violet':'ridge',isMobile),mineralFinish(THREE));
+      gem.scale.set(2.92,h,2.92);gem.position.set(x,H(p.x+x,p.z+z)-base.position.y,z);gem.rotation.y=n*2.54;base.add(gem);
+      beacon(old,0x83dfeb,x,h*.73+gem.position.y,z,1.69).material.opacity=.36;
+      shape(fresh,new THREE.OctahedronGeometry(.23),0xffcf6e,x,gem.position.y+.45,.84,true)
     }
-    shape(fresh,new THREE.ConeGeometry(6,5,8),0x374b51,0,1,-20);
-    shape(fresh,new THREE.ConeGeometry(3,8,7),0x687779,4,2,-20);
+    for(let j=0;j<3;j++){
+      const x=j*2.54-1.6,z=-19+j*.72,m=shape(fresh,new THREE.IcosahedronGeometry(1,1),0x63767b,x,H(p.x+x,p.z+z)-base.position.y,z);
+      m.scale.set(3.2,2.36+j,2.55);m.rotation.z=j*.39-.27;m.material.map=livingTextures(THREE).stone;
+    }
   }else{
     for(let n=0;n<6;n++){
       const x=Math.cos(n*Math.PI/3)*2.5,z=Math.sin(n*Math.PI/3)*2.5;
@@ -30385,6 +29606,7 @@ function chartVisit(n,i){
   travelCampaignNode(n.d);
 }
 function showAtlas(scale=P.isles?2:P.largeRegion?0:1,index){
+  if(battlesOnly()&&!LV?.world)return LV?.arena?recordBook():depthMap(P.trail);
   if(P.outer&&arguments.length===0){shoreGuide();return}
   if(!LV||S.dead||transitioning)return; if(GAME_MODE==='travel'||LV.world||ARENA_REQ||LV.arena){campaignMapPrevPause=S.paused;renderCampaignMap();campaignMapEl.hidden=false;S.paused=true;return}
   const local=scale===0,island=scale===1, sea=scale===2&&seaOpen(),far=scale>1&&!sea, v=voyage();if(tide.scene?.port?.danger){toast('Заверши бой');return}
@@ -30598,7 +29820,7 @@ const square=(()=>{
 })();
 
   const b=tide.mapButton;
-  b.type='button';b.id='tideMap';b.className='btn nb hudIcon';b.title='Атлас'+(KB.atlas?' · '+kbName(KB.atlas):'');b.setAttribute('aria-label','Атлас мира');
+  b.type='button';b.id='tideMap';b.className='btn nb hudIcon';b.title=(battlesOnly()?'Карта боя':'Атлас')+(KB.atlas?' · '+kbName(KB.atlas):'');b.setAttribute('aria-label',battlesOnly()?'Карта боя':'Атлас мира');
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17"/></svg>';
   $('nbar').insertBefore(b,$('nb-menu'));b.onclick=()=>{if(canAct())showAtlas()};
   window.addEventListener('keydown',e=>{
@@ -30621,7 +29843,7 @@ const square=(()=>{
     }
     if(fallenSession)return;
     if(oath()&&!oath().story&&depth>oath().cleared+1){toast('Победи босса на предыдущей глубине');return;}
-    patrol.moving(depth);if(depth===2&&S.prologueStage===2)S.prologueStage=3;
+    patrol.moving(depth);if(!battlesOnly()&&depth===2&&S.prologueStage===2)S.prologueStage=3;
     var wasFullscreen=!!(document.fullscreenElement||document.webkitFullscreenElement);
     transitioning = true;
     if (instant) { buildLevelNow(depth); setTimeout(function () { transitioning = false; }, 50); return; }
@@ -30641,7 +29863,7 @@ const square=(()=>{
     sfx('portal'); addRing(portal.x, portal.y, portal.z, 0xc9a6ff, 5, 0.9);
     player.dest = null; player.target = null; input.down = false;
     if (GAME_MODE !== 'travel') expeditionState().back = LV.depth;
-    if(S.prologueStage===2 && LV.depth===1) S.prologueStage=3;
+    if(!battlesOnly()&&S.prologueStage===2 && LV.depth===1) S.prologueStage=3;
     startLevel(LV.depth + 1, false);
   }
 
@@ -30777,7 +29999,6 @@ const square=(()=>{
     requestAnimationFrame(frame);
     if(heart?.city?.active()){clock.getDelta();return}
     if(fallenSession)return;
-    if(nestFrame){nestFrame(Math.min(clock.getDelta(),.05),clock.elapsedTime);return}
     if (coopSceneActive) { clock.getDelta(); return; }
     perfBegin();
     var rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime, i;
@@ -30812,7 +30033,7 @@ const square=(()=>{
       if(npc.pose){npc.pose.forEach((q,i)=>{if(q)npc.limbs[i].quaternion.copy(q)});npc.pose=null}
       if(npc.g.userData.act){npc.g.userData.act(S.paused?0:dt,'rest');return;}var a=npc.g.userData.npcAnim;if(!a)return;var q=t+a.phase;a.model.position.y=0.018+Math.sin(q*2.1)*0.018;a.model.rotation.z=Math.sin(q*1.15)*0.014;if(a.kind==='elder'){a.arms[1].rotation.x=-0.92+Math.sin(q*1.45)*0.16;a.legs[0].rotation.x=Math.sin(q*0.8)*0.018;}else{a.arms[0].rotation.z=-0.12+Math.sin(q*1.3)*0.035;if(a.lantern){a.lantern.rotation.z=Math.sin(q*1.6)*0.09;a.lantern.rotation.x=Math.sin(q*1.1)*0.035;}a.model.rotation.y=Math.sin(q*0.55)*0.025;}});
     for (i = 0; i < camps.length; i++) {
-      var c = camps[i]; if(c.roam)continue; c.flag.rotation.y = Math.sin(t * 2 + i) * 0.35;
+      var c = camps[i]; if(c.roam)continue;
       if (!c.cleared) { c.flame.scale.set(1, 1 + Math.sin(t * 12 + i) * 0.2, 1); c.glow.material.opacity = 0.65 + Math.sin(t * 8 + i) * 0.15; }
     }
     tideTick(dt);if(!S.paused)P.trail?.guide?.(dt);
@@ -30837,7 +30058,6 @@ const square=(()=>{
     if(!S.paused&&!transitioning&&P&&LV&&!document.hidden)fieldAtmosphere(dt);
 
     if (!S.paused && !transitioning && !convoy?.locked) { ctxP = true; try { updatePlayer(dt, t); resolveKnightHits(dt); buffTick(dt); artTick(dt); magnetTick(dt); try { arenaTick(dt); } catch (ea) {} try { lookTick(dt, t); } catch (el) {} } finally { ctxP = false; } try { updateGoblins(dt, t); } catch (eg) { perfErr('mobs', eg); } try { updatePets(dt, t); } catch (ep) { perfErr('pets', ep); } }
-    if(passRun)passTick(dt);
     updateDrops(S.paused ? 0 : dt, t); updateBolts(dt); updateFx(dt); updateFloaters(dt);
     saveT += dt; if (saveT > 5) { saveT = 0; if (saveDirty) saveGame(); }
 
@@ -30894,7 +30114,7 @@ const square=(()=>{
     if(measureGpu)gpuGL.endQuery(gpuTimer.TIME_ELAPSED_EXT);
     }else{perfMid()}
 
-    updateHud(dt); if(!(wFrame%8))galleryProximity(); perfEnd();
+    updateHud(dt);  perfEnd();
     /* радар убран */
 
     fpsAcc += rawDt; fpsN++; statT += rawDt;
@@ -31058,7 +30278,6 @@ function giftTrack(o,g){
       return next?next.d:0;
     }
     if (!S.barrierActivated) return 0;
-    if(needsPass())return 4;
     if (S.chapter2Stage===1) return 15;
     if (S.chapter2Stage===3) return 17;
     if (S.chapter2Stage===0 || S.chapter2Stage===2 || S.chapter2Stage===4) return 2;
@@ -31131,7 +30350,7 @@ function giftTrack(o,g){
   function closeQuestGuide(){questGuideEl.hidden=true;S.paused=questGuidePrevPause;}
   function openQuestGuide(){
     if(!LV||S.dead)return;
-    if(recordRun()){recordBook();return}
+    if(battleGuide()){recordBook();return}
     questGuidePrevPause=S.paused;
     questGuideDest=questTargetDepth();
     var node=campaignMapNodes().filter(function(n){return n.d===questGuideDest;})[0];
@@ -31191,7 +30410,7 @@ function giftTrack(o,g){
           (day.visibility<.94?' · враги замечают тебя с меньшего расстояния.':'.')+' Кузница работает с 7 до 19 часов. Пока Бран у наковальни, заточка дешевле на 15%.';
         list.append(note);
       }
-      trade.textContent='Деревенский обоз · '+(cv.loss?'Провизия потеряна. Новый рейс утром.':cv.delivered?'Провизия доставлена. Урон дозорного удвоен до утра.':cv.unloading?'Купец разгружает припасы на посту.':cv.attackers.length?'Засада! Победи гоблинов у повозки. Прочность '+cv.hp+'%.':S.prologueStage<2?'Обоз выедет после победы над вожаком.':'Купец везёт провизию на пост. Отбей засаду возле повозки, чтобы получить 85 золотых.');
+      trade.textContent='Деревенский обоз · '+(cv.delivered?'Провизия доставлена. Урон дозорного удвоен до утра.':cv.unloading?'Купец разгружает припасы на посту.':S.prologueStage<2?'Обоз выедет после победы над вожаком.':'Купец везёт провизию на пост.');
       list.append(trade);
     }
     miraLesson(list);
@@ -31215,8 +30434,8 @@ function giftTrack(o,g){
     if(jq.petLesson||jq.eggQuest||jq.webKey){
       var eggRow=document.createElement('p');eggRow.textContent=eggGoal(jq);eggRow.style.color='#ffca84';list.prepend(eggRow);
       if(jq.eggQuest&&jq.webKey&&!jq.hatched){
-        var visit=document.createElement('button');visit.className='btn go';visit.id='enterNest';visit.textContent='Войти в логово за Паутиной';
-        visit.onclick=function(){if(!transitioning){closeQuestGuide();enterNest()}};eggRow.after(visit);
+
+
       }
     }
     if(LV.depth===1&&goblins.some(g=>g.web&&!g.dead)){
@@ -31239,7 +30458,7 @@ function giftTrack(o,g){
       $('questGuideGoal').textContent=$('nextSlot').textContent;
       $('questGuideRoute').textContent='В атласе выбери точку и нажми «Проложить путь». Лодочник открывает обход, огонь на башне отсекает подкрепление. Для карты тайных троп нужны три улики и кристалл.';
     }
-    passPanel(list);
+    townQuestNote(list);
     questGuideEl.hidden=false;S.paused=true;
     const card=list.closest('.questGuideCard');if(card)card.scrollTop=0;
   }
@@ -31434,7 +30653,7 @@ function giftTrack(o,g){
     market:{itemName,sellPrice,toStash,fromStash,sellBag,sharpen,sharpCost,openPanel,sfx,refreshAll,mayMelt,meltConfirm,questGear},
     world:()=>({hero:player,home:LV?.galleryStart||HERO0,ground:H,canStand,free:(x,z)=>!obsBlocked(x,z,.34),altar,scene,camera,root:worldRoot,track,world:P}),
     talk:npc=>talkToVillager(npc),summon:()=>spawnDragon(),atAltar:()=>useAltar(),pause:()=>{clearWalk();player.dest=player.pending=player.target=null},
-    safe:()=>!nestFrame&&!coopSceneActive&&!ARENA_REQ&&!passRun?.job&&!S.ride&&!BF.fly&&!evade&&!jumps&&!guard.danger&&S.sinceHit>=2&&
+    safe:()=>!coopSceneActive&&!ARENA_REQ&&!S.ride&&!BF.fly&&!evade&&!jumps&&!guard.danger&&S.sinceHit>=2&&
     !goblins.some(g=>!g.dead&&g.state==='chase'&&Math.hypot(g.x-player.x,g.z-player.z)<12)&&
     (LV.glade&&LV.galleryStart&&Math.hypot(player.x-LV.galleryStart.x,player.z-LV.galleryStart.z)<10||Math.hypot(player.x-HERO0.x,player.z-HERO0.z)<10||FIRE&&Math.hypot(player.x-FIRE.x,player.z-FIRE.z)<SAFE_R),
     idle:()=>canAct(),deep:()=>GAME_MODE==='deep'&&!voyageTeam&&!LV?.arena&&!ARENA_REQ&&!LV?.world,
@@ -31449,7 +30668,7 @@ function giftTrack(o,g){
     function welcomePlay() {}
     function welcomePause() {}
     function showRules(on) { main.hidden = on; rl.hidden = !on; if (on) welcomePause(); else if (!fromMenu) welcomePlay(); }
-     function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : (hadSave ? (recordRun()?'Продолжить бой':'Продолжить сюжет') : (GAME_MODE==='deep'?'Создать героя':'Начать путешествие')); if (menuMode) welcomePause(); else welcomePlay(); }
+     function open(menuMode) { fromMenu = !!menuMode; prev = S.paused; S.paused = true; w.hidden = false; showRules(!!menuMode); $('wNew').hidden = !hadSave || !!menuMode; $('wStart').textContent = menuMode ? 'Вернуться в игру' : (hadSave ? (battleGuide()?'Продолжить бой':'Продолжить сюжет') : (GAME_MODE==='deep'?'Создать героя':'Начать путешествие')); if (menuMode) welcomePause(); else welcomePlay(); }
     function close() { w.hidden = true; welcomePause(); S.paused = fromMenu ? prev : false; sfxInit(); try { window.__musicStart && window.__musicStart(); } catch (e) {} if (!fromMenu && saveReady) document.dispatchEvent(new Event('sunset-play-started')); }
     var cr = $('create'), cg = 'm', cc = 'wanderer', c2 = '';
     // Preview edits stay local until the player accepts the final character.
@@ -31466,12 +30685,13 @@ function giftTrack(o,g){
     const lifeBtn=$('cLife'),battleMenu=$('cBattle'),goText=$('cGo').textContent;
     let isChallenge=false;
     combatModes.forEach((m,i)=>battleMenu.add(new Option(m.name,String(i))));
+    if(battlesOnly()&&GAME_MODE==='deep')battleMenu.add(new Option('Рейтинг · единая','ranked'));
     function updateRules(){
       routeChoice.hidden=!!voyageTeam||!!ARENA_REQ||M?.tor>0;
       lifeBtn.hidden=GAME_MODE!=='deep';
       lifeBtn.setAttribute('aria-pressed',String(isChallenge));
       battleMenu.disabled=isChallenge;
-      $('cRuleNote').textContent=isChallenge?'С Мирой или за рекордом. Без воскрешения. +30% опыта и +50% золота.':combatModes[modeIndex(+battleMenu.value)].tip;
+      $('cRuleNote').textContent=isChallenge?'Без воскрешения. +30% опыта и +50% золота.':battleMenu.value==='ranked'?'Общий рейтинг глубин. У всех одна сложность.':combatModes[modeIndex(+battleMenu.value)].tip;
       $('cGo').textContent=isChallenge?'Одна жизнь →':goText;
     }
     let previousBattle=1;
@@ -31479,7 +30699,7 @@ function giftTrack(o,g){
     battleMenu.add(commonMode);
     lifeBtn.onclick=()=>{
       if(voyageTeam||GAME_MODE!=='deep'||routeChoice.hidden)return;
-      if(!isChallenge)previousBattle=modeIndex(+battleMenu.value);
+      if(!isChallenge)previousBattle=battleMenu.value;
       isChallenge=!isChallenge;
       battleMenu.value=isChallenge?'fixed':String(previousBattle);
       updateRules()
@@ -31646,6 +30866,14 @@ function giftTrack(o,g){
 
 
     function storyShow() {if(voyageTeam){convoy.begin();return}
+    if(battlesOnly()){
+      S.villageJournal.skipTraining=true;
+      S.prologueStage=0;
+      S.paused=false;
+      startLevel(1,true);
+      saveGame();
+      return;
+    }
       if (!storyIntro) {
         var st = document.createElement('style');
         st.textContent = '#storyIntro{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:18px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 42%,rgba(75,35,34,.55),rgba(7,6,12,.94) 72%);color:#f5e5ce;font-family:var(--font-body,system-ui,sans-serif);animation:storyIn .45s ease-out}#storyIntro[hidden]{display:none}@keyframes storyIn{from{opacity:0}to{opacity:1}}#storyIntro .storyCard{position:relative;width:min(620px,100%);box-sizing:border-box;padding:clamp(22px,5vw,42px);border:1px solid #bd8a4c;border-radius:16px;background:linear-gradient(145deg,rgba(42,25,22,.98),rgba(14,11,15,.98));box-shadow:0 24px 90px #000b,inset 0 1px #ffe0aa24;overflow:hidden}#storyIntro .storyCard:before{content:"";position:absolute;inset:-1px auto -1px 0;width:4px;background:linear-gradient(transparent,#f59c55,#ffd894,transparent);box-shadow:0 0 24px #fa9b57}#storyIntro .storyTag{color:#ffb36b;font-size:11px;letter-spacing:.18em;font-weight:800}#storyIntro .storyTitle{margin:14px 0 10px;font:700 clamp(28px,6vw,42px)/1.08 var(--font-display,Georgia,serif);color:#ffe3b9;text-shadow:0 2px 18px #f2743544}#storyIntro .storyText{margin:0;color:#e3d3c3;font-size:clamp(15px,2.4vw,18px);line-height:1.65}#storyIntro .storyProgress{display:flex;gap:7px;margin:26px 0 20px}#storyIntro .storyProgress i{height:3px;flex:1;background:#655044;border-radius:9px;transition:background .25s,box-shadow .25s}#storyIntro .storyProgress i.on{background:#ffad64;box-shadow:0 0 12px #ff9a50}#storyIntro .storyActions{display:flex;align-items:center;justify-content:space-between;gap:12px}#storyIntro .storySkip{border:0;background:transparent;color:#c5ae96;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:10px 0}#storyIntro .storyNext{border:1px solid #ffd28d;border-radius:9px;padding:12px 22px;background:linear-gradient(#ffbd78,#e7793d);color:#28150e;font:700 15px var(--font-body,system-ui,sans-serif);cursor:pointer;box-shadow:0 5px 18px #0006}#storyIntro .storyNext:hover{filter:brightness(1.08)}@media(max-width:480px){#storyIntro .storyCard{padding:24px 20px;border-radius:13px}#storyIntro .storyProgress{margin:20px 0 16px}#storyIntro .storyActions{align-items:stretch;flex-direction:column-reverse}#storyIntro .storyNext{width:100%}}@media(prefers-reduced-motion:reduce){#storyIntro{animation:none}}';
@@ -31715,6 +30943,7 @@ function giftTrack(o,g){
       if (radius0) radius = radius0;
       grantStarterLoadout(); saveReady=true; saveDirty=true;
       if(directLife){close();beginOneLife(this.dataset.confirmed==='story',storyShow);return}
+    if(!routeChoice.hidden&&battleMenu.value==='ranked'){close();chooseRecordRun();saveGame();return}
       if(!routeChoice.hidden)battleBook().mode=modeIndex(+battleMenu.value);
       saveGame();close();storyShow();
     });
@@ -31781,7 +31010,7 @@ function giftTrack(o,g){
     if(pendingRebirth){
       heroPick(S.gen,S.cls||'wanderer',S.cls2);
       grantStarterLoadout();
-      S.prologueStage=recordRun()?0:1;if(recordRun())S.villageJournal.skipTraining=true;
+      S.prologueStage=battleGuide()?0:1;if(battleGuide())S.villageJournal.skipTraining=true;
       pendingRebirth=false; saveGame(); close();
       toast('Перерождение · '+clsTitle()+' · уровень 1','#ffd27b');
     }else if(voyageTeam&&convoy.resume()){close()}
@@ -31827,7 +31056,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.4.0';
+   var VERSION = '4.4.1';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -31844,8 +31073,9 @@ function giftTrack(o,g){
     toast('Атлас рядом со сбором добычи'+(KB.atlas?' · '+kbName(KB.atlas):''), '#ffdc91');
   });
   var LOG = [
+    ["4.4.1 · В бой","Глубины без поручений",["На Перевале и в других сюжетных местах снова есть враги и боссы. Стройка, караваны и мини-игры отключены.","В настройках инвентаря выбери «Блоки», чтобы изменить размер и текст отдельно для каждой части окна.","Кнопка «Разобрать рюкзак» показывает, что будет продано и сколько мест освободится. Монах может сначала заполнить Ци.","Обновлены скалы, кристаллы, деревья и поверхность земли."]],
 ["4.4.0 · Общая площадь","Встречи в Гавани Рассвета",["Зайди в «Гавань» у костра, выбери «Общая площадь» и подтверди вход через ВК. Для одиночного путешествия ничего включать не нужно.","Нажми на имя путника, чтобы предложить дружбу, сделку или дуэль до двух очков. Герой не рискует жизнью.","На рынке торгуют эскизами за монеты гавани. Боевые вещи и золото остаются у героя.","Мира передаёт дары павших путникам. Послание у могилы увидят другие только с твоего согласия и после проверки."]],
-["4.3.0 · Сердце Острова Заката","Гавань Рассвета",["У костра или в начале локации открой «Гавань». Собери три печати и забери у Миры карту усыпальницы.","В Зале павших оставь послание следующему герою в этом браузере. После мести слова сохраняются.","На Перевале следи за караваном и строй форпост. В верхней шахте страховочный трос спасёт даже в «Одной жизни».","Рейтинг доступен через шестерёнку. В редакторе раскладки можно выбрать, какие кнопки оставить на экране."]],
+["4.3.0 · Сердце Острова Заката","Гавань Рассвета",["У костра или в начале локации открой «Гавань». Собери три печати и забери у Миры карту усыпальницы.","В Зале павших оставь послание следующему герою в этом браузере. После мести слова сохраняются.","В верхней шахте страховочный трос спасёт даже в «Одной жизни».","Рейтинг доступен через шестерёнку. В редакторе раскладки можно выбрать, какие кнопки оставить на экране."]],
 ["4.2.0 · Дальние тропы","Новые маршруты в Глубинах",["Карта у цели показывает мосты, развилки, тайные тропы и следы охотников.","У бродячих отрядов нет хижин. Точки на карте отмечают их маршруты.","Новые пути появляются со второй глубины в походе за рекордом и с 25-й после сюжета. Уже открытая карта сохраняется до перехода."]],
 ["4.1.0 · На краю","Бой и исследование",["Уходи из оранжевой зоны в последний момент. Время замедлится, а следующая обычная атака станет сильнее.","Ударь в спину после промаха. У бойцов с третьей глубины бывает два замаха подряд.","У костра или у входа в шахту ищи «Над пропастью». Испытание откроет третий прыжок этому герою."]],
 ["4.0.1 · Живой мир","Исследование",["Стволы и кроны просвечивают, когда мешают обзору. Корни показывают, где нельзя пройти.","Новые дороги, переправы и дозоры в Глубинах. В «Сразу в бой» со второй глубины, в сюжете после 24-й. На уже начатой карте останутся прежние маршруты.","Огоньки у боковых троп ведут к находкам. Открой схему дорог через цель слева вверху."]],
@@ -33672,13 +32902,13 @@ const socialChat=(function(){
   autoEntryRow.classList.add('menuActions');
   autoEntryRow.appendChild(autoEntry);
   frag.appendChild(autoEntryRow);
-  if(!voyageTeam&&GAME_MODE==='deep'){
-    const gate=mk('button','btn sm','⛏ Над пропастью · шахта');
-    gate.id='mGallery';gate.type='button';
-    gate.style.cssText='width:100%;margin:4px 0 7px;min-height:37px;color:#ffdfaa';
-    gate.onclick=()=>{showMenu(false);enterGallery()};
-    frag.append(gate);
-  }
+
+
+
+
+
+
+
   take(autoEntryRow,'mHome');
   const noteButton=lookout.btn(autoEntryRow,'Сообщить',lookout.feedback,'btn sm');
   noteButton.id='watchReport';noteButton.title='Сообщить о проблеме';

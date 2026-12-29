@@ -68,7 +68,7 @@ window.makeExchange=function(A,O,C){
     if(blade)tag(b,'p',O.blades[blade-1]+' · '+(blade===24?'Усыпальница':'Коллекция клинков'));
     if(p.group)tag(b,'small','Отряд площади · '+p.group);
     const controls=tag(b,'div',null,'heartRow');
-    for(const [mode,label] of [['friend','Дружба'],['team','В отряд'],['duel','Дуэль']]){
+    for(const [mode,label] of [['friend','Дружба'],['team','В отряд']]){
       if(mode==='friend'&&C.account.friends.includes(p.id)){tag(b,'small','В друзьях');continue}
       action(controls,label,async()=>{await api('invite',{mode,to:p.id});d.close();C.say('Приглашение отправлено')})
     }
@@ -86,38 +86,21 @@ window.makeExchange=function(A,O,C){
       if(!C.net.people.length)tag(b,'p','На площади пока только ты. Для встречи открой игру в другом профиле на этом же сервере.');
       for(const p of C.net.people)btn(b,p.name+(C.account.friends.includes(p.id)?' · друг':'')+(p.group&&p.group===C.net.group?' · отряд':''),()=>inspect(p),'hEntry');
       tag(b,'small','Отряды на площади существуют до выхода. Для совместного боя служат отдельные комнаты.');
-      tag(b,'h3','Дуэли гавани');
-      for(let i=0;i<3;i++){const c=C.net.champions[i];tag(b,'p',(i+1)+' · '+(c?c.name+' · побед '+c.points:'Место свободно'))}
     };
     btn(d.foot,'Обновить',refresh);refresh()
   }
   let current='',dialog;
   function sync(net){
-    const v=net.invite,u=net.duel,hash=v?'i'+v.id:u?JSON.stringify(u):'';
+    const v=net.invite,hash=v?'i'+v.id:'';
     if(hash===current)return;
     current=hash;dialog?.close();
-    if(v){
-      const what={friend:'добавить друг друга в друзья',duel:'провести дуэль без потери жизни',team:'собрать отряд на площади'};
+    if(v&&['team','friend'].includes(v.mode)){
+      const what={friend:'добавить друг друга в друзья',team:'собрать отряд на площади'};
       const d=dialog=modal('Приглашение   /   30 секунд',v.name);
       tag(d.body,'p','Предлагает '+what[v.mode]+'.');
       for(const yes of [false,true])action(d.foot,yes?'Принять':'Отказаться',async()=>{
         const result=await api('reply',{id:v.id,yes});if(result?.bag)C.update(result);d.close()
       },yes?'heartGold':'');
-    }else if(u){
-      const d=dialog=modal('Дуэль   /   До двух очков',u.points+'  —  '+u.foe);
-      if(!u.live){tag(d.body,'h3',u.left?'Соперник ушёл':u.points===2?'Победа!':'Поражение. Попробуй другую тактику.');return}
-      d.querySelector('header button').hidden=true;d.oncancel=e=>e.preventDefault();
-      tag(d.body,'p','Удар прерывает финт. Финт обходит блок. Блок отражает удар. Ходы открываются одновременно.');
-      if(u.choice)tag(d.body,'p','Ждём хода соперника…');
-      else {
-        const row=tag(d.body,'div',null,'heartRow');
-        ['Удар','Блок','Финт'].forEach((label,i)=>action(row,label,async()=>{
-          for(const b of row.children)b.disabled=true;
-          try{await api('move',{id:u.id,round:u.turn,choice:i+1})}
-          catch(e){for(const b of row.children)b.disabled=false;throw e}
-        }))
-      }
-      action(d.foot,'Уступить',()=>api('yield',{id:u.id}))
     }
   }
   return {sync,inspect,market,crowd,reset}
