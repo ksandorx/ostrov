@@ -50,3 +50,8 @@
 #rankBox #rankCbox #rankTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #rankBox #rankCbox #rankTabs button{width:100%;margin:0}
 #rankBox #rankCbox .rank-foot{display:flex;justify-content:center;flex-wrap:wrap}
+#welcome #welcomeExtras{box-sizing:border-box;z-index:8;max-height:calc(100dvh - 90px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.seasonShare{margin-top:12px;padding-top:12px;border-top:1px solid #d59a504d;text-align:center;color:#ffdfad;font:14px/1.4 system-ui,sans-serif}
+.seasonShare p{margin:5px auto 10px;max-width:38ch;color:#efdfcc;font-size:13px;text-wrap:pretty}
+.seasonShare a{display:flex;justify-content:center;align-items:center;gap:8px;min-height:42px;border:1px solid #be884d;border-radius:10px;background:linear-gradient(#54311f,#361e14);color:#ffe0ad;text-decoration:none;font-weight:600;pointer-events:auto}
+.seasonShare a:hover,.seasonShare a:focus-visible{background:#693d23;color:white;border-color:#ffc587}

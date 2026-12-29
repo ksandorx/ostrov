@@ -1,19 +1,35 @@
 /* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
 /* Автоматизация и онлайн */
 
-/* A small, persistent companion to the FPS readout. */
+/* A passive counter so clicks and swipes still reach the game. */
 #ocCount {
-  pointer-events:auto; touch-action:manipulation; cursor:pointer; position:relative;
-  display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
-  min-width:40px; min-height:24px; padding:2px 9px; border-radius:14px;
-  color:#fff6db; font:700 13px/1.1 var(--font-data, sans-serif); font-variant-numeric:tabular-nums;
-  text-shadow:0 1px 3px #000; border:1px solid #e8cf9840; background:#140d0975; opacity:.82;
+  position:fixed; z-index:23; display:inline-flex; align-items:center; gap:.36em;
+  color:#fff6da; pointer-events:none!important; user-select:none;
+  font:700 13px/1.2 var(--font-data,sans-serif); font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 3px #100a03,0 0 2px #100a03;
 }
-#ocCount::before { content:""; width:6px; height:6px; border-radius:50%; background:#96ed8b; box-shadow:0 0 5px #93f87e91; }
-#ocCount.waiting::before { background:#dbbd91; box-shadow:none; }
-#ocCount:hover,#ocCount:focus-visible { opacity:1; background:#20160edb; border-color:#deb880; }
-@media (pointer:coarse) { #ocCount { min-height:30px; min-width:46px; } }
-
+#ocCount::before {content:"";width:.42em;height:.42em;border-radius:50%;background:#a6f7a3;box-shadow:0 0 3px #162615}
+#ocCount.waiting::before {background:#dac9ae}
+#ocCount[hidden],body.creating #ocCount,body:has(#welcome:not([hidden])) #ocCount,#onlineTuning[hidden] {display:none!important}
+#ocCount[data-place^="b"] {bottom:calc(var(--stat-height,34px) + 18px)}
+#ocCount[data-place^="t"] {top:calc(env(safe-area-inset-top,0px) + 66px)}
+#ocCount[data-place$="r"] {right:max(18px,calc(env(safe-area-inset-right,0px) + 12px))}
+#ocCount[data-place$="l"] {left:max(18px,calc(env(safe-area-inset-left,0px) + 12px))}
+#ocCount[data-place="br"] {right:calc(max(8px,env(safe-area-inset-right,0px)) + 53px)}
+#ocCount[data-place="tl"] {top:calc(env(safe-area-inset-top,0px) + 92px)}
+@media (pointer:coarse) and (orientation:portrait) {
+  #ocCount[data-place="br"] {bottom:calc(var(--stat-height,34px) + 76px);right:calc(var(--finger-right,12px) + 12px)}
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  #ocCount[data-place="br"] {bottom:calc(var(--stat-height,34px) + 76px);right:calc(var(--finger-right,12px) + 80px)}
+}
+#onlineTuning {display:grid;gap:6px;padding:8px 10px;border-left:2px solid #d89352;background:#ffffff06}
+#onlineTuning label,#onlineToggle {display:flex;align-items:center;gap:8px;margin:0}
+#onlineTuning input {flex:1;min-width:40px;width:68px;accent-color:#ffae63}
+#onlineTuning select {margin-left:auto;color:#ffe4bb;background:#21150e;border:1px solid #916332;padding:5px;border-radius:5px}
+#onlineTuning small {font-size:12px;line-height:1.35;color:#dbc3a5}
+#onlineTuning output {min-width:44px;text-align:right}
+#ocTabs .ocPin {margin-left:auto}
 /* Keep square slots and their existing drag/drop targets. */
 #charPanel .gearScore {
   pointer-events:none; position:absolute; bottom:0; left:0; right:0; padding:1px 0;

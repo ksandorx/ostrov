@@ -1,13 +1,13 @@
 <!doctype html>
-<!-- © Разработка игр CG · Остров Заката · 4.1.0 · vk.ru/craftgamescg · См. RIGHTS.txt -->
+<!-- © Разработка игр CG · Остров Заката · 4.3.0 · vk.ru/craftgamescg · См. RIGHTS.txt -->
 <html lang="ru"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: https://script.google.com https://script.googleusercontent.com https://ostrov-coop.onrender.com wss://ostrov-coop.onrender.com; media-src 'self' data: blob:; worker-src 'self' blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'"><script src="./s1/src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Остров Заката — 4.1.0 · Сезон 1 · На краю</title>
+<meta name="island-heart" content="solo"><link rel="icon" type="image/png" href="./s1/assets/items/crystal.png"><title>Остров Заката — 4.3.0 · Сезон 1 · Сердце Острова Заката</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="./s1/css/platform.css"><link rel="stylesheet" href="./s1/css/main.css?v=3.1.0">
+<link rel="stylesheet" href="./s1/css/platform.css"><link rel="stylesheet" href="./s1/css/main.css?v=4.3.0">
 <link rel="stylesheet" id="inventory-v260" href="./s1/css/inventory.css">
 
 <link rel="stylesheet" id="inventory-v263" href="./s1/css/slots.css">
-<link rel="stylesheet" id="inventory-presence-1256" href="./s1/css/auto.css">
+<link rel="stylesheet" id="inventory-presence-1256" href="./s1/css/auto.css?v=4.3.0">
 <div id="stage">
   <div id="edgeXP" role="group" aria-label="Показатели героя">
     <div id="vitals">
@@ -23,6 +23,7 @@
   <div id="hurt"></div>
 
   <div class="hud">
+    <span id="ocCount" class="waiting" aria-label="Игроки онлайн" hidden>–</span>
     <div class="top">
       <div class="title">
         <div class="locationLine">
@@ -46,7 +47,6 @@
         <canvas id="mini" width="4" height="4" hidden aria-hidden="true"></canvas>
         <div class="player"><button id="m-tog" type="button" aria-pressed="true" aria-label="Пауза музыки">&#10074;&#10074;</button><button id="m-next" type="button" aria-label="Следующий трек">&#9197;</button><button id="m-copy" type="button" aria-label="Скопировать данные игры" title="Скопировать данные игры">&#10064;</button><span class="trackline" id="trackName">♪ —</span></div>
         <div id="hudFps" class="stats" hidden>FPS <span id="s-fps">–</span></div>
-        <button id="ocCount" type="button" class="waiting" aria-label="Игроки онлайн" aria-haspopup="dialog" aria-controls="ocBox" hidden>–</button>
       </div>
     </div>
 
@@ -85,7 +85,7 @@
   <button class="btn" id="petRide" type="button" hidden></button>
   <section class="panel inv skp" id="petPanel" hidden aria-label="Питомцы">
     <header><h2>Питомцы</h2><span class="skmeta"><span id="petCount"></span></span><button class="x" type="button" data-close="1" aria-label="Закрыть">&#10005;</button></header>
-    <div class="pettabs"><button type="button" class="btn" data-ptab="0" id="ptab0">Коллекция</button><button type="button" class="btn" data-ptab="1" id="ptab1">🏆 Достижения</button></div>
+    <div class="pettabs"><button type="button" class="btn" data-ptab="0" id="ptab0">Коллекция</button><button type="button" class="btn" data-ptab="1" id="ptab1"><svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l-1 8q-5 9-10 0ZM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 16v5M7 21h10"/></svg> Достижения</button></div>
     <div class="petgrid" id="petColl"><div id="petTeam"></div><div class="petl" id="petList"></div><div class="petd" id="petDetail"></div></div>
     <div class="achl" id="achList" hidden></div>
   </section>
@@ -173,11 +173,16 @@
     <div><input id="lvInput" type="number" inputmode="numeric" min="1" max="100000" required step="1"><button type="submit" class="btn sm go" id="lvGo">Перейти</button></div>
   </form>
   <div id="menu" hidden><div class="cbox" id="menuBox"><h2>Меню</h2>
+<div class="seasonShare">
+  <strong>Понравился «Остров Заката»?</strong>
+  <p>Поддержи игру репостом «Одной жизни». Ищи в группе фразу «У босса остался 1% здоровья».</p>
+  <a href="https://vk.ru/craftgamescg" target="_blank" rel="noopener noreferrer">Открыть группу ВК <span aria-hidden="true">↗</span></a>
+</div>
     <label class="srow"><span>Музыка</span><input type="range" id="volM" min="0" max="100" value="60"><b id="volMv">60</b></label>
     <label class="srow"><span>Звуки</span><input type="range" id="volS" min="0" max="100" value="100"><b id="volSv">100</b></label>
     <label class="srow"><span>Окно оповещений</span><input type="checkbox" id="noticeWindowSetting"></label>
     <label class="srow loot-notice-setting"><span>Уведомления о подборе</span><input type="checkbox" id="lootNoticeSetting"></label>
-    <div class="crow" style="margin-bottom:8px"><button class="btn sm" type="button" id="mFull">⛶ На весь экран</button><button class="btn sm" type="button" id="mLay">🎛 Расположение окон</button><button class="btn sm go" type="button" id="mTut">📖 Первые шаги</button></div>
+    <div class="crow" style="margin-bottom:8px"><button class="btn sm" type="button" id="mFull">⛶ На весь экран</button><button class="btn sm" type="button" id="mLay"><svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v5m0 4v9M12 3v11m0 4v3M19 3v3m0 4v11M2 8h6v4H2zM9 14h6v4H9zM16 6h6v4h-6z"/></svg> Расположение окон</button><button class="btn sm go" type="button" id="mTut"><svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4q6-1 10 2 4-3 10-2v15q-6-1-10 2-4-3-10-2ZM12 6v15"/></svg> Первые шаги</button></div>
     <div class="crow"><button class="btn sm" type="button" id="mNext">Сменить трек</button><button class="btn sm warn" type="button" id="mNew">Новая игра</button></div>
     <div class="crow" style="margin-top:6px"><button class="btn sm warn" type="button" id="mWipe">Стереть всё сохранение</button></div>
     <div class="crow" style="margin-top:8px"><button class="btn sm go" type="button" id="mData">Статистика игры</button><button class="btn sm" type="button" id="mRules">Правила</button><button class="btn sm" type="button" id="mDepth">↩ Глубины и возврат</button><button class="btn sm go" type="button" id="mCampaign">Карта кампании</button></div>
@@ -197,7 +202,6 @@
     <div class="cstep" id="cStepT">Шаг 1 из 4</div>
     <div class="creatorName" data-st="1">
       <input type="text" id="cName" maxlength="16" placeholder="Ник героя" aria-label="Ник героя" aria-describedby="nickNote" autocomplete="off">
-      <button type="button" class="btn sm" id="cTest" aria-pressed="false" title="Заполнить ник и играть без рейтинга">Тест без рейтинга</button>
     </div>
     <div id="nickNote" data-st="1" role="status"></div>
     <div class="creatorModes" data-st="1">
@@ -209,7 +213,7 @@
     <div class="ccls" data-st="1" id="cCls"></div>
     <div id="cCls2" data-st="1"></div>
     <p class="cdesc" data-st="1" id="cDesc"></p>
-    <div class="cui" data-st="2" id="cDev"><span>Играю с:</span><button type="button" class="btn sm" data-dev="pc">🖥 Компьютера</button><button type="button" class="btn sm" data-dev="ph">📱 Смартфона</button></div>
+    <div class="cui" data-st="2" id="cDev"><span>Играю с:</span><button type="button" class="btn sm" data-dev="pc"><svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h20v13H2zM12 17v4M7 21h10"/></svg> Компьютера</button><button type="button" class="btn sm" data-dev="ph"><svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20H6zM11 18h2"/></svg> Смартфона</button></div>
     <div class="cui" data-st="2"><span>Интерфейс:</span><button type="button" class="btn sm" data-ui="85">Мелкий</button><button type="button" class="btn sm" data-ui="100">Обычный</button><button type="button" class="btn sm" data-ui="120">Крупный</button><button type="button" class="btn sm" id="cLay">Расставить вручную</button></div>
     <div class="cnav"><button type="button" class="btn" id="cBack">← Назад</button><button type="button" class="btn go big" id="cNext">Далее →</button><button type="button" class="btn go big" id="cGo" data-st="2">Начать приключение</button></div>
   </div>
@@ -232,7 +236,11 @@
         <label class="welcome-autofs"><input type="checkbox" id="wAutoFs"> Полный экран при старте</label>
         <button type="button" class="wlink" id="wNew" hidden>Начать заново</button>
         <button type="button" class="wlink wheart" id="wSupBtn">♥ Поддержать игру</button>
-        <p class="wshare">Получил игру? Очень прошу: скинь её друзьям! 🙏</p>
+        <div class="seasonShare">
+  <strong>Понравился «Остров Заката»?</strong>
+  <p>Поддержи игру репостом «Одной жизни». Ищи в группе фразу «У босса остался 1% здоровья».</p>
+  <a href="https://vk.ru/craftgamescg" target="_blank" rel="noopener noreferrer">Открыть группу ВК <span aria-hidden="true">↗</span></a>
+</div>
       </div>
     </div>
     <div class="wrules" id="wRulesBox" hidden>
@@ -245,11 +253,11 @@
         <h3>Управление (телефон)</h3>
         <p>Слева джойстик, справа камера. Тап по земле: идти, по гоблину: бить, по мешку: подобрать. Кнопка «Собрать» подбирает всё вокруг.</p>
         <h3>Вещи</h3>
-        <p>Редкость показывает цвет: белая, синяя, жёлтая и выше. Двойной клик по вещи надевает её. Стрелка ▲ означает, что вещь лучше надетой. Можно носить два кинжала или два меча (вторая рука), заточка усиливает вещь до +10, но с риском неудачи. Замочек 🔒 защищает вещь и навык от продажи и случайного снятия. Сундук хранит 300 вещей вне рюкзака. Фильтр «Подбор вещей» превращает ненужную редкость сразу в золото. С убитых врагов и сундуков выпадает золото — подбирай его; чем глубже, тем больше.</p>
+        <p>Редкость показывает цвет: белая, синяя, жёлтая и выше. Двойной клик по вещи надевает её. Стрелка ▲ означает, что вещь лучше надетой. Можно носить два кинжала или два меча (вторая рука), заточка усиливает вещь до +10, но с риском неудачи. Замочек <svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg> защищает вещь и навык от продажи и случайного снятия. Сундук хранит 300 вещей вне рюкзака. Фильтр «Подбор вещей» превращает ненужную редкость сразу в золото. С убитых врагов и сундуков выпадает золото — подбирай его; чем глубже, тем больше.</p>
         <h3>Навыки</h3>
         <p>Книги навыков падают из лагерей. Сначала открыты 3 ячейки; книгу новой ячейки можно получить с босса или из сундука. Изучи её, чтобы навсегда открыть следующий слот. Книги навыков учат и усиливают умения. Применяй навыки вручную.</p>
         <h3>Питомцы</h3>
-        <p>На некоторых глубинах бродит один зверёк. Подойди на 3 м и нажми «Приручить». Успех 100%. Выбери спутника в «Герой → Питомцы». Всего <b>10 питомцев</b>, у каждого своя роль и цвет: <b>💚 хилы</b> (Кролик, Черепаха, Пятнистый олень) лечат героя, <b>⚔ бойцы</b> (Волк, Лиса, Дракончик, Рысь) бьют врагов, <b>📦 грузчики</b> (Слизь, Сова, Енот) подбирают лут и открывают сундуки. В команде три окошка: Хил, Боец, Грузчик. Перетащи питомца в окошко его роли. Питомец растёт вместе с тобой до 100 уровня, а любого можно перекрасить в окне питомцев. С 100 уровня питомца можно оседлать (R): ты бежишь быстрее, а дракончик и сова ходят по воде.</p>
+        <p>На некоторых глубинах бродит один зверёк. Подойди на 3 м и нажми «Приручить». Успех 100%. Выбери спутника в «Герой → Питомцы». Всего <b>10 питомцев</b>, у каждого своя роль и цвет: <b><svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21C-8 7 8-2 12 7c5-9 20 1 0 14ZM12 10v6m-3-3h6"/></svg> хилы</b> (Кролик, Черепаха, Пятнистый олень) лечат героя, <b>⚔ бойцы</b> (Волк, Лиса, Дракончик, Рысь) бьют врагов, <b><svg class="ozMark" aria-hidden="true" focusable="false" width="1em" height="1em" style="display:inline-block;vertical-align:-.15em;pointer-events:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-5 10 5v10l-10 5-10-5ZM2 7l10 5 10-5M12 12v10M7 5l10 5"/></svg> грузчики</b> (Слизь, Сова, Енот) подбирают лут и открывают сундуки. В команде три окошка: Хил, Боец, Грузчик. Перетащи питомца в окошко его роли. Питомец растёт вместе с тобой до 100 уровня, а любого можно перекрасить в окне питомцев. С 100 уровня питомца можно оседлать (R): ты бежишь быстрее, а дракончик и сова ходят по воде.</p>
         <h3>Кровавые врата и арена</h3>
         <p>На некоторых картах открываются <b>Кровавые врата</b> (красная подпись). Подойди к ним: выбери <b>сложность от 1 до 10</b> и длину арены: 10, 30, 100 или 1000 волн. Волны идут без остановки, после каждой выпадает дождь сундуков, в конце бонус. Выйти можно в любой момент, добыча остаётся у тебя.</p>
         <h3>Драконы и рыцари-боссы</h3>
@@ -561,8 +569,8 @@ body #mobileAttack.riposteReady{box-shadow:0 0 0 2px #8dfbd8,0 0 16px #71eab7!im
 #dataBox button{min-height:40px}
 
 </style>
-<link rel="stylesheet" href="./s1/css/world.css"><link rel="stylesheet" href="./s1/css/season.css?v=3.1.0-story2">
-<link rel="stylesheet" href="./s1/css/mobile.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/team.css?v=3.1.0"><script src="./s1/src/field-notes.js?v=4.1.0"></script><link rel="stylesheet" href="./s1/css/creation.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/risk.css?v=3.1.0"><script src="./s1/src/pinions.js?v=3.1.0"></script><script src="./s1/game.js?v=4.1.0"></script>
+<link rel="stylesheet" href="./s1/css/world.css?v=4.3.0"><link rel="stylesheet" href="./s1/css/season.css?v=4.3.0">
+<link rel="stylesheet" href="./s1/css/mobile.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/team.css?v=3.1.0"><script src="./s1/src/field-notes.js?v=4.3.0"></script><link rel="stylesheet" href="./s1/css/creation.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/risk.css?v=3.1.0"><script src="./s1/src/pinions.js?v=3.1.0"></script><link rel="stylesheet" href="./s1/css/heart.css?v=430"><link rel="stylesheet" href="./s1/css/pass.css?v=430"><script src="./s1/src/inscription.js?v=430"></script><script src="./s1/src/reminiscence.js?v=430"></script><script src="./s1/src/outfits.js?v=430"></script><script src="./s1/src/exchange.js?v=430"></script><script src="./s1/src/cove.js?v=430"></script><script src="./s1/src/waterfront.js?v=430"></script><script src="./s1/src/passage.js?v=430"></script><script src="./s1/src/heart.js?v=430"></script><script src="./s1/game.js?v=4.3.0"></script>
 </body>
 </html>
 

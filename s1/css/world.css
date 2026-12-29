@@ -1,5 +1,5 @@
 /* © Разработка игр CG · Остров Заката · 3.0.9 · vk.ru/craftgamescg · См. RIGHTS.txt */
-#ocCount,#wSupBtn,#mSupBtn,#b-rank,#hudQuick-rank,#mRank,#wRank,#letterDrop,#readLetter{display:none!important}
+#wSupBtn,#mSupBtn,#b-rank,#wRank,#letterDrop,#readLetter{display:none!important}
 #tideMap svg{width:21px;height:21px;display:block;margin:auto}
 #floaters .tidePin{pointer-events:auto!important;cursor:pointer;background:#201910df;color:#ffe1a0;box-shadow:0 2px 6px #0005;border:1px solid #b88a4c90;border-radius:12px;padding:4px 8px;font:bold 12px/1.2 'Trebuchet MS',sans-serif}
 #tidePanel,#tidePanel *{box-sizing:border-box}

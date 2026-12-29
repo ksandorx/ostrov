@@ -1,0 +1,74 @@
+.heartPane{box-sizing:border-box;width:min(528px,96vw);max-width:96vw;max-height:92dvh;border:1px solid #cb9449;color:#f8eaca;border-radius:17px;padding:0;background:linear-gradient(144deg,#302125,#1a1718 70%);font:16px/1.48 var(--font-body,sans-serif);box-shadow:0 12px 64px #090305b0;overflow:auto;overscroll-behavior:contain}
+.heartPane::backdrop{background:#090610ac}
+.heartPane header,.heartPane footer,.heartRow,.heartCheck{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.heartPane header{padding:18px 22px 10px;justify-content:space-between;flex-wrap:nowrap}
+.heartPane header small{letter-spacing:.13em;text-transform:uppercase;color:#efb16e;font-weight:700;font-size:12px}
+.heartPane h2{font:700 clamp(22px,4vw,31px)/1.2 Georgia,serif;margin:3px 0}
+.heartPane section{padding:0 22px 12px}
+.heartPane footer{padding:10px 22px 16px;justify-content:flex-end}
+.heartPane p,.heartPane blockquote{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.heartPane blockquote{border-left:2px solid #d39254;background:#e29d530b;padding:12px;font:18px/1.45 Georgia,serif}
+.heartPane button,.heartBtn,.sunsetHall .heartQuill{font:600 14px/1.25 var(--font-body,sans-serif);border-radius:8px;border:1px solid #986738;background:#39261ed9;color:#ffe1ae;cursor:pointer;min-height:40px;padding:8px 13px;touch-action:manipulation}
+.heartPane button:disabled{opacity:.52;cursor:default}
+.heartPane button:hover:not(:disabled),.heartBtn:hover{border-color:#ffcf80;background:#68381e}
+.heartPane button.heartGold,.heartGold.heartBtn{background:linear-gradient(#ffce82,#ee9050);color:#281810}
+.heartPane button.heartGold:hover:not(:disabled){background:#ffdf91}
+.heartPane .heartX{border-radius:50%;font:24px/1 sans-serif;width:40px;height:40px;padding:0;flex-shrink:0}
+.heartPane textarea,.heartPane input:not([type=checkbox]),.heartPane select{box-sizing:border-box;padding:10px 12px;width:100%;border-radius:8px;background:#100e10;color:#fff4db;font:16px/1.45 var(--font-body,sans-serif);border:1px solid #9a6d48;user-select:text;touch-action:auto}
+.heartPane textarea{resize:vertical;display:block;min-height:104px}
+.heartPane .heartCount{display:block;color:#ebc795;text-align:right;margin:4px 0 10px}
+.heartPane .heartCheck{margin-top:14px;cursor:pointer;flex-wrap:nowrap}
+.heartPane input[type=checkbox]{accent-color:#e6954a;min-width:19px;height:19px}
+.heartPane small{font-size:13px;color:#c9b297}
+.heartPane .heartIssue{color:#ffac8b;font-size:14px}
+.sunsetHall footer[hidden],.heartBtn[hidden]{display:none!important}
+.sunsetHall .hLast,.sunsetHall .hDraft{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:space-between;font-size:14px;padding:10px 0}
+.sunsetHall .hLast small,.sunsetHall .hDraft span{color:#eed0aa;line-height:1.35}
+.sunsetHall .hLast strong{color:#ffd79c}
+.sunsetHall:has(.hLast) .hallList{max-height:64px}
+.sunsetHall:has(.hLast) .hallList button{min-height:44px}
+.hSea{height:142px;overflow:hidden;border-radius:10px;display:grid;place-items:end center;background:radial-gradient(ellipse at 50% 52%,#ffa54d80,transparent 50%),linear-gradient(#1b1730,#723a49 30%,#ffb266 51%,#653d47 52%,#192e42 68%,#101927)}
+.hSea i{width:24px;height:29px;display:block;background:radial-gradient(ellipse at 50% 68%,#fffeca,#ffc048 44%,#d05a27);border-radius:8px 8px 5px 5px;border-bottom:3px solid #612d15;box-shadow:0 0 34px 14px #ff9a3773,0 30px 9px -5px #ffb64f96;animation:lanternDrift 9s ease-out both}
+@keyframes lanternDrift{0%{transform:translate(-47px,-12px)}60%{transform:translate(25px,-56px) scale(.5)}100%{transform:translate(7px,-95px) scale(.18)}}
+@media(prefers-reduced-motion:reduce){.hSea i{animation:none;transform:translateY(-32px)}}
+.hStone,.hBoss{position:fixed;z-index:3400;box-shadow:0 2px 6px #0007}
+.hStone{transform:translate(-50%,-100%);background:#10232df5;color:#b1f1f3;border-color:#76aaaf;white-space:nowrap;font-size:13px;min-height:33px;padding:5px 10px}
+.hBoss{left:50%;bottom:23%;transform:translateX(-50%);white-space:nowrap}
+.heartPane .hEntry{display:grid;gap:8px;margin:9px 0;padding:12px;border:1px solid #79502e;border-radius:10px;background:#1a1412}
+.hPractice{padding:22px 10px;margin:14px 0;color:#a6e2eb;border-block:1px solid #90795a;font:700 19px/1.35 Georgia,serif;text-align:center}
+.heartFact{color:#ffcd83}
+.sunsetHall footer small:has(.heartQuill){display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:60%}
+.sunsetHall .heartQuill{min-height:35px;font-size:13px}
+.heartExcerpt{font:italic 14px/1.3 Georgia,serif;margin:5px auto;max-height:3.9em;overflow:hidden;overflow-wrap:anywhere}
+@media(max-width:600px),(max-height:510px){.heartPane header,.heartPane footer,.heartPane section{padding-left:14px;padding-right:14px}.heartPane header{padding-top:10px}.heartPane p{font-size:14px}.heartPane footer{padding-top:2px}.sunsetHall footer small:has(.heartQuill){display:block;font-size:0}.heartExcerpt{max-height:2.6em}}
+.hFigure{width:100%;height:clamp(240px,49vh,430px);touch-action:none;cursor:grab;border-radius:12px;background:radial-gradient(ellipse at 50% 40%,#695641,#2c201d 58%,#120d0b);display:block}
+.hFigure.hSpirit{background:radial-gradient(ellipse,#487370,#122326 64%,#101417);height:194px;filter:saturate(.64)}
+.heartPane.hAtelier{width:min(94vw,812px)}
+.hStudio{display:grid;grid-template-columns:42% 1fr;gap:14px}
+.hStudio label,.hStudio .heartRow{margin:6px 0}
+.heartPane select,.heartPane input[type=number]{background:#1b100d;color:#ffe9ca;border:1px solid #986738;padding:7px;border-radius:7px;width:100%;min-height:36px;font:inherit}
+.heartPane button.hPaint{border-radius:100%;min-height:25px;padding:0;width:25px;height:25px;border:2px solid #201719}
+.heartPane button.hPaint[aria-pressed=true]{outline:1px solid white}
+@media(max-width:670px){.hStudio{display:block}.hFigure{height:225px}.heartPane.hAtelier section{padding:0 12px}.hStudio .heartRow{gap:4px}}
+#havenDoor{position:fixed;right:11px;top:calc(68px + env(safe-area-inset-top));z-index:24;min-height:33px;padding:6px 12px;color:#ffdd97;box-shadow:0 3px 14px #0005}
+.heartPane.hHaven{display:flex;flex-direction:column;position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;padding:0;border:0;border-radius:0;margin:0;overflow:hidden;background:#1f1611}
+.hHaven:not([open]){display:none!important}
+.hHaven header{padding:9px 16px}.hHaven header h2{font-size:23px}
+.hHaven section{flex:1;min-height:0;position:relative;padding:0;overflow:hidden}
+.hHaven footer{justify-content:center;padding:10px;background:linear-gradient(#35251b,#211710)}
+.hHarborCanvas,.hLabels{position:absolute;inset:0;display:block;touch-action:none;width:100%;height:100%}
+.hLabels{pointer-events:none}
+.hHaven button.hPin{pointer-events:auto;position:absolute;transform:translate(-50%,-100%);background:#20150edb;color:#ffe0a2;white-space:nowrap;min-height:29px;font-size:13px;border:1px solid #e8ad66aa;box-shadow:0 2px 6px #0006;padding:5px 9px;border-radius:6px}
+.hHaven button.hVisitor{border-color:#a6e0d1;color:#c5f3e8}
+.hNote,.hPosition{position:absolute;z-index:2;padding:6px 12px;background:#1e110ed9;color:#ffe6bb;font-size:14px;line-height:1.35;pointer-events:none;border-radius:8px}
+.hNote{bottom:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
+.hPosition{top:9px;left:10px;font-variant-numeric:tabular-nums;white-space:pre}
+.hDirectory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.hDirectory button{text-align:left}.hDirectory small{display:block;color:#ccb297;font-weight:400;margin:4px 0}
+.heartPane input[type=number]{display:block;width:94px}
+.hMap{border:3px double #88502d;margin:8px 0;background:linear-gradient(152deg,#dfad6e,#ebcd94,#dbad72);color:#4b2516;padding:14px;border-radius:6px}
+.hMap strong{font:700 19px Georgia,serif}.hMap canvas{display:block;width:100%;background:#e1bd80;margin:8px 0}
+.heartPane.hCrypt{width:min(94vw,880px)}
+.hRoom{width:100%;height:clamp(210px,46vh,470px);display:block;border-radius:10px;background:#121526;touch-action:none}
+@media(max-width:680px),(max-height:520px){.hHaven header{padding:4px 10px}.hHaven header h2{font-size:18px}.hHaven button.hPin{padding:4px 6px;font-size:12px}.hHaven footer{display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:4px}.hHaven footer button{font-size:13px;padding:6px 3px;min-height:35px}.hHaven header small{font-size:10px}}
+@media(max-width:680px) and (min-height:521px){.hHaven footer button:nth-child(3):last-child{grid-column:1/-1}}
+@media(max-height:520px){.hHaven footer{display:flex;flex-wrap:nowrap}.hHaven header small{display:none}.hHaven footer button{flex:1}.hHaven .hNote{bottom:2px;font-size:12px}}

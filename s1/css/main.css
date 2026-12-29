@@ -1196,8 +1196,6 @@ img.skillArt{display:block;width:100%;height:100%;object-fit:contain;pointer-eve
 #create svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #create .creatorName{display:flex;align-items:stretch;gap:6px;min-width:0}
 #create .creatorName #cName{flex:1;min-width:0}
-#create #cTest{flex:none;padding:6px 10px;font-size:13px;border-radius:10px}
-#create #cTest[aria-pressed=true]{background:#684225;color:#ffe1a6;border-color:#dfa254}
 #create #nickNote{margin:0;font-size:12.5px;line-height:1.35;color:#ffd58a}
 #create .creatorModes{display:flex;border-bottom:1px solid #67442d;margin-bottom:4px;gap:4px}
 #create .creatorModes button{background:none;color:#dac2ab;flex:1;cursor:pointer;padding:9px 0;font:600 14px var(--font-body);border:0;border-bottom:2px solid transparent}
