@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.5 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.6 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 // Decorative inline icons share the label's colour and scale with the interface.
 const islandSigils=(()=>{
@@ -1851,6 +1851,7 @@ function pressureTick(g,dt,dist,safe){
     return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
   }
   function roadDist(x, z) {
+    if(P.plaza&&x*x+(z+.8)*(z+.8)<4.4*4.4)return 0;
     if(P.trail?.dist){
       if(Math.abs(x)>HALF||Math.abs(z)>HALF)return 20;
       return P.trail.dist[Math.round(2*(z+HALF))*P.trail.size+Math.round(2*(x+HALF))];
@@ -1863,12 +1864,13 @@ function pressureTick(g,dt,dist,safe){
   function nearAnyCamp(x, z, d) { for (var i = 0; i < P.sites.length; i++) if (Math.hypot(P.sites[i].x - x, P.sites[i].z - z) < d) return true; return false; }
   function reserveFree(x, z, gap, roadW) {
     if (Math.hypot(x - P.hub.x, z - P.hub.z) < 9) return false;
-    if(P.trail&&(roadDist(x,z)<2.55||(P.trail.place&&Math.hypot(x-P.trail.place.x,z-P.trail.place.z)<7)||
+    if(P.trail&&((P.trail.place&&Math.hypot(x-P.trail.place.x,z-P.trail.place.z)<7)||
       P.trail.sides.some(a=>Math.hypot(a.x-x,a.z-z)<3.6)))return false;
     if (P.mine && Math.hypot(x - P.mine.x, z - P.mine.z) < 8.5) return false;
     if (P.portal && Math.hypot(x - P.portal.x, z - P.portal.z) < 7.5) return false;
     if (P.altar && Math.hypot(x - P.altar.x, z - P.altar.z) < 10.5) return false;
-    if (nearAnyCamp(x, z, 6.8) || nearDock(x, z) || roadDist(x, z) < roadW) return false;
+    const open=P.trail||P.sculpt;
+    if (nearAnyCamp(x, z, open?8.2:6.8) || nearDock(x, z) || roadDist(x, z) < (open?Math.max(6,roadW||0):roadW)) return false;
     var gx = Math.floor(x / 4), gz = Math.floor(z / 4), dx, dz, cell, k;
     for (dx = -1; dx <= 1; dx++) for (dz = -1; dz <= 1; dz++) {
       cell = pgrid[(gx + dx) + ',' + (gz + dz)];
@@ -2835,7 +2837,7 @@ function livingStudio(){
      }
      const mesh=add(g,mat,parent,!kind.startsWith('leaf')&&kind!=='glow');
      if(parent===root&&!decks)tileWorldMesh(mesh);
-     if(decorating){
+     if(decorating||spans.length){
        mesh.userData.gk='prop';
        mesh.visible=GFX.props;
      }else if(!decks&&kind.startsWith('leaf')&&!spans.length){
@@ -3073,6 +3075,7 @@ function livingStudio(){
  function tick(dt,cam,hero,extras=[]){
    clock.value=performance.now()*.001;
    for(const lamp of lights)lamp.material.opacity=.63+.046*sin(clock.value*8+lamp.position.z);
+   if(!GFX.props){lastEye=null;return}
    if(!grove.length||!hero)return;
    const eye=cam.position;
    const cut=!lastEye||Math.hypot(lastEye.x-eye.x,lastEye.z-eye.z,lastEye.y-eye.y)>1.24;
@@ -3243,11 +3246,11 @@ function livingStudio(){
  const post=0x9b8270, deep=0x776156, iron=0x514138;
  for(let j=0;j<28;j++){
    const z=(j-13.5)*.454;
-   slab('oak',f(-.044,.044),1.378+f(-.012,.012),z,f(3.55,3.8),.19,.44,bias(0xaeacb2,f(.76,1.16)),[0,f(-.006,.006),f(-.008,.008)]);
+   slab('oak',f(-.044,.044),1.378+f(-.012,.012),z,2*BRIDGE_HALF+f(.15,.4),.19,.44,bias(0xaeacb2,f(.76,1.16)),[0,f(-.003,.003),f(-.002,.002)]);
    for(const s of both){
-     const x=1.36*s;
+     const x=(BRIDGE_HALF-.34)*s;
      rod('bronze',V(x,1.466,z),V(x,1.502,z),.039,iron,1,6);
-     if(R()<.25)slab('oak',s*1.52,1.483,z+.06,.52,.008,.015,0x423221);
+     if(R()<.25)slab('oak',s*(BRIDGE_HALF-.18),1.483,z+.06,.52,.008,.015,0x423221);
    }
  }
  const halo=document.createElement('canvas');halo.width=halo.height=128;
@@ -3270,7 +3273,7 @@ function livingStudio(){
    orb.position.set(x,y+.37,z);orb.scale.setScalar(2.42);parent.add(orb);lights.push(orb);
  }
  for(const s of both){
-   const x=s*1.7;
+   const x=s*BRIDGE_HALF;
    slab('oak',x*.82,1.1,0,12.85,.42,.3,deep,[0,pi/2,0]);
    for(let j=-2;j<=2;j++){
      const z=j*2.965, top=abs(j)===2?3.02:2.61;
@@ -3284,7 +3287,7 @@ function livingStudio(){
        for(let k=0;k<10;k++)rod('rope',pt(k),pt(k+1),.049,0xe9ceac,1,6);
      }
      if(j!==0)rod('oak',V(x,.16,z),V(x*.84,1.12,z-Math.sign(j)*1.12),.113,deep,1,5);
-     if(abs(j)<2)slab('oak',0,1,z,3.63,.19,.28,post);
+     if(abs(j)<2&&s>0)slab('oak',0,1,z,2*BRIDGE_HALF+.23,.19,.28,post);
    }
    for(let i=0;i<42;i++){
      const z=f(-6,6),u=x+f(-.15,.12);stamp('moss',pebble,u,1.452,z,.079,.031,f(.05,.16),0x6d853d,[0,R()*.3,0]);
@@ -3293,15 +3296,15 @@ function livingStudio(){
 
    flush(parent);decks=false;
    for(const s of both)for(let i=-16;i<=16;i++){
-     if(abs(i)<3)continue;
+     if(abs(i)*.89<BRIDGE_HALF+1.6)continue;
      const x=i*.89,z=s*f(5.35,6.42),a=p.at(b.u+x*p.flip,z);
      const y=land(a.x,a.z);
-     if(roadDist(a.x,a.z)<2.05)continue;
+     if(roadDist(a.x,a.z)<6)continue;
      rock(a.x,Math.min(p.height-.52,y+.45),a.z,f(.67,1.46),f(.74,1.25),f(.7,1.55),lush);
      if(lush&&y>level.liqLevel+.07)clump(1,a.x,y-.1,a.z,1.36,f(1.05,1.78));
    }
    const a=p.at(b.u-9.46*p.flip,-6.8);
-   if(roadDist(a.x,a.z)>3)arch(a.x,a.z,p.height-.72,2.5,parent.rotation.y+.37);
+   if(roadDist(a.x,a.z)>6)arch(a.x,a.z,p.height-.72,2.5,parent.rotation.y+.37);
  }
  // The original tent's collision circle remains in use in each layout.
  function camp(g,c){
@@ -3357,13 +3360,14 @@ function livingStudio(){
  function outskirts(c,style){
    const rnd=mulberry(4337+level.depth*223+c.idx*19),yaw=rnd()*TAU;
    const stone=trail.rare||trail.k===4||style===1||style===4;
-   const axes=[0,1,2,3,4,5,6,7,8,9,10,11];
-   const num=stone?7:style===0?6:3;
+   // Leave two open flanks for dodging and circling a group of enemies.
+   const axes=[0,6,1,7,11,5];
+   const num=stone?4:3;
    let built=0;
    for(const i of axes){
-     const a=yaw+i*pi/6,r=5.1+rnd()*.63;
+     const a=yaw+i*pi/6,r=7.6+rnd()*.63;
      const x=c.x+sin(a)*r,z=c.z+cos(a)*r,y=land(x,z);
-     if(roadDist(x,z)<3.05||obsBlocked(x,z,1.34)||abs(y-c.y)>.54||rendNear(x,z)||rnd()<.17)continue;
+     if(roadDist(x,z)<5.8||obsBlocked(x,z,1.34)||abs(y-c.y)>.54||rendNear(x,z)||rnd()<.17)continue;
      const height=.9+rnd()*1.08;
      const wall=(u,v,w,h,d,color,dy,rz=0)=>slab('oak',x+u*cos(a)+v*sin(a),y+dy,z+v*cos(a)-u*sin(a),w,h,d,color,[0,a,rz]);
      if(stone){
@@ -3501,6 +3505,24 @@ function livingStudio(){
  function finish(){
    if(!terrain)return;
    const paths=level.roads||[],pass=trail?.channel;
+   if(level.plaza){
+     // Concentric stone courses, batched with the existing village stonework.
+     const y=land(0,-.8);
+     for(let row=0;row<5;row++){
+       const n=16+row*6,inner=1.14+row*.56;
+       const block=box.clone(),pos=block.attributes.position;
+       for(let i=0;i<pos.count;i++){
+         const angle=pos.getX(i)*(TAU/n-.012),r=inner+(pos.getZ(i)+.5)*.535;
+         pos.setXYZ(i,sin(angle)*r,pos.getY(i)*.12,cos(angle)*r);
+       }
+       block.computeVertexNormals();
+       for(let i=0;i<n;i++){
+         const accent=row===4&&i%5===0,angle=(i+row%2*.5)*TAU/n;
+         stamp('stone',block,0,y-.037,-.8,1,1,1,bias(accent?0xffbe66:row%2?0xa69783:0xcdbaa0,f(.81,1.08)),[0,angle,0],[.52,.46,R(),R()]);
+       }
+       block.dispose();
+     }
+   }
    if(!level.castle){
      if(cave&&!level.world)caveShelf();
      const n=low?280:mobile?590:1140;
@@ -3522,6 +3544,7 @@ function livingStudio(){
          const x=a.x+dx*i/len,z=a.z+dz*i/len;
          if(pass&&abs(z*trail.co-x*trail.si)<6.6)continue;
          const s=side()*f(1.9,3.1),u=x+dz/len*s,v=z-dx/len*s,h=land(u,v);
+         if((level.plaza||pass)&&roadDist(u,v)===0)continue;
          if(lush&&h>=level.liqLevel+.13&&slopeAt(u,v)<1)
            clump(0,u,h-.06,v,f(.72,1.26),f(.42,.93),angle+R());
          if(R()<.51)stamp('stone',pebble,u,h,v,f(.09,.39),f(.095,.26),.23,0xa69e90,[.1,angle,.17]);
@@ -3750,7 +3773,8 @@ function livingStudio(){
       const d=(x-a.x-t*dx)**2+(z-a.z-t*dz)**2;
       if(d<best*best){best=Math.sqrt(d);target=lerp(a.y,b.y,t)}
     }
-    return Number.isFinite(target)?lerp(target+.08*(noise-.5),y,sstep(1.65,7.9,best)):y;
+    y=lerp(Math.min(y,6.1),y,sstep(.8,1,e));
+    return Number.isFinite(target)?lerp(target+.08*(noise-.5),y,sstep(4.5,8,best)):y;
   }
   function chooseSites(n) {
     var b = P.b, i, t, x, z, h, best;
@@ -6170,21 +6194,23 @@ function livingStudio(){
         P.landing=coastalLanding(P.dock,Array.from({length:14},()=>rand()-.5));
       }
     } else {
-      /* пещерный лагерь: три стоячих камня, фонари и ящики */
+      /* На глубинах оставляем свободным выход от костра. */
       var wmat = new THREE.MeshStandardMaterial({ map:surfaceMap('stone'),color: new THREE.Color(P.b.pal.rock).multiplyScalar(1.15), roughness: 1, flatShading: true }); track(wmat);
       for (var si = 0; si < 4; si++) {
-        var sa = si / 4 * 6.283 + 0.6, sx = FIRE.x + Math.cos(sa) * 4.6, sz = FIRE.z + Math.sin(sa) * 4.6;
+        if(P.trail&&si%2)continue;
+        var sa = si / 4 * 6.283 + 0.6, sr=P.trail?6.6:4.6, sx = FIRE.x + Math.cos(sa) * sr, sz = FIRE.z + Math.sin(sa) * sr;
+        if(P.trail&&roadDist(sx,sz)<4.5)continue;
         var stn = new THREE.Mesh(shapeScenery(new THREE.CylinderGeometry(.31,.66,2.8+(si%2)*.8,7,3),'organic'), wmat); stn.position.set(sx, H(sx, sz) + 1.2, sz); stn.rotation.set(0.06 * si, sa, 0.08); stn.castShadow = true; W(stn); addObs(sx, sz, 0.7);
         if (si % 2 === 0) {
           var lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: P.b.envA.light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 }));
           lamp.scale.set(2.2, 2.2, 1); lamp.position.set(sx, H(sx, sz) + 3.1, sz); W(lamp); hubLamps.push(lamp);
         }
       }
-      for (var cr = 0; cr < 3; cr++) {
+      if(!P.trail)for (var cr = 0; cr < 3; cr++) {
         var cx2 = FIRE.x + 2.2 + cr * 0.6, cz2 = FIRE.z - 2.4 + (cr % 2) * 0.4, cb = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), timberMat);
         cb.position.set(cx2, H(cx2, cz2) + 0.3 + (cr === 2 ? 0.6 : 0), cz2); cb.rotation.y = cr; cb.castShadow = true; W(cb);
       }
-      addObs(FIRE.x + 2.5, FIRE.z - 2.2, 1.0);
+      if(!P.trail)addObs(FIRE.x + 2.5, FIRE.z - 2.2, 1.0);
     }
     if (!battlesOnly() && P.b.kind === 'island' && P.depth === 1 && S.prologueStage >= 1) buildPrologueVillage();
   }
@@ -7798,65 +7824,37 @@ function livingStudio(){
 // Season geometry is a pure function of depth, including the similarity check.
 // No dependence on FPS, viewport, character, or which portals were visited.
 function wildLayout(d,k,rare){
-  const themes=['Теснина','Развилка','Переправа','Долина ветров','Кольцо руин','Лабиринт','Три заставы','Разлом','Затерянная цитадель'];
+  const themes=['Нагорье','Развилка','Переправа','Долина ветров','Кольцо руин','Каменные поля','Три заставы','Разлом','Затерянная цитадель'];
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   function draft(id,attempt){
     const roll=mulberry(0x161b42^Math.imul(id,92821)^Math.imul(attempt,67453));
     const between=(a,b)=>a+(b-a)*roll(),pick=n=>Math.floor(roll()*n);
-    const channel=k===2||k===7,maze=k===5;
+    const channel=k===2||k===7;
     const half=[32,45,48,65,46,53,39,55,59][k]+pick([9,15,16,14,16,12,16,16,13][k]);
     const angle=roll()*Math.PI*2,co=Math.cos(angle),si=Math.sin(angle),flip=roll()<.5?-1:1;
     const at=(u,v)=>({x:flip*u*co-v*si,z:flip*u*si+v*co});
     const along=p=>p.z*co-p.x*si,across=p=>flip*(p.x*co+p.z*si);
     const base=at(0,half*between(.56,.71)),mine=at(-12,along(base)+2),portal=at(10,along(base)+1);
     const end=at(half*between(-.45,.45),-half*between(.53,.73));
-    const sites=[],edges=[],crossings=[],tunnels=[];
+    const sites=[],edges=[],crossings=[];
     const fits=(p,r)=>Math.max(Math.abs(p.x),Math.abs(p.z))<half-6&&gap(base,p)>19&&
       [end,mine,portal,...sites].every(other=>gap(p,other)>r);
     const count=k===0?2+pick(2):k===6?3+pick(2):2+pick(5);
-    // Pick distinct clearings, then choose a route between them. The maze is
-    // carved on a jittered spanning tree; unused leaves are real dead ends.
-    if(maze){
-      const size=4+pick(2),grid=[],cell=half*1.28/(size-1);
-      const turn=p=>at(p[0],p[1]);
-      for(let j=0;j<size;j++)for(let i=0;i<size;i++){
-        const a=turn([(i-(size-1)/2+between(-.09,.09))*cell,(j-(size-1)/2+between(-.09,.09))*cell]);
-        grid.push(a);
+    // Scattered clearings, connected directly instead of through dead ends.
+    const want=channel||k===5?Math.max(3,count):count;
+    const spread=k===0?.73:.83;
+    for(let i=0;i<320&&sites.length<want;i++){
+      let u=between(-spread,spread)*half,v=between(-.77,.68)*half;
+      if(channel){
+        const sign=sites.length===0?1:sites.length===1?-1:roll()<.5?-1:1;
+        v=sign*between(14,.79*half);
       }
-      const closest=a=>grid.reduce((m,p)=>gap(a,p)<gap(a,m)?p:m);
-      const origin=closest(base),last=closest(end);
-      const stack=[grid.indexOf(origin)],seen=new Set(stack);
-      while(stack.length){
-        const i=stack.at(-1),options=[i-size,i+size];
-        if(i%size)options.push(i-1);
-        if(i%size<size-1)options.push(i+1);
-        const open=options.filter(j=>grid[j]&&!seen.has(j));
-        if(!open.length){stack.pop();continue}
-        const j=open[pick(open.length)];
-        tunnels.push([grid[i],grid[j]]);seen.add(j);stack.push(j);
+      if(k===4||rare){
+        const a=between(0,2*Math.PI),r=between(.34,.8)*half;
+        u=r*Math.cos(a);v=r*Math.sin(a);
       }
-      tunnels.push([base,origin],[end,last]);
-      const pool=grid.slice();
-      while(pool.length&&sites.length<Math.max(3,count)){
-        const v=pool.splice(pick(pool.length),1)[0];
-        if(fits(v,12))sites.push(v);
-      }
-    }else{
-      const want=channel?Math.max(3,count):count;
-      const narrow=k===0?.58:.83;
-      for(let i=0;i<320&&sites.length<want;i++){
-        let u=between(-narrow,narrow)*half,v=between(-.77,.68)*half;
-        if(channel){
-          const sign=sites.length===0?1:sites.length===1?-1:roll()<.5?-1:1;
-          v=sign*between(14,.79*half);
-        }
-        if(k===4||rare){
-          const a=between(0,2*Math.PI),r=between(.34,.8)*half;
-          u=r*Math.cos(a);v=r*Math.sin(a);
-        }
-        const pt=at(u,v);
-        if(fits(pt,i>160?11.8:Math.max(13,half*.32)))sites.push(pt);
-      }
+      const pt=at(u,v);
+      if(fits(pt,i>160?11.8:Math.max(13,half*.32)))sites.push(pt);
     }
     if(sites.length<2||channel&&!sites.some(v=>along(v)<0))return null;
     sites.sort((a,b)=>gap(base,a)-gap(base,b));
@@ -7890,15 +7888,15 @@ function wildLayout(d,k,rare){
         crossings.push({u,i,t});
         link(i,t);
       }
-    }else if(!maze)connect(ids);
+    }else connect(ids);
     const roam=!rare&&id>3&&roll()<.145;
     // Sorted inter-site distances survive mirroring, rotation and camp renumbering.
     const metric=[];
     for(const i of ids)for(const j of ids)if(i<j)metric.push(gap(nodes[i],nodes[j])/half);
     metric.sort((a,b)=>a-b);
-    const stamp=[nodes.length,crossings.length,edges.length,tunnels.length,roam].join('/');
+    const stamp=[nodes.length,crossings.length,edges.length,roam].join('/');
     const name=roam?'Охотничьи угодья':themes[k];
-    return {d:id,k,half,at,co,si,flip,along,across,nodes,n:sites.length,links:edges,crossings,tunnels,channel,maze,rare,roam,
+    return {d:id,k,half,at,co,si,flip,along,across,nodes,n:sites.length,links:edges,crossings,channel,rare,roam,
       name,metric,stamp,goal:rare?'seals':['captains','seals','camps'][pick(3)],fresh:true,wild:true,
       rng:mulberry(Math.imul(id,739393)^attempt^0x171a77),sides:[],bridges:[],paths:[],stops:[],targets:[],claimed:false};
   }
@@ -7948,7 +7946,7 @@ function depthPlan(d) {
   // The graph uses 0 for the hearth, 1..n for camps, last for the altar.
   // The crossings have fixed banks. All other junctions may move within their sectors.
   const layouts=[
-    ['Теснина',33,[[0,.61],[-.50,.02],[.41,-.24],[-.23,-.68]],'01 12 23'],
+    ['Нагорье',33,[[0,.61],[-.50,.02],[.41,-.24],[-.23,-.68]],'01 12 23'],
     ['Две тропы',45,[[0,.64],[-.53,.17],[.53,.06],[-.64,-.40],[.44,-.61],[-.12,-.66]],'01 02 13 24 35 45'],
     ['Переправа',48,[[0,.67],[-.56,.33],[.56,.32],[0,-.31],[-.56,-.56],[.57,-.61]],'01 02 13 23 34 35 45'],
     ['Долина ветров',61,[[0,.64],[-.34,.27],[.49,.20],[0,-.14],[-.7,-.14],[.68,-.34],[-.36,-.62],[.25,-.68]],'01 02 13 23 14 25 36 37 46 57 67'],
@@ -7970,7 +7968,7 @@ function depthPlan(d) {
   const n=sites.length-2,goal=rare?'seals':['captains','seals','camps'][Math.floor(rng()*3)];
   const fresh=S.villageJournal?.layout32!==d;
   let edges=links.split(' ');
-  // Keep the crossing corridors and the citadel intact. Other camps choose
+  // Keep the crossing anchors and the citadel intact. Other camps choose
   // separated clearings, then grow a spanning tree and optional shortcuts.
   if(fresh&&k!==7&&k!==2&&!rare){
     const roll=mulberry(0x13f80a^Math.imul(d,92821));
@@ -8016,7 +8014,7 @@ function layDepth(p){
   const {rng,nodes,at,half,k}=p,base=nodes[0],height=Math.max(2.2,P.liqLevel+1.6);
   p.height=height;
   if(p.wild){
-    p.terrace=!p.channel&&(P.b?.kind==='cave'||k===0||p.maze);
+    p.terrace=!p.channel&&(P.b?.kind==='cave'||k===0||k===5);
     p.floorAt=(x,z)=>height+(p.terrace?2.45*sstep(-12,12,x*p.si-z*p.co):0);
   }
   P.hub=base;P.sites=nodes.slice(1,-1);P.altar=nodes.at(-1);
@@ -8048,7 +8046,6 @@ function layDepth(p){
   }
   join(base,P.mine,false,true);join(base,P.portal,false,true);
   if(p.wild){
-    for(const [a,b] of p.tunnels)join(a,b,true);
     for(const edge of p.links){
       const a=nodes[+edge[0]],b=nodes[+edge[1]];
       if(!p.channel||p.along(a)*p.along(b)>0)join(a,b);
@@ -8094,7 +8091,7 @@ function layDepth(p){
     }
     reserved.push(best);pad(best,2.7);join(origin,best,false,true);return best;
   }
-  if(!battlesOnly()&&p.wild&&!p.maze){
+  if(!battlesOnly()&&p.wild){
     const n=Math.floor(rng()*3);
     for(let i=0;i<n;i++)spur(P.sites[Math.floor(rng()*p.n)]);
   }
@@ -8121,52 +8118,48 @@ function layDepth(p){
       dist[idx]=Math.min(dist[idx],segDist(ix*.5-half,iz*.5-half,a,b)+(edge.branch?.41:0));
     }
   }
+  // Include the full deck in the footprint used by grass, rubble and trees.
+  for(const {center} of p.bridges){
+    const cx=Math.round((center.x+half)*2),cz=Math.round((center.z+half)*2);
+    for(let dz=-19;dz<=19;dz++)for(let dx=-19;dx<=19;dx++){
+      const i=cx+dx,j=cz+dz;
+      if(i<0||j<0||i>=size||j>=size)continue;
+      const x=i*.5-half-center.x,z=j*.5-half-center.z;
+      if(Math.abs(x*p.co+z*p.si)<BRIDGE_HALF+.7&&Math.abs(z*p.co-x*p.si)<7)dist[j*size+i]=0;
+    }
+  }
   p.dist=dist;p.size=size;
 }
 
+// The road is a visual guide. Keep open ground between camps and reserve
+// the steepest slopes for the outer rim, including on legacy maps.
+const BRIDGE_HALF=5.5;
 function depthHeight(p,x,z,y){
-  const rd=roadDist(x,z);
-  let delta=Math.abs(z*p.co-x*p.si);
-  if(p.wild){
-    const floor=p.floorAt(x,z);
-    if(p.channel){
-      const u=p.flip*(x*p.co+z*p.si),v=z*p.co-x*p.si;
-      let bend=Infinity;
-      for(const b of p.bridges)bend=Math.min(bend,Math.abs(u-b.u));
-      const bank=sstep(3,12,bend),island=p.islet===undefined?999:Math.abs(u-p.islet);
-      delta=Math.abs(v+bank*(1.9*Math.sin(u*.19+p.d)+.65*Math.cos(u*.57))*sstep(5,14,island));
-      const width=3.8+bank*(1.4+1.1*Math.cos(u*.17+p.d))+4.1*sstep(13,2,island);
-      y+=(P.liqLevel-4-y)*sstep(width+3,width,delta);
-      if(island<7)y+=(P.liqLevel+1.08-y)*sstep(6.7,3.8,Math.hypot(island,v*1.3));
-    }else if(p.maze){
-      y+=sstep(2.5,5.25,rd)*(8.4+Math.sin(x*.47)*Math.cos(z*.32));
-    }else if(p.k===0||p.k===6){
-      y+=sstep(3,9,rd)*(7.8+Math.sin(x*.36+p.d)*Math.cos(z*.32)*1.6);
-    }else if(p.k===4||p.rare){
-      y-=4.6*sstep(3,10,rd);
-    }else if(p.k===3){
-      y+=(floor-y)*.68+1.15*Math.sin(x*.09)*Math.cos(z*.11);
-    }else y+=3.8*sstep(4,13,rd);
-    const deck=p.channel&&delta<6;
-    return y+(floor-y)*sstep(deck?2.95:p.maze?5.4:7.45,deck?1.55:2.45,rd);
-  }
-  if(p.channel){
-    const u=p.flip*(x*p.co+z*p.si),bend=p.k===2?Math.abs(u):Math.min(Math.abs(u-p.bridges[0].u),Math.abs(u-p.bridges[1].u));
-    const bank=sstep(3,12,bend);
-    delta=Math.abs(z*p.co-x*p.si+bank*(1.9*Math.sin(u*.19+p.d)+.65*Math.cos(u*.57)));
-    const gap=sstep(7,3.8,delta);
-    y+=(Math.min(-3,P.liqLevel>-50?P.liqLevel-4:-3)-y)*gap;
-  }else if(p.k===0||p.k===5){
-    y+=sstep(3,9,rd)*(6.1+Math.sin(x*.48)*Math.cos(z*.28)*1.3);
-  }else if(p.k===4){
-    y-=4.6*sstep(3,9,rd);
-  }else if(p.k===1||p.k===6){
-    y+=3.8*sstep(4,13,rd);
-  }else if(p.k===3||p.rare){
-    y+=1.75*Math.sin((x+p.d)*.16)*Math.cos(z*.14);
-  }
-  const span=p.channel&&delta<6?1.55:2.45;
-  return y+(p.height-y)*sstep(span+(p.channel&&delta<6?1.4:5),span,rd);
+  const rd=roadDist(x,z),floor=p.wild?p.floorAt(x,z):p.height;
+  const edge=Math.max(Math.abs(x),Math.abs(z));
+  const rim=sstep(p.half-10,p.half+1,edge);
+  const roll=Math.sin(x*.09+p.k)*Math.cos(z*.105+p.d);
+  const relief=p.k===3||p.k===0?1.15:p.k===5?.4:.72;
+  let land=lerp(floor,y,.42)+relief*roll;
+  if(p.k===4||p.rare)land-=2.55*sstep(4,8,rd);
+  land=lerp(clamp(land,Math.max(-1,P.liqLevel-.65),6.2),y,rim);
+  // Stay within the eight-metre distance field. Keep a broad, gentle
+  // shoulder on both sides without flattening the whole landscape.
+  land=lerp(floor,land,sstep(3,8,rd));
+  if(!p.channel)return land;
+
+  const u=p.flip*(x*p.co+z*p.si),v=z*p.co-x*p.si;
+  let offset=Infinity;
+  for(const b of p.bridges)offset=Math.min(offset,Math.abs(u-b.u));
+  const bank=sstep(BRIDGE_HALF,BRIDGE_HALF+8,offset);
+  const island=p.islet===undefined?999:Math.abs(u-p.islet);
+  const delta=Math.abs(v+bank*(1.9*Math.sin(u*.19+p.d)+.65*Math.cos(u*.57))*sstep(5,14,island));
+  const width=2.2+bank*(1.8+1.1*Math.cos(u*.17+p.d))+3.2*sstep(13,2,island);
+  // A shallow ford on either side keeps the bridge optional on foot.
+  const bed=P.liqLevel>-50?P.liqLevel-.54:floor-.9;
+  land=lerp(land,bed,sstep(width+4,width,delta));
+  if(island<7)land=lerp(land,P.liqLevel+1.08,sstep(6.7,3.8,Math.hypot(island,v*1.3)));
+  return lerp(land,floor,sstep(BRIDGE_HALF+3,BRIDGE_HALF,offset)*sstep(10,6,Math.abs(v)));
 }
 
 // Stops belong to the current worldRoot. Keep them out of the story interaction list.
@@ -8485,7 +8478,7 @@ function depthMap(p){
   svg+='<image x="-'+HALF+'" y="-'+HALF+'" width="'+HALF*2+'" height="'+HALF*2+'" href="'+depthPrint(p)+'"/>';
   svg+='<g transform="translate('+r*.78+' '+(-r*.76)+') scale('+r/55+')" fill="#eacb8c" stroke="#352920" stroke-width=".5"><circle r="5.6" fill="none" stroke="#d8ba83"/><path d="M0 -9L2 -2 8 0 2 2 0 9 -2 2 -8 0 -2 -2Z"/><path d="M0 0V9L-2 2 -8 0Z" fill="#ad8153"/></g>';
   for(const [color,width] of [['#352518',2.2],['#efc378',1.03]])for(const [a,b] of P.roads||[])svg+=road(a,b,color,width*r/55);
-  for(const {u} of p.bridges)svg+=road(p.at(u,-6),p.at(u,6),'#fbe1ad',2.52);
+  for(const {u} of p.bridges)svg+=road(p.at(u,-6),p.at(u,6),'#fbe1ad',BRIDGE_HALF*2);
   for(const c of camps)svg+=pin(c.roam&&!c.cleared?(c.goblins.find(g=>!g.dead)||c):c,c.cleared?'#9ac37b':'#e65b47',2.4);
   svg+=pin(P.portal,'#c3a5ff')+pin(P.altar,'#ffb531',2.8)+pin(P.hub,'#f0893d')+(battlesOnly()?'':pin(p.place,'#aad786'));
   for(const t of p.targets)if(!t.done&&!t.dead)svg+=pin(t,'#6dffff',1.89);
@@ -8552,7 +8545,7 @@ function depthMap(p){
         for(let i=biomes.length-1;i>0;i--){const j=Math.floor(dice()*(i+1));[biomes[i],biomes[j]]=[biomes[j],biomes[i]]}
         b=genBiome(depth,biomes[(depth-25)%biomes.length]);
       }
-      if(trail.wild&&trail.maze&&b.kind!=='cave'){
+      if(trail.wild&&trail.k===5&&b.kind!=='cave'){
         const caves=BIOMES.filter(v=>v.kind==='cave'&&v.id!=='lava');
         b=caves[Math.floor(mulberry(316+depth*61)()*caves.length)];
       }
@@ -8660,6 +8653,10 @@ function depthMap(p){
       }
       H = hRaw; HG = null;
       chooseSites(5);
+      if(haven){
+        P.plaza=true;
+        addPlat(0,-.8,H(0,-.8),5.6,8.4);
+      }
       buildHeightGrid();
       buildTerrain();
       var terrain = root.children[0];
@@ -28357,11 +28354,27 @@ function tidePrize(){
 }
 
 
-  function buildLevelNow(depth) {
-    // Keep shader programs referenced until the next level has acquired them.
-    const held=new Set();
-    try {return patrol.build(depth,d=>buildMapBody(d,held))}
+  // Under the existing fade, let the browser present a frame between building
+  // the terrain, compiling materials and drawing the new area for the first time.
+  let pendingLevelWarm=null;
+  function warmLevelMaterials(){
+    const held=pendingLevelWarm;
+    if(!held)return;
+    pendingLevelWarm=null;
+    try {renderer.compile(scene,camera)}
+    catch(error){console.warn('Прогрев материалов пропущен',error)}
     finally {for(const material of held)material.dispose()}
+  }
+  function buildLevelNow(depth,underFade=false) {
+    warmLevelMaterials();
+    const held=new Set();
+    try {
+      patrol.build(depth,d=>buildMapBody(d,held));
+      pendingLevelWarm=held;
+    } finally {
+      if(pendingLevelWarm!==held)for(const material of held)material.dispose();
+    }
+    if(!underFade||voyageTeam)warmLevelMaterials();
   }
   let fiveLightsReady=false;
   function reuseBattleLighting(){
@@ -28457,7 +28470,7 @@ function tidePrize(){
     Music.forDepth(depth,castleScene);
     S.hp = Math.max(S.hp, S.maxHp * 0.5); homeCd = 0;
     refreshAll(); saveGame(); if (kaG.parent !== scene) scene.add(kaG);
-    try { gfxApply(); reuseBattleLighting(); renderer.compile(scene, camera); } catch (er) {}
+    try { gfxApply(); reuseBattleLighting(); } catch (er) {}
     depthRequested = false;
   }
 // Merge just the fixed pieces of a building, keeping children with independent visibility outside.
@@ -30239,8 +30252,8 @@ const square=(()=>{
     if (instant) { buildLevelNow(depth); setTimeout(function () { transitioning = false; }, 50); return; }
     fadeEl.classList.add('on');
     setTimeout(function () {
-      buildLevelNow(depth);
-      setTimeout(function () { fadeEl.classList.remove('on'); transitioning = false; if(wasFullscreen&&!(document.fullscreenElement||document.webkitFullscreenElement))offerFullscreenReturn(); }, 250);
+      buildLevelNow(depth,true);
+      setTimeout(function () { warmLevelMaterials();fadeEl.classList.remove('on'); transitioning = false; if(wasFullscreen&&!(document.fullscreenElement||document.webkitFullscreenElement))offerFullscreenReturn(); }, 250);
     }, 650);
   }
   function enterPortal() { if(convoy?.started&&(!convoy.story||convoy.guest)){convoy.gate();return}
@@ -30478,7 +30491,9 @@ const square=(()=>{
     if(creating)tickCreation(dt);
     placeCamera();
     sun.castShadow = renderer.shadowMap.enabled && !arenaLightEffects();
-    const drawWorld=!document.hidden&&(!S.paused||transitioning||frame.sceneId!==worldRoot.uuid||
+    const warming=!!pendingLevelWarm;
+    if(warming)warmLevelMaterials();
+    const drawWorld=!warming&&!document.hidden&&(!S.paused||transitioning||frame.sceneId!==worldRoot.uuid||
       frame.bufferWidth!==renderer.domElement.width||frame.bufferHeight!==renderer.domElement.height||
       !frame.lastWorldDraw||spinActive||(creating&&!NOFX)||t-frame.lastWorldDraw>=.10);
     if(drawWorld){
@@ -31042,9 +31057,16 @@ function giftTrack(o,g){
     world:()=>({hero:player,home:LV?.galleryStart||HERO0,ground:H,canStand,free:(x,z)=>!obsBlocked(x,z,.34),altar,scene,camera,root:worldRoot,track,world:P}),
     talk:npc=>talkToVillager(npc),summon:()=>spawnDragon(),atAltar:()=>useAltar(),pause:()=>{clearWalk();player.dest=player.pending=player.target=null},
     canVisit:()=>!!LV&&!voyageTeam&&!coopSceneActive&&!ARENA_REQ&&!LV.arena&&!S.dead&&!fallenSession,
-    blocked:()=>S.ride||BF.fly?'Сначала спешься и встань на землю.':
-      evade||jumps||guard.danger||S.sinceHit<2||goblins.some(g=>!g.dead&&g.state==='chase'&&Math.hypot(g.x-player.x,g.z-player.z)<12)?
-        'Портал откроется, когда закончится бой.':null,
+    prepareHome:()=>{
+      if(evade||guard.danger||S.sinceHit<2||goblins.some(g=>!g.dead&&g.state==='chase'&&Math.hypot(g.x-player.x,g.z-player.z)<12))
+        return 'Закончите бой и нажмите «Домой» ещё раз.';
+      if(jumps||BF.fly)return 'Сначала приземлитесь.';
+      if(S.ride){
+        if(!canStand0(player.x,player.z))return 'Выйдите на берег, чтобы спешиться.';
+        rideSet(false);
+      }
+      return null;
+    },
     idle:()=>canAct(),deep:()=>GAME_MODE==='deep'&&!voyageTeam&&!LV?.arena&&!ARENA_REQ&&!LV?.world,
     store:localStorage,fallenList,progressRead,progressSetting,HALL_KEY,state:()=>S,life:()=>oath(),hall:openHall,toast,game:()=>LV,one:()=>!voyageTeam,getSave:()=>SAVE_KEY,ready:()=>saveReady&&!transitioning&&!fallenSession,save:()=>saveGame()});
   frame();
@@ -31445,7 +31467,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.4.5';
+   var VERSION = '4.4.6';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -31459,9 +31481,10 @@ function giftTrack(o,g){
       if (localStorage.getItem(NEWS_SEEN_KEY)) return;
       localStorage.setItem(NEWS_SEEN_KEY, '1');
     } catch (e) {}
-    toast('Если игра тормозит, открой «Графика» и нажми «Проверить FPS».', '#ffdc91');
+    toast('Нужна передышка? Вне боя нажми «Домой». Из деревни можно вернуться на то же место.', '#ffdc91');
   });
   var LOG = [
+    ["4.4.6 · Глубины","Простор для боя и портал домой",["Вместо запутанных коридоров теперь открытые поля. Мосты стали шире, а лагеря можно обходить с разных сторон.","Вне боя нажми «Домой», чтобы попасть на площадь Деревни Рассвета. На твёрдой земле герой сам спешится. Если уйти пока нельзя, появится подсказка.","Кнопка «Назад» на площади вернёт тебя на то же место в глубинах, пока игра открыта."]],
     ["4.4.5 · Графика","Проверка FPS",["В одиночной игре открой «Графика» и нажми «Проверить FPS». На время замера бой остановится. Игра сравнит настройки в одной сцене и вернёт исходную картинку.","Если есть заметный выигрыш, нажми «Применить и запомнить».","В режиме «Авто» появилась лёгкая поверхность земли для браузеров, которые рисуют на процессоре. Исправили отключение деревьев и камней."]],
     ["4.4.4 · Графика","Плавнее в бою",["В Кровавых вратах скопления сундуков теперь меньше нагружают игру. Вблизи видны все детали, содержимое и правила подбора сохранились.","Игра пропускает участки местности за пределами кадра.","В настройках графики выбери «Авто». Если частота кадров падает, игра снизит разрешение и постепенно вернёт чёткость, когда нагрузка спадёт."]],
     ["4.4.3 · Домой","Деревня и быстрый портал",["Путешествие начинается в деревне. Здесь можно встретить других игроков и найти мастеров.","Нажми на домик рядом с картой, чтобы вернуться в деревню вне боя. Портал перенесёт тебя обратно на то же место.","При запуске игра сама проверяет версию. Если ты уже начал играть, обновление подождёт до следующего запуска."]],

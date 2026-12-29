@@ -51,6 +51,8 @@
 .heartPane button.hPaint[aria-pressed=true]{outline:1px solid white}
 @media(max-width:670px){.hStudio{display:block}.hFigure{height:225px}.heartPane.hAtelier section{padding:0 12px}.hStudio .heartRow{gap:4px}}
 body #stage #nbar #havenDoor{color:#ade8de;border-color:#70a79c;background:linear-gradient(#293d38ed,#162420ed)}
+#havenFeedback{position:absolute;z-index:32;pointer-events:none;left:50%;top:32%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(360px,75%);padding:8px 14px;text-align:center;font-size:15px;line-height:1.35;color:#fff0c7;background:#1a110bf2;border:1px solid #d9aa67;border-radius:8px;box-shadow:0 3px 12px #0007}
+#havenFeedback:empty{display:none}
 body #stage #nbar #havenDoor[hidden],#hudQuick #hudQuick-home[hidden]{display:none!important}
 #havenDoor span{display:none}
 @media(min-width:710px) and (min-height:540px){

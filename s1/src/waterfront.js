@@ -4,8 +4,16 @@ window.makeWaterfront=function(A,O,passage){
   const row=document.getElementById('nbar');
   const gate=btn(row,'',()=>open(false),'btn nb hudIcon');gate.id='havenDoor';gate.hidden=true;
   document.getElementById('tideMap')?.after(gate);
-  gate.title='Быстрый портал домой · в деревню вне боя';
-  gate.setAttribute('aria-label','Портал домой');
+  gate.title='Домой · Деревня Рассвета. Вне боя можно вернуться на это же место.';
+  gate.setAttribute('aria-label','Портал домой в Деревню Рассвета');
+  // Direct feedback on a button press remains available with loot notices off.
+  const notice=tag(document.getElementById('stage'),'div','');
+  notice.id='havenFeedback';notice.setAttribute('role','status');
+  let clearNotice;
+  function feedback(text){
+    clearTimeout(clearNotice);notice.textContent=text;
+    if(text)clearNotice=setTimeout(()=>{notice.textContent=''},3000);
+  }
   gate.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v10h5v-5a2 2 0 0 1 4 0v5h5V10"/><path d="M9 10h6"/></svg><span>Домой</span>';
   const spots=[
     ['Мира',0,0,'priest'],['Кузнец Бран',3.5,-5.4,'warrior'],['Портной',-2.9,-5,'mage'],
@@ -150,7 +158,7 @@ window.makeWaterfront=function(A,O,passage){
     w.player.dispose();w.player=O.actor(O.look());w.scene.add(w.player.root);w.player.root.position.copy(pos);
     if(w.online)join(w)
   }
-  function destination(){return 'В бой · глубина '+A.game().depth}
+  function destination(){return (live?.fromField?'Назад':'В бой')+' · глубина '+A.game().depth}
   function visit(index){
     const w=live;if(!w)return;
     if(index===0){
@@ -307,11 +315,13 @@ window.makeWaterfront=function(A,O,passage){
   function close(){live?.d.close()}
   function open(initial=false){
     if(live||!A.idle()||!A.ready()||document.querySelector('dialog[open]'))return;
-    if(!A.canVisit())return A.toast('Сначала выйди из боя на арене.');
-    const reason=!initial&&A.blocked();if(reason)return A.toast(reason);
+    if(!A.canVisit())return feedback('Сначала выйдите с арены.');
+    const reason=!initial&&A.prepareHome();if(reason)return feedback(reason);
+    feedback('');
     const s=A.state(),paused=s.paused;
     s.paused=true;A.pause();gate.hidden=true;
     const w=live={keys:new Set(),scene:new T.Scene(),camera:new T.PerspectiveCamera(43,1,.1,95),goal:new T.Vector3(0,0,1.65),action:null,visitors:new Map(),pins:[],figures:[],lamps:[],owned:new Set(),until:0};
+    w.fromField=!initial;
     C.net=C.account=null;
     w.consent=preference(A.squareKey)===true;
     const d=w.d=identify(modal('Локация 1 · Безопасная зона','Деревня Рассвета',()=>{
@@ -335,7 +345,7 @@ window.makeWaterfront=function(A,O,passage){
       w.players.id='villagePeople';w.players.setAttribute('aria-description','Встречи с игроками ВК');
     }
     const back=btn(d.foot,destination(),close,'heartGold');
-    back.id='villagePortal';back.title='Вернуться в поход через портал';
+    back.id='villagePortal';back.title=(initial?'В бой':'Вернуться на место перехода')+' · '+A.game().b.title;
     try{
       const renderer=w.renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
       renderer.setPixelRatio(Math.min(1.55,devicePixelRatio));w.village=A.assets.village(true);w.scene.add(w.village.root);
@@ -344,9 +354,10 @@ window.makeWaterfront=function(A,O,passage){
       if(A.enabled){if(!A.remote||w.consent)join(w);w.interval=setInterval(()=>sync(w),360)}
       if(!s.villageJournal.inVillage){s.villageJournal.inVillage=true;A.save()}
       M.sfx('portal');
-      say(A.enabled&&!w.consent&&A.remote?'Для встречи с игроками нажми «Общая площадь».':'Выбери жителя или отправляйся в бой.');
+      say(!initial?'Поход на паузе. Портал вернёт тебя на то же место.':
+        A.enabled&&!w.consent&&A.remote?'Для встречи с игроками нажми «Общая площадь».':'Выбери жителя или отправляйся в бой.');
       w.last=performance.now();w.req=requestAnimationFrame(t=>frame(w,t));
-    }catch(err){console.error(err);d.close();A.toast('Не удалось открыть гавань.')}
+    }catch(err){console.error(err);d.close();feedback('Не удалось открыть деревню. Повторите попытку.')}
   }
   function controls(w){
     const v=new T.Vector2(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0),dest=new T.Vector3();
@@ -400,14 +411,19 @@ window.makeWaterfront=function(A,O,passage){
     part(granite,tx,ty-1.23,tz,2.24,.24,1.12,disc);
     part(gold,tx,ty,tz,1.88,2.52,2.24,ring);
     part(0x91fbed,tx,ty,tz,1.68,2.3,1.3,ring,true);
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-    const ctx=canvas.getContext('2d'),glow=ctx.createRadialGradient(64,64,1,64,64,64);
-    for(const [k,tint] of [[0,'#133559'],[.47,'#166a87'],[.86,'#49c9da'],[1,'#e0ffff']])glow.addColorStop(k,tint);
-    ctx.fillStyle=glow;ctx.fillRect(0,0,128,128);
-    for(let i=0;i<42;i++){
-      const a=i*2.4,r=22+i*.92;
-      ctx.strokeStyle=i%3?'#aafcff77':'#f3ffffbb';ctx.beginPath();
-      ctx.arc(64,64,r,a,a+.42);ctx.stroke()
+    // Both ends of the fountain use one painted, rotating texture.
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+    const ctx=canvas.getContext('2d'),glow=ctx.createRadialGradient(128,128,1,128,128,128);
+    for(const [k,tint] of [[0,'#0c1538'],[.38,'#123c65'],[.7,'#0f768d'],[.92,'#35d9df'],[1,'#ebffff']])glow.addColorStop(k,tint);
+    ctx.fillStyle=glow;ctx.fillRect(0,0,256,256);
+    ctx.translate(128,128);ctx.globalCompositeOperation='lighter';
+    for(let i=0;i<64;i++){
+      const a=i*2.4,r=114-(i%11)*4;
+      ctx.strokeStyle=i%4?'#5cbbff26':'#a8ffe973';ctx.lineWidth=1+i%3;
+      ctx.beginPath();ctx.moveTo(r,0);
+      ctx.bezierCurveTo(r,65,16,92,-20-i%7,32+i%15);ctx.stroke();
+      ctx.fillStyle='#fffbda';ctx.beginPath();ctx.arc(r*Math.cos(a),r*Math.sin(a),.6+i%3*.4,0,Math.PI*2);ctx.fill();
+      ctx.rotate(.7854+.022*Math.sin(a));
     }
     const vortex=own(new T.CanvasTexture(canvas));vortex.colorSpace=T.SRGBColorSpace;
     w.portal=new T.Mesh(own(new T.CircleGeometry(1,36)),own(new T.MeshBasicMaterial({map:vortex,side:T.DoubleSide})));
