@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.4 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.5 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 // Decorative inline icons share the label's colour and scale with the interface.
 const islandSigils=(()=>{
@@ -1121,12 +1121,26 @@ let landmark=null,placeLabel=null;
   var canvas = document.getElementById('gl');
   var $ = function (id) { return document.getElementById(id); };
   var renderer;
+  // MSAA is fixed at context creation. Remember only the software fallback, never a GPU identifier.
+  var softwareLastRun = false;
+  try { softwareLastRun = localStorage.getItem('sunset-software') === '1'; } catch (e) {}
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !(Math.min(window.innerWidth, window.innerHeight) < 700 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)), powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !softwareLastRun && !(Math.min(window.innerWidth, window.innerHeight) < 700 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)), powerPreference: 'high-performance' });
   } catch (e) {
     document.getElementById('fallback').style.display = 'flex';
     return;
   }
+  var graphicsDevice = (function () {
+    var name = '';
+    try {
+      var gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) name = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+    } catch (e) {}
+    var cpu = /SwiftShader|\bWARP\b|Microsoft Basic Render|llvmpipe|softpipe|software raster|GDI Generic/i.test(name);
+    try { if (cpu !== softwareLastRun) localStorage.setItem('sunset-software', cpu ? '1' : '0'); } catch (e) {}
+    var gpu = name.match(/NVIDIA|AMD|Intel|Apple|Mali|Adreno|Radeon|GeForce|PowerVR/i);
+    return {cpu, label: cpu ? 'Графика на процессоре' : gpu ? 'Видеокарта ' + gpu[0] : 'Адаптер не определён'};
+  })();
   var LITE = false, NOFX = false, pfLast = 0, camSens = 1, NOFLT = false;
   var phoneUI = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent) ||
     Boolean(window.matchMedia && window.matchMedia('(pointer: coarse) and (max-width: 950px)').matches);
@@ -1154,10 +1168,19 @@ let landmark=null,placeLabel=null;
 
   /* ---------- шум ---------- */
   function hash(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+  // Neighbouring terrain samples share integer noise corners. Verify both coordinates
+  // on a cache hit so this changes neither the seed nor the shape of the map.
+  const noiseX=new Int32Array(16384),noiseY=new Int32Array(16384),noiseValues=new Float64Array(16384);
+  function gridHash(x,y){
+    const i=(x&127)|((y&127)<<7);
+    if(noiseX[i]===x&&noiseY[i]===y)return noiseValues[i];
+    noiseX[i]=x;noiseY[i]=y;
+    return noiseValues[i]=hash(x,y);
+  }
   function vnoise(x, y) {
     var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
     var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-    return lerp(lerp(hash(xi, yi), hash(xi + 1, yi), u), lerp(hash(xi, yi + 1), hash(xi + 1, yi + 1), u), v);
+    return lerp(lerp(gridHash(xi, yi), gridHash(xi + 1, yi), u), lerp(gridHash(xi, yi + 1), gridHash(xi + 1, yi + 1), u), v);
   }
   function fbm(x, y) {
     var s = 0, a = 0.5, f = 1;
@@ -2655,21 +2678,33 @@ function livingStudio(){
  // Select the palette with a uniform, so visiting another cave reuses the same shader.
  const cavePalette=winter?1:fungus?2:amber?3:0;
  function shade(mat,mode){
-   const crown=mode.startsWith('crown');
+   const crown=mode.startsWith('crown'),fast=mode==='landFast';
    mat.toneMapped=false;
    mat.customProgramCacheKey=()=> 'bank7-'+mode+(mode==='land'?'-'+cave+'-'+(mobile||low):'');
    mat.onBeforeCompile=shader=>{
-     if(mode==='land')shader.uniforms.cavePalette={value:cavePalette};
+     if(mode==='land'||fast)shader.uniforms.cavePalette={value:cavePalette};
      Object.assign(shader.uniforms,{bankLevel:{value:level.b.liquid?.level??-500},soilRegion:{value:region},bankTime:clock,drift:{value:wind},grit:{value:dirt},grass:{value:moss},shale:{value:stone}});
      const decl='varying vec3 vBank; uniform float bankTime;\n';
-     const tint=mode==='land'?'varying vec3 vTint,vSlope; uniform float bankLevel; uniform int cavePalette; ':'';
+     const tint=mode==='land'||fast?'varying vec3 vTint,vSlope; uniform float bankLevel; uniform int cavePalette; ':'';
      const fogged=crown?'varying float vHide; ':'';
      shader.vertexShader=decl+tint+fogged+(crown?'attribute float hides; ':'')+(tint?'attribute vec3 soil; ':'')+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+
        (tint?'vTint=soil;vSlope=normal;':'')+(crown?'vHide=hides;':'')+
        (mode.endsWith('leaf')?'transformed.x += uv.y*.034*sin(bankTime*1.52+position.x*.8+position.z);':'')+
        'vBank=(modelMatrix*vec4(transformed,1.)).xyz;');
      shader.fragmentShader=decl+tint+fogged+'uniform float soilRegion; uniform sampler2D drift, grit, grass, shale;\n'+shader.fragmentShader
-       .replace('#include <color_fragment>',mode==='land'?`
+       .replace('#include <color_fragment>',fast?`
+         // Two samples, vertex lighting. Keep trails, biome colours, cliffs and the waterline.
+         vec3 base=texture2D(grass,mat2(.27,.14,-.14,.27)*vBank.xz).rgb;
+         vec3 dry=texture2D(grit,vBank.xz*.31).rgb;
+         float cliff=smoothstep(.22,.91,.57*vColor.g+.95*(1.-abs(vSlope.y)));
+         float path=smoothstep(.1,.85,vColor.r+.32*(dry.r-.5));
+         vec3 floorTint=mix(base*vec3(.65,.79,.92)+.045,max(vTint,vec3(.085))*(.46+1.23*base),soilRegion);
+         if(cavePalette==1)floorTint=vec3(.51,.68,.78)*(.45+.65*base);
+         if(cavePalette==2)floorTint=base*vec3(.61,.74,.68);
+         if(cavePalette==3)floorTint=mix(base*vec3(.38,.31,.36),dry*vec3(.91,.65,.39),.57);
+         vec3 col=mix(mix(floorTint,dry*.91,path*.91),base*vec3(.56,.64,.69),cliff);
+         diffuseColor.rgb=col*vColor.b*mix(.61,1.,smoothstep(-.07,.91,vBank.y-bankLevel));
+       `:mode==='land'?`
          vec2 p=vBank.xz;
          vec3 n=texture2D(drift,p*.138).rgb;
          vec2 large=texture2D(drift,p*.029).rg;
@@ -2717,7 +2752,7 @@ function livingStudio(){
        `:crown?`#include <color_fragment>
          if(vHide>.001 && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))<vHide)discard;
        `:'#include <color_fragment>')
-       .replace('#include <aomap_fragment>',`
+       .replace('#include <aomap_fragment>',fast?'':`
          vec2 at=vBank.xz+vBank.y*vec2(.68,.47);
          vec2 canopy=texture2D(drift,at*.061+sin(.62*bankTime+at.y*.52)*.003).rg;
          float lit=smoothstep(.405,.565,dot(canopy,vec2(.77,.23))+
@@ -2726,7 +2761,7 @@ function livingStudio(){
          reflectedLight.indirectDiffuse*=mix(vec3(.94,1.,1.02),vec3(.95),lit);
 
        `);
-     if(mode==='land')shader.fragmentShader=shader.fragmentShader.replace('#include <envmap_fragment>',`
+     if(mode==='land'||fast)shader.fragmentShader=shader.fragmentShader.replace('#include <envmap_fragment>',`
        outgoingLight=outgoingLight/(1.+.42*outgoingLight)+.038*diffuseColor.rgb;
      `);
      if(mode==='crownleaf')shader.fragmentShader=shader.fragmentShader
@@ -2767,8 +2802,8 @@ function livingStudio(){
  const box=new T.BoxGeometry(1,1,1),quad=new T.PlaneGeometry(1,1),pebble=new T.IcosahedronGeometry(1,0);
  const scratch=new T.Object3D(),v=V(),nr=new T.Matrix3();
  function stamp(kind,g,x,y,z,w,h,d,c,rot,uv=[1,1,0,0],dark=0,group=''){
-   const key=kind+group+(decks?'':':'+Math.floor(x/60)+':'+Math.floor(z/60));
-   if(!batches.has(key))batches.set(key,{kind,group,p:[],n:[],uv:[],rgb:[],idx:[],spans:[]});
+   const key=(decorating?'prop:':'')+kind+group+(decks?'':':'+Math.floor(x/60)+':'+Math.floor(z/60));
+   if(!batches.has(key))batches.set(key,{kind,group,decorating,p:[],n:[],uv:[],rgb:[],idx:[],spans:[]});
    const out=batches.get(key),a=g.attributes,col=C(c),o=out.p.length/3;
    if(group==='crown')out.spans.push([actor,o,o+a.position.count]);
    scratch.position.set(x,y,z);scratch.scale.set(w,h,d);
@@ -2787,7 +2822,7 @@ function livingStudio(){
    else for(let j=0;j<a.position.count;j++)out.idx.push(o+j);
  }
  function flush(parent=root){
-   for(const {kind,group,p,n,uv,rgb,idx,spans} of batches.values()){
+   for(const {kind,group,decorating,p,n,uv,rgb,idx,spans} of batches.values()){
      const g=new T.BufferGeometry();
      for(const [key,arr,k] of [['position',p,3],['normal',n,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(key,new T.Float32BufferAttribute(arr,k));
      g.setIndex(idx);g.computeBoundingSphere();
@@ -2800,7 +2835,10 @@ function livingStudio(){
      }
      const mesh=add(g,mat,parent,!kind.startsWith('leaf')&&kind!=='glow');
      if(parent===root&&!decks)tileWorldMesh(mesh);
-     if(!decks&&kind.startsWith('leaf')&&!spans.length){
+     if(decorating){
+       mesh.userData.gk='prop';
+       mesh.visible=GFX.props;
+     }else if(!decks&&kind.startsWith('leaf')&&!spans.length){
        mesh.userData.understory=true;
        mesh.visible=GFX.cover;
      }
@@ -3002,7 +3040,13 @@ function livingStudio(){
      }
    }
  }
+ // Keep removable scenery separate from playable bridges and camp geometry.
+ let decorating=false;
  function scatter(kind,spots){
+   decorating=true;
+   try{return scatterProps(kind,spots)}finally{decorating=false}
+ }
+ function scatterProps(kind,spots){
    if(['mushroom','icespike','icecol','stalag','crystal','obsidian','ore'].includes(kind)){
      for(const a of spots){
        if(kind==='mushroom')toadstool(a.x,a.y,a.z,a.s);
@@ -3079,6 +3123,9 @@ function livingStudio(){
    g.setAttribute('soil',a.color);
    g.setAttribute('color',new T.BufferAttribute(arr,3));
    shade(mesh.material,'land');
+   const simple=track(shade(new T.MeshLambertMaterial({vertexColors:true}),'landFast'));
+   root.userData.groundModes={mesh,full:mesh.material,simple};
+   if(GFX.simple)mesh.material=simple;
  }
  function river(g,L){
    const a=g.attributes.position,arr=new Float32Array(a.count*3),size=Math.min(half+8,L.size*.5);
@@ -20627,11 +20674,11 @@ function drakeVellum(){
     $('mDbg').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; render(); box.hidden = false; });
   })();
   /* ---------- настройки графики ---------- */
-  var GFX = { shadow: true, lights: true, fx: true, nums: true, props: true, cover: true, tone: true, near: false, res: 0, br: 0.75, sat: 1, v: 2, quality: '' };
+  var GFX = { shadow: true, lights: true, fx: true, nums: true, props: true, cover: true, tone: true, near: false, simple: false, res: 0, br: 0.75, sat: 1, v: 2, quality: '' };
   var GFX_QUALITY = [['auto', 'Авто'], ['low', 'Низкое'], ['medium', 'Среднее'], ['high', 'Высокое']];
   // Quality affects presentation only. Keep combat telegraphs independent of these presets.
   function gfxQuality(mode) {
-    var level = mode === 'auto' ? (LITE || isMobile ? 'low' : 'medium') : mode;
+    var level = mode === 'auto' ? (graphicsDevice.cpu || LITE || isMobile ? 'low' : 'medium') : mode;
     autoScale=slow=stableFps=0;
     GFX.quality = mode;
     GFX.shadow = level === 'high';
@@ -20640,11 +20687,13 @@ function drakeVellum(){
     GFX.fx = level !== 'low';
     GFX.nums = level !== 'low';
     GFX.near = level === 'low';
+    GFX.simple = mode === 'auto' ? graphicsDevice.cpu : level === 'low';
     GFX.props = GFX.tone = true;
     GFX.res = mode === 'auto' ? 0 : level === 'low' ? 0.75 : level === 'medium' ? 1 : 0;
   }
   var GFX_LIST = [['shadow', 'Тени'], ['lights', 'Свет от костров, окон, алтарей'], ['tone', 'Кинематографичные цвета (тонмаппинг)'], ['props', 'Деревья, камни, постройки-декор'], ['cover', 'Трава и мелкий декор'], ['fx', 'Эффекты навыков (кольца, искры)'], ['nums', 'Числа урона'], ['near', 'Не рисовать врагов дальше 30 м']];
   var GFX_RES = [0, 0.5, 0.75, 1, 1.25, 1.5, 2];
+  GFX_LIST.unshift(['simple', 'Лёгкая поверхность земли']);
   function gfxSave() { try { localStorage.setItem('sunset-gfx', JSON.stringify(GFX)); } catch (e) {} }
   function gfxLoad() {
     var raw = null; try { raw = localStorage.getItem('sunset-gfx'); } catch (e) {}
@@ -20670,52 +20719,164 @@ function drakeVellum(){
     pr=next;
     renderer.setPixelRatio(pr);
   }
-  function gfxApply() {
-    NOFX = !GFX.fx; NOFLT = !GFX.nums;
-    try { renderer.domElement.style.filter = GFX.sat !== 1 ? 'saturate(' + GFX.sat + ')' : ''; if (typeof setTime === 'function' && typeof mix !== 'undefined') applyState(mix); } catch (e) {}
-    var sh = GFX.shadow; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(function (o) { if (o.material) { var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m) { m.needsUpdate = true; }); } }); }
+  // Preview only the drawing layers. The probe must never write a temporary preset or move the camera.
+  function gfxLayers(settings) {
+    renderer.domElement.style.filter = settings.sat !== 1 ? 'saturate(' + settings.sat + ')' : '';
+    var sh = settings.shadow; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(function (o) { if (o.material) { var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m) { m.needsUpdate = true; }); } }); }
     sun.castShadow = sh;
-    var tm = GFX.tone ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    var tm = settings.tone ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     if (renderer.toneMapping !== tm) { renderer.toneMapping = tm; scene.traverse(function (o) { if (o.material) { var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m) { m.needsUpdate = true; }); } }); }
     scene.traverse(function (o) {
-      if (o.isPointLight && o !== playerLight) o.visible = GFX.lights;
-      if(o.userData.understory)o.visible=GFX.cover;
-      if (o.isInstancedMesh && o.userData.gk) o.visible = o.userData.gk === 'cover' ? GFX.cover : GFX.props;
+      if (o.isPointLight && o !== playerLight) o.visible = settings.lights;
+      if(o.userData.understory)o.visible=settings.cover;
+      if (o.userData.gk) o.visible = o.userData.gk === 'cover' ? settings.cover : settings.props;
     });
+    var ground = worldRoot?.userData.groundModes;
+    if (ground) ground.mesh.material = settings.simple ? ground.simple : ground.full;
     if(worldRoot)worldRoot.userData.dirtyView=true;
+  }
+  function gfxApply() {
+    NOFX = !GFX.fx; NOFLT = !GFX.nums;
+    try { if (typeof setTime === 'function' && typeof mix !== 'undefined') applyState(mix); } catch (e) {}
+    gfxLayers(GFX);
     var npr = GFX.res > 0 ? GFX.res : maxAutoRatio();
     if(!GFX.res && autoScale)npr=Math.min(npr,autoScale);
     if (Math.abs(npr - pr) > 0.01) { pr = npr; renderer.setPixelRatio(pr); resize(); }
   }
+  var gfxProbeTick = null, gfxUpdateStats;
   (function () {
     var box = document.createElement('div'); box.id = 'gfxBox'; box.hidden = true;
+    box.setAttribute('data-layout-element','');
+    box.setAttribute('aria-label','Окно «Графика»');
     box.style.cssText = 'position:fixed;left:8px;top:48px;z-index:61;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 70px);overflow:auto;background:rgba(14,10,8,.96);border:1px solid #8a6a3a;border-radius:10px;padding:10px;color:#f2e4c8;font:13px/1.35 sans-serif';
     document.body.appendChild(box);
+    let suggestion=null, result='', stopProbe=null, lastFps=0;
+    gfxUpdateStats=function(fps){
+      lastFps=fps;
+      if(!box.hidden&&!gfxProbeTick)updateHudText($('gfxStats'),graphicsDevice.label+' · '+(fps?fps+' FPS · ':'')+'×'+Number(pr.toFixed(2)));
+    };
     function render() {
-      var h = '<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:15px">Графика</b><button class="btn sm" data-gf="x">✖</button></div>';
+      var h = '<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:15px">Графика</b><button class="btn sm" aria-label="Закрыть графику" data-gf="x">✖</button></div>';
+      h+='<div id="gfxStats" style="color:#ffdc91"></div>';
+      if(graphicsDevice.cpu)h+='<div style="margin:4px 0">Браузер рисует игру на процессоре. Выбери «Авто» и нажми «Проверить FPS». Если ускорение уже включено, проверь WebGL на странице chrome://gpu в Chrome.</div>';
+      h+='<div class="gfxTest"><button type="button" class="btn sm" data-gf="probe" id="gfxProbe">Проверить FPS</button>'+
+        '<div id="gfxResult" role="status" style="white-space:pre-line"></div>'+
+        (suggestion?'<button type="button" class="btn sm go" id="gfxUse" data-gf="use">Применить и запомнить</button>':'')+'</div>';
       h += '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">' + GFX_QUALITY.map(function (entry) {
         var active = GFX.quality === entry[0];
         return '<button type="button" class="btn sm' + (active ? ' go' : '') + '" data-gq="' + entry[0] +
           '" aria-pressed="' + active + '">' + entry[1] + '</button>';
       }).join('') + '</div>';
-      h += '<div style="opacity:.7;font-size:12px;margin-bottom:6px">Выключай по одному и смотри, станет ли плавнее. Настройки запоминаются.</div>';
+      h+='<div class="gfxRows">';
       GFX_LIST.forEach(function (it) { h += '<button type="button" class="btn sm aprow' + (GFX[it[0]] ? ' go' : '') + '" data-gf="' + it[0] + '" style="display:block;width:100%;text-align:left;margin-bottom:4px"><span>' + (GFX[it[0]] ? '✔' : '✖') + '</span> ' + it[1] + '</button>'; });
+      h+='</div>';
       h += '<div style="margin:8px 0 4px">Яркость:</div><div style="display:flex;flex-wrap:wrap;gap:4px">'; [0.55, 0.65, 0.75, 0.9, 1.1].forEach(function (r) { h += '<button type="button" class="btn sm' + (GFX.br === r ? ' go' : '') + '" data-gbr="' + r + '">' + Math.round(r * 100) + '%</button>'; });
       h += '</div><div style="margin:8px 0 4px">Насыщенность красок:</div><div style="display:flex;flex-wrap:wrap;gap:4px">'; [0.4, 0.5, 0.6, 0.75, 1].forEach(function (r) { h += '<button type="button" class="btn sm' + (GFX.sat === r ? ' go' : '') + '" data-gsat="' + r + '">' + Math.round(r * 100) + '%</button>'; });
       h += '</div><div style="margin:8px 0 4px">Разрешение картинки (чем ниже — тем легче):</div><div style="display:flex;flex-wrap:wrap;gap:4px">';
       GFX_RES.forEach(function (r) { h += '<button type="button" class="btn sm' + (GFX.res === r ? ' go' : '') + '" data-gres="' + r + '">' + (r ? '×' + r : 'авто') + '</button>'; });
       h += '</div><div style="display:flex;gap:6px;margin-top:10px"><button type="button" class="btn sm" data-gf="allon">Всё включить</button><button type="button" class="btn sm" data-gf="alloff">Всё выключить</button></div>';
       box.innerHTML = h;
+      $('gfxResult').textContent=result;
+      for(const b of box.querySelectorAll('button')){
+        const [key,value]=Object.entries(b.dataset)[0];
+        if(!b.id)b.id='gfx-'+key+'-'+value.replace('.','_');
+        const prefix={gbr:'Яркость',gsat:'Насыщенность',gres:'Разрешение',gq:'Качество'}[key]||'Графика';
+        if(!b.hasAttribute('aria-label'))b.setAttribute('aria-label',prefix+' · '+b.textContent.replace(/[✔✖]/g,'').trim());
+      }
+      gfxUpdateStats(lastFps);
+    }
+    // Benchmark a single frozen view. Repeat the baseline to reject changes in background load.
+    function startProbe(){
+      suggestion=null;result='';render();box.scrollTop=0;
+      const status=$('gfxResult');
+      if(!canAct()||voyageTeam||coopSceneActive||!worldRoot){
+        status.textContent='Проверка доступна в одиночной игре на открытой локации.';return;
+      }
+      const root=worldRoot, original={...GFX}, ratio=pr, stages=[];
+      function add(name,patch){stages.push({name,patch})}
+      add('Текущая графика',{});
+      if(root.userData.groundModes&&!GFX.simple)add('Лёгкая земля',{simple:true});
+      if(GFX.shadow)add('Без теней',{shadow:false});
+      if(GFX.lights)add('Без огней',{lights:false});
+      if(GFX.cover)add('Без травы',{cover:false});
+      if(GFX.props)add('Без декора',{props:false});
+      if(GFX.sat!==1)add('Насыщенность 100%',{sat:1});
+      if(GFX.tone)add('Без тонмаппинга',{tone:false});
+      if(stages.length===1){status.textContent='Уже включены самые лёгкие настройки для этой сцены.';return}
+      add('Повторная проверка',{});
+      let index=-1,warm,frames,start,deadline=performance.now()+24000;
+      for(const b of box.querySelectorAll('button'))b.disabled=!['probe','x'].includes(b.dataset.gf);
+      $('gfxProbe').textContent='Остановить';
+      clearWalk();S.paused=true;
+      function finish(message){
+        if(!stopProbe)return;
+        stopProbe=gfxProbeTick=null;
+        window.removeEventListener('resize',cancel);
+        document.removeEventListener('visibilitychange',cancel);
+        window.removeEventListener('keydown',escape,true);
+        if(menuEl.hidden&&root===worldRoot&&!S.dead&&!transitioning)S.paused=false;
+        perf.last=fpsAcc=fpsN=0;
+        result=message;
+        gfxLayers(GFX);render();
+      }
+      function cancel(){finish('Проверка остановлена. Настройки не изменились.')}
+      function escape(e){
+        if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancel()}
+        else if(!box.contains(e.target))e.stopImmediatePropagation();
+      }
+      function report(){
+        const first=stages[0].fps,last=stages.at(-1).fps,base=(first+last)/2;
+        if(Math.abs(first-last)>.15*base)return finish('FPS сильно менялся. Повтори проверку, когда нагрузка стабилизируется.');
+        const tests=stages.slice(1,-1).sort((a,b)=>b.fps-a.fps),best=tests[0];
+        const lines=tests.map(t=>t.name+' — '+Math.round(t.fps)+' FPS');
+        if(best.fps>Math.max(first,last)+Math.max(2,base*.1))suggestion=best;
+        finish('Замер на паузе · исходно '+Math.round(base)+' FPS\n'+lines.join('\n')+'\n'+
+          (suggestion?'Лучше всего — '+best.name.toLowerCase()+'.':'Заметного выигрыша нет. Оставь как есть.'));
+      }
+      function next(){
+        if(++index===stages.length)return report();
+        const stage=stages[index];
+        status.textContent='Пауза · '+(index+1)+'/'+stages.length+' · '+stage.name;
+        gfxLayers({...original,...stage.patch});
+        warm=performance.now()+240;frames=start=0;
+      }
+      stopProbe=cancel;
+      window.addEventListener('resize',cancel);
+      document.addEventListener('visibilitychange',cancel);
+      window.addEventListener('keydown',escape,true);
+      gfxProbeTick=function(){
+        try{
+          const now=performance.now();
+          if(root!==worldRoot||box.hidden||document.hidden||!S.paused||!menuEl.hidden||transitioning||
+             pr!==ratio||now>deadline||renderer.getContext().isContextLost())return cancel();
+          if(index<0)next();
+          renderer.render(scene,camera);
+          if(now<warm||++frames<4)return;
+          if(!start){start=now;frames=4;return}
+          if(now-start<900||frames<10)return;
+          stages[index].fps=1000*(frames-4)/(now-start);next();
+        }catch(e){cancel();console.warn('Проверка графики прервана',e)}
+      };
     }
     box.addEventListener('click', function (e) {
       var t = e.target.closest('[data-gf],[data-gres],[data-gbr],[data-gsat],[data-gq]'); if (!t) return;
+      const action=t.dataset.gf;
+      if(stopProbe){if(action==='probe'||action==='x')stopProbe();if(action==='x')box.hidden=true;return}
+      if(action==='probe'){startProbe();return}
+      if(action==='use'&&suggestion){
+        Object.assign(GFX,suggestion.patch);
+        if(!('sat' in suggestion.patch))GFX.quality='';
+        result='Применено · '+suggestion.name;suggestion=null;
+        gfxSave();gfxApply();render();return;
+      }
+      suggestion=null;result='';
       var quality = t.getAttribute('data-gq');
       if (quality) { gfxQuality(quality); gfxSave(); gfxApply(); render(); return; }
       if (t.hasAttribute('data-gbr')) GFX.br = parseFloat(t.getAttribute('data-gbr'));
       else if (t.hasAttribute('data-gsat')) GFX.sat = parseFloat(t.getAttribute('data-gsat'));
       else if (t.hasAttribute('data-gres')) { GFX.res = parseFloat(t.getAttribute('data-gres')); autoScale=slow=stableFps=0; }
       else { var k = t.getAttribute('data-gf'); if (k === 'x') { box.hidden = true; return; }
-        if (k === 'allon' || k === 'alloff') GFX_LIST.forEach(function (it) { GFX[it[0]] = (k === 'allon') !== (it[0] === 'near'); });
+        if (k === 'allon' || k === 'alloff') GFX_LIST.forEach(function (it) { GFX[it[0]] = (k === 'allon') !== (it[0] === 'near' || it[0] === 'simple'); });
         else GFX[k] = !GFX[k]; }
       if(t.hasAttribute('data-gres')||t.hasAttribute('data-gf'))GFX.quality = '';
       gfxSave(); gfxApply(); render();
@@ -20724,7 +20885,7 @@ function drakeVellum(){
     var bt = document.createElement('div'); bt.className = 'crow'; bt.style.marginTop = '8px';
     bt.innerHTML = '<button class="btn sm" type="button" id="mGfx">Графика</button>';
     var mp = $('mPerf'); if (mp && mp.parentNode) mp.parentNode.parentNode.insertBefore(bt, mp.parentNode);
-    $('mGfx').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; render(); box.hidden = false; });
+    $('mGfx').addEventListener('click', function () { menuEl.hidden = true; S.paused = prePause; box.hidden = false; render(); box.scrollTop=0; });
     window.__gfxApply = gfxApply;
   })();
 
@@ -22864,6 +23025,10 @@ function drakeVellum(){
       ['ui:#arenaExitBtn', 'Выход с арены', function () { return arenaExitBtn; }],
       ['ui:#arenaHud', 'Сложность и волна арены', function () { return arenaHud; }],
       ['ui:#quickStep', 'Уклонение от удара', function () { return $('quickStep'); }],
+      ['ui:#gfxBox', 'Окно «Графика»', ()=>$('gfxBox')],
+      ['ui:#gfxProbe', 'Проверить FPS', ()=>$('gfxProbe')],
+      ['ui:#gfxUse', 'Применить и запомнить графику', ()=>$('gfxUse')],
+      ['ui:#gfx-gf-simple', 'Лёгкая поверхность земли', ()=>$('gfx-gf-simple')],
       ['ui:#tideMap', battlesOnly()?'Карта боя':'Карта мира', function () { return $('tideMap'); }],
       ['ui:#havenDoor', 'Быстрый портал домой', function () { return $('havenDoor'); }],
       ['player', 'Музыка: пауза и трек', function () { return document.querySelector('.hud .tr .player'); }],
@@ -22910,6 +23075,7 @@ function drakeVellum(){
         e.style.order=o?.row||'';
         e.style.setProperty('--auto-height',Math.max(40,40*(o?.s||1))+'px');
       }
+      if(e.matches('.gfxRows button,.gfxTest button'))e.style.order=o?.row||'';
       var custom = id.slice(0, 3) === 'ui:', transform = layoutTransforms.get(e);
       if (custom && o && !transform) {
         transform = { translate: e.style.translate, scale: e.style.scale, opacity: e.style.opacity, rotate: e.style.rotate };
@@ -22936,6 +23102,10 @@ function drakeVellum(){
         if (o.w) e.style.width = o.w + 'px';
         if (o.h) e.style.height = o.h + 'px';
       }
+      if(e.id==='gfxBox'&&o&&e.offsetWidth){
+        // A large saved window must still leave its close button in reach on rotation.
+        e.style.scale=Math.min(o.s||1,(innerWidth-8)/e.offsetWidth,(innerHeight-8)/e.offsetHeight);
+      }
     }
     // Each axis stores a gap to its nearest edge or an offset from center.
     function anchorAxis(start,size,total){
@@ -22946,10 +23116,12 @@ function drakeVellum(){
     }
     function pin(id,force){
       var o=L[id];
-      if(!o||o.dock||(id.startsWith('ui:')&&!id.startsWith('ui:#arena'))||(!force&&!o.anchor&&!o.x&&!o.y))return;
+      if(!o||o.dock||(id.startsWith('ui:')&&!id.startsWith('ui:#arena')&&id!=='ui:#gfxBox')||
+         (!force&&!o.anchor&&!o.x&&!o.y&&id!=='ui:#gfxBox'))return;
       var node=el(id);
       if(!node||!node.offsetWidth||!node.offsetHeight)return;
       restoreHudOffset(node);
+      if(id==='ui:#gfxBox')apply(id);
       var rect=node.getBoundingClientRect();
       if(force||!o.anchor)o.anchor=[anchorAxis(rect.left,rect.width,innerWidth),anchorAxis(rect.top,rect.height,innerHeight)];
       function target(pair,size,total){
@@ -23039,7 +23211,7 @@ function drakeVellum(){
     }
     function arrangeAuto(){
       // Keep user offsets in the profile, but fit the actual hit areas inside their cells.
-      for(const node of document.querySelectorAll('#invAutoToggle,#autoChoices,#autoChoices button,#autoCustom')){
+      for(const node of document.querySelectorAll('#invAutoToggle,#autoChoices,#autoChoices button,#autoCustom,#gfxBox [data-gf]:not([data-gf=x]):not([data-gf^=all])')){
         if(!node.offsetWidth||!L['ui:#'+node.id])continue;
         const move={translate:node.style.translate,scale:node.style.scale,x:0,y:0};
         const k=ratio(node),r=node.getBoundingClientRect(),parent=node.parentElement.getBoundingClientRect();
@@ -23101,10 +23273,10 @@ function drakeVellum(){
     }
     function dropControl(id,release){
       const node=el(id),o=L[id];
-      if(node?.matches('#autoChoices [data-pickup]')&&o){
+      if(node?.matches('#autoChoices [data-pickup],.gfxRows button,.gfxTest button')&&o){
         // Reorder the choices as rows. This works even when they fill a narrow column.
         if(!o.y)return;
-        const items=Array.from($('autoChoices').querySelectorAll('[data-pickup]')).filter(b=>b.offsetWidth);
+        const items=Array.from(node.closest('#autoChoices,.gfxRows,.gfxTest').querySelectorAll(node.hasAttribute('data-pickup')?'[data-pickup]':'button')).filter(b=>b.offsetWidth);
         const delta=o.y||0;
         const centre=b=>{
           const r=b.getBoundingClientRect();
@@ -23351,7 +23523,7 @@ function drakeVellum(){
     var pinObserver=new ResizeObserver(reposition);
     pinObserver.observe($('invAuto'));
     pinObserver.observe($('autoChoices'));
-    T.forEach(function(t){var e=t[2]();if(e&&!t[0].startsWith('ui:'))pinObserver.observe(e);});
+    T.forEach(function(t){var e=t[2]();if(e&&(!t[0].startsWith('ui:')||e.id==='gfxBox'))pinObserver.observe(e);});
     function bindHud(){
       document.querySelectorAll(hudControls+',#miniTools,#edgeXP,#vitals>div').forEach(e=>pinObserver.observe(e));
       reposition();
@@ -23611,7 +23783,7 @@ function drakeVellum(){
     if (window.MutationObserver) new MutationObserver(function (records) {
       if (refreshLayout || !records.some(function (record) {
         var target = record.target;
-        return target.nodeType === 1 && target.closest('.panel,.cbox,.ocCard,.campaignCard,.questGuideCard,#hudQuick,#lvPop');
+        return target.nodeType === 1 && target.closest('.panel,.cbox,.ocCard,.campaignCard,.questGuideCard,#hudQuick,#lvPop,#gfxBox');
       })) return;
       refreshLayout = setTimeout(reapplyDynamic, 100);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
@@ -30215,6 +30387,7 @@ const square=(()=>{
   var autoScale=0,stableFps=0;
   function frame() {
     requestAnimationFrame(frame);
+    if(gfxProbeTick){clock.getDelta();gfxProbeTick();return}
     if(heart?.city?.active()||heart?.city?.start()){clock.getDelta();return}
     if(fallenSession)return;
     if (coopSceneActive) { clock.getDelta(); return; }
@@ -30339,6 +30512,7 @@ const square=(()=>{
     if (statT > 0.5) {
       var curFps = fpsN / fpsAcc;
       const fpsText=String(Math.round(curFps));
+      gfxUpdateStats(fpsText);
       if(!hudFps.hidden)updateHudText(sFps,fpsText);
       if(menuFps&&!menuEl.hidden)updateHudText(menuFps,fpsText);
       // Only dynamic resolution adapts. Ignore loading, hidden tabs and menus.
@@ -31271,7 +31445,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.4.4';
+   var VERSION = '4.4.5';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -31285,9 +31459,10 @@ function giftTrack(o,g){
       if (localStorage.getItem(NEWS_SEEN_KEY)) return;
       localStorage.setItem(NEWS_SEEN_KEY, '1');
     } catch (e) {}
-    toast('В настройках графики выбери «Авто», чтобы игра сама подбирала разрешение.', '#ffdc91');
+    toast('Если игра тормозит, открой «Графика» и нажми «Проверить FPS».', '#ffdc91');
   });
   var LOG = [
+    ["4.4.5 · Графика","Проверка FPS",["В одиночной игре открой «Графика» и нажми «Проверить FPS». На время замера бой остановится. Игра сравнит настройки в одной сцене и вернёт исходную картинку.","Если есть заметный выигрыш, нажми «Применить и запомнить».","В режиме «Авто» появилась лёгкая поверхность земли для браузеров, которые рисуют на процессоре. Исправили отключение деревьев и камней."]],
     ["4.4.4 · Графика","Плавнее в бою",["В Кровавых вратах скопления сундуков теперь меньше нагружают игру. Вблизи видны все детали, содержимое и правила подбора сохранились.","Игра пропускает участки местности за пределами кадра.","В настройках графики выбери «Авто». Если частота кадров падает, игра снизит разрешение и постепенно вернёт чёткость, когда нагрузка спадёт."]],
     ["4.4.3 · Домой","Деревня и быстрый портал",["Путешествие начинается в деревне. Здесь можно встретить других игроков и найти мастеров.","Нажми на домик рядом с картой, чтобы вернуться в деревню вне боя. Портал перенесёт тебя обратно на то же место.","При запуске игра сама проверяет версию. Если ты уже начал играть, обновление подождёт до следующего запуска."]],
     ["4.4.2 · В бой","Глубины без поручений",["На Перевале и в других сюжетных местах снова есть враги и боссы. Стройка, караваны и мини-игры отключены. Убраны флажки в лагерях и на хижинах.","В настройках инвентаря выбери «Блоки», чтобы изменить размер и текст отдельно для каждой части окна.","Кнопка «Разобрать рюкзак» показывает, что будет продано и сколько мест освободится. Монах может сначала заполнить Ци.","Обновлены скалы, кристаллы, деревья и поверхность земли."]],
@@ -33095,6 +33270,12 @@ const socialChat=(function(){
       #gfxBox { box-sizing:border-box;top:8px!important;max-height:calc(100vh - 16px)!important;
         left:50%!important;transform:translateX(-50%); }
     }
+    #gfxBox { box-sizing:border-box;overscroll-behavior:contain; }
+    #gfxBox .gfxRows,#gfxBox .gfxTest { display:grid;grid-template-columns:minmax(0,1fr); }
+    #gfxBox .gfxTest { gap:5px;margin:6px 0 10px; }
+    #gfxBox #gfxResult:empty { display:none; }
+    #gfxBox #gfxProbe { color:#ffe197;border-color:#bc8b47; }
+    #gfxBox .btn { max-width:100%;white-space:normal;overflow-wrap:anywhere; }
   `;
   document.head.appendChild(st);
   function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
