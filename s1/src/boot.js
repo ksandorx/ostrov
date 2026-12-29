@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.3 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.4 · vk.ru/craftgamescg · См. RIGHTS.txt */
 'use strict';
 window.islandTrial=false;
 window.islandStore = (function(){

@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.3 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.4 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 // Decorative inline icons share the label's colour and scale with the interface.
 const islandSigils=(()=>{
@@ -2123,6 +2123,54 @@ function pressureTick(g,dt,dist,safe){
   // (and their colours) for WebGL, without changing collision or navigation.
   const scenerySource=new WeakMap(),viewVolume=new THREE.Frustum(),viewMatrix=new THREE.Matrix4();
   const viewBall=new THREE.Sphere(),instanceTransform=new THREE.Matrix4();
+  // Packed world meshes stay one draw per material. Only index ranges change
+  // when the camera crosses a tile, never the height grid or collision data.
+  function tileWorldMesh(mesh,grid=0){
+    const geo=mesh.geometry,index=geo.index;
+    if(!index||index.count<6000)return;
+    const pos=geo.attributes.position.array,src=index.array,tiles=new Map();
+    for(let i=0;i<src.length;i+=3){
+      const first=src[i]*3;
+      const key=grid?Math.floor(i/6%grid/14)+Math.floor(i/(6*grid*14))*1024:
+        Math.floor(pos[first]/12)+Math.floor(pos[first+2]/12)*1024;
+      let tile=tiles.get(key);
+      if(!tile){
+        tile={box:new THREE.Box3(),indices:[],visible:true};
+        tiles.set(key,tile);
+      }
+      const lo=tile.box.min,hi=tile.box.max;
+      for(let j=i;j<i+3;j++){
+        const k=src[j]*3,x=pos[k],y=pos[k+1],z=pos[k+2];
+        lo.x=Math.min(lo.x,x);lo.y=Math.min(lo.y,y);lo.z=Math.min(lo.z,z);
+        hi.x=Math.max(hi.x,x);hi.y=Math.max(hi.y,y);hi.z=Math.max(hi.z,z);
+        tile.indices.push(src[j]);
+      }
+    }
+    if(tiles.size<2)return;
+    for(const tile of tiles.values()){
+      tile.box.translate(mesh.position).expandByScalar(.35);
+      tile.indices=new src.constructor(tile.indices);
+    }
+    index.setUsage(THREE.DynamicDrawUsage);
+    (worldRoot.userData.tiles ||= []).push({mesh,tiles:Array.from(tiles.values())});
+  }
+  function clipWorldMesh({mesh,tiles}){
+    if(!mesh.visible)return;
+    const all=mesh.castShadow&&sun.castShadow;
+    let changed=false;
+    for(const tile of tiles){
+      const visible=all||viewVolume.intersectsBox(tile.box);
+      if(visible!==tile.visible){tile.visible=visible;changed=true}
+    }
+    if(!changed)return;
+    const g=mesh.geometry,idx=g.index;
+    let count=0;
+    for(const tile of tiles)if(tile.visible){
+      idx.array.set(tile.indices,count);count+=tile.indices.length;
+    }
+    g.setDrawRange(0,count);
+    if(count){idx.updateRange.count=count;idx.needsUpdate=true}
+  }
   function visibleScenery(){
     camera.updateMatrixWorld();
     viewVolume.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -2134,10 +2182,13 @@ function pressureTick(g,dt,dist,safe){
       rig.visible=viewVolume.intersectsSphere(viewBall);
     }
     const root=worldRoot?.userData;
-    if(!root?.scenery)return;
+    if(!root)return;
     if(root.lastView?.equals(viewMatrix)&&!root.dirtyView)return;
     (root.lastView ||= new THREE.Matrix4()).copy(viewMatrix);root.dirtyView=false;
+    if(root.tiles)for(const part of root.tiles)clipWorldMesh(part);
+    if(!root.scenery)return;
     for(const mesh of root.scenery){
+      if(!mesh.visible)continue;
       const matrix=mesh.instanceMatrix,color=mesh.instanceColor;
       let src=scenerySource.get(mesh);
       if(!src){
@@ -2601,14 +2652,17 @@ function livingStudio(){
     const m=new T.Mesh(geo,mat);m.userData.bankMesh=true;m.castShadow=cast;m.receiveShadow=receive;parent.add(m);return m
  }
 
+ // Select the palette with a uniform, so visiting another cave reuses the same shader.
+ const cavePalette=winter?1:fungus?2:amber?3:0;
  function shade(mat,mode){
    const crown=mode.startsWith('crown');
    mat.toneMapped=false;
-   mat.customProgramCacheKey=()=> 'bank6-'+mode+(mode==='land'?level.b.id+'-'+(mobile||low):'');
+   mat.customProgramCacheKey=()=> 'bank7-'+mode+(mode==='land'?'-'+cave+'-'+(mobile||low):'');
    mat.onBeforeCompile=shader=>{
+     if(mode==='land')shader.uniforms.cavePalette={value:cavePalette};
      Object.assign(shader.uniforms,{bankLevel:{value:level.b.liquid?.level??-500},soilRegion:{value:region},bankTime:clock,drift:{value:wind},grit:{value:dirt},grass:{value:moss},shale:{value:stone}});
      const decl='varying vec3 vBank; uniform float bankTime;\n';
-     const tint=mode==='land'?'varying vec3 vTint,vSlope; uniform float bankLevel; ':'';
+     const tint=mode==='land'?'varying vec3 vTint,vSlope; uniform float bankLevel; uniform int cavePalette; ':'';
      const fogged=crown?'varying float vHide; ':'';
      shader.vertexShader=decl+tint+fogged+(crown?'attribute float hides; ':'')+(tint?'attribute vec3 soil; ':'')+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+
        (tint?'vTint=soil;vSlope=normal;':'')+(crown?'vHide=hides;':'')+
@@ -2641,9 +2695,17 @@ function livingStudio(){
          vec3 trackTint=dry;
          float fleck=smoothstep(.27,.72,large.y+.28*(n.r-.5));
          ${cave?`
-           floorTint=${winter?'mix(vec3(.29,.49,.63),vec3(.73,.84,.91),fleck)*(.49+.48*bed)':fungus?'mix(bed*vec3(.62,.54,.67),base*vec3(.45,.81,.62),fleck)':amber?'mix(bed*vec3(.38,.31,.36),dry*vec3(.91,.65,.39),fleck)':'mix(regional,bed,.22)'};
-           trackTint=${winter?'mix(dry*vec3(.42,.56,.68),bed*vec3(.72,.79,.87),fleck)':'dry*vec3(.87,.75,.66)+vec3(.025,.022,.021)'};
-           ${amber?'rockFace*=vec3(1.05,.82,.71); rockFace+=vec3(.26,.084,.013)*smoothstep(.88,.995,seam)*fleck;':''}
+           trackTint=dry*vec3(.87,.75,.66)+vec3(.025,.022,.021);
+           if(cavePalette==1){
+             floorTint=mix(vec3(.29,.49,.63),vec3(.73,.84,.91),fleck)*(.49+.48*bed);
+             trackTint=mix(dry*vec3(.42,.56,.68),bed*vec3(.72,.79,.87),fleck);
+           }else if(cavePalette==2){
+             floorTint=mix(bed*vec3(.62,.54,.67),base*vec3(.45,.81,.62),fleck);
+           }else if(cavePalette==3){
+             floorTint=mix(bed*vec3(.38,.31,.36),dry*vec3(.91,.65,.39),fleck);
+             rockFace*=vec3(1.05,.82,.71);
+             rockFace+=vec3(.26,.084,.013)*smoothstep(.88,.995,seam)*fleck;
+           }else floorTint=mix(regional,bed,.22);
          `:`
            floorTint*=mix(vec3(.77,.91,.89),vec3(1.07,1.01,.85),fleck);
            rockFace=mix(rockFace,regional,.29);
@@ -2737,6 +2799,7 @@ function livingStudio(){
        for(const [a,i,j] of spans)a.parts.push([attr,i,j]);
      }
      const mesh=add(g,mat,parent,!kind.startsWith('leaf')&&kind!=='glow');
+     if(parent===root&&!decks)tileWorldMesh(mesh);
      if(!decks&&kind.startsWith('leaf')&&!spans.length){
        mesh.userData.understory=true;
        mesh.visible=GFX.cover;
@@ -3028,11 +3091,15 @@ function livingStudio(){
    }
    g.setAttribute('color',new T.BufferAttribute(arr,3));
    const water=new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x000000});
-   water.customProgramCacheKey=()=> 'bankWater-'+(cave?level.b.id:'sea');
+   water.customProgramCacheKey=()=> 'bankWater2-'+cave;
    water.onBeforeCompile=s=>{
+     if(cave){
+       s.uniforms.deep={value:new T.Vector3(...(amber?[.129,.034,.014]:winter?[.036,.103,.18]:fungus?[.018,.087,.107]:[.063,.032,.17]))};
+       s.uniforms.shallows={value:new T.Vector3(...(amber?[.54,.22,.038]:winter?[.29,.48,.56]:fungus?[.096,.296,.26]:[.28,.36,.52]))};
+     }
      s.uniforms.waveTime=clock;s.uniforms.wNoise={value:wind};s.uniforms.bed={value:stone};
      s.vertexShader='varying vec3 waterP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwaterP=position;');
-     s.fragmentShader='varying vec3 waterP; uniform float waveTime; uniform sampler2D wNoise,bed;\n'+s.fragmentShader
+     s.fragmentShader=(cave?'uniform vec3 deep,shallows; ':'')+'varying vec3 waterP; uniform float waveTime; uniform sampler2D wNoise,bed;\n'+s.fragmentShader
      .replace('#include <color_fragment>','')
      .replace('#include <envmap_fragment>',`
        vec2 p=waterP.xz;
@@ -3060,8 +3127,6 @@ function livingStudio(){
        float wake=1.-smoothstep(.02,.165,abs(vColor.x+a.y*.47+.19*b.y-.31-.14*sin(t*3.3+q.x*5.)));
        foam+=wake*.51*smoothstep(.35,.68,micro+a.x);
        ${cave?`
-       vec3 deep=${amber?'vec3(.129,.034,.014)':winter?'vec3(.036,.103,.18)':fungus?'vec3(.018,.087,.107)':'vec3(.063,.032,.17)'};
-       vec3 shallows=${amber?'vec3(.54,.22,.038)':winter?'vec3(.29,.48,.56)':fungus?'vec3(.096,.296,.26)':'vec3(.28,.36,.52)'};
        float ripple=smoothstep(.38,.75,.52*micro+.25*fleck+.22*rip);
        vec3 reflection=mix(deep,shallows,.19+.42*shoal+.15*a.y+.27*ripple);
        reflection=mix(reflection,stone*shallows,.42*edge);
@@ -3541,6 +3606,7 @@ function livingStudio(){
     var terrain = new THREE.Mesh(g,mat);
     terrain.receiveShadow = true; terrain.castShadow = b.kind!=='island' && !isMobile && !document.body.classList.contains('lite');
     studio.ground(terrain);track(g); track(mat); W(terrain);
+    tileWorldMesh(terrain,seg);
   }
   function buildLiquid() {
     liquidMesh = null; liquidMat = null;
@@ -3557,6 +3623,7 @@ function livingStudio(){
     }else animateLiquid(liquidMat,P.b.kind==='cave');
     liquidMesh = new THREE.Mesh(g, liquidMat); liquidMesh.position.y = L.level; liquidMesh.userData.cave = P.b.kind === 'cave';
     track(g); track(liquidMat); W(liquidMesh);
+    if(liquidMat.toneMapped===false)tileWorldMesh(liquidMesh,seg);
   }
 
   /* ================= ВЫБОР МЕСТ: лагерь, шахта, портал, локации ================= */
@@ -7652,7 +7719,11 @@ function livingStudio(){
     }
   }
 
-  function disposeLevel() {
+  function disposeLevel(held) {
+    function release(o){
+      if(held && o?.isMaterial)held.add(o);
+      else o?.dispose?.();
+    }
     P.trail?.stops.forEach(v=>v.tag.remove());
     tideClean();
     if(typeof resetGuard==='function')resetGuard();
@@ -7662,10 +7733,10 @@ function livingStudio(){
       worldRoot.traverse(function (o) {
         if (o.isInstancedMesh && o.dispose) o.dispose();
         if (o.geometry) o.geometry.dispose();
-        if (o.material) { if (o.material.length) o.material.forEach(function (mm) { mm.dispose(); }); else o.material.dispose(); }
+        if (Array.isArray(o.material)) o.material.forEach(release); else release(o.material);
       });
     }
-    worldDisposables.forEach(function (o) { if (o && o.dispose) o.dispose(); });
+    worldDisposables.forEach(release);
     worldDisposables = []; worldRoot = null;
     camps.forEach(function (c) { if (c.tag) c.tag.remove(); });
     villageNpcs.forEach(function (n) { if (n.tag) n.tag.remove(); }); villageNpcs = [];
@@ -8390,8 +8461,8 @@ function depthMap(p){
 
 
 
-  function genLevel(depth) {
-    disposeLevel();
+  function genLevel(depth,held) {
+    disposeLevel(held);
     var crystalIndex=crystalIndexAtDepth(depth), crystalStage=crystalIndex>=0?CRYSTAL_STAGES[crystalIndex]:null, crystalMission=!!crystalStage&&crystalGateOpen(crystalIndex)&&!crystalFound(crystalIndex), castleScene=S.prologueStage>=3 && S.prologueStage<=5 && depth===2, frontierMission=crystalMission, completedStoryRegion=(crystalIndex>=0&&crystalFound(crystalIndex))||(depth===4&&S.firstOutpost)||(depth===15&&S.chapter2Stage>=2)||(depth===17&&S.chapter2Stage>=4), outpostMission=S.firstCrystal && !S.firstOutpost && depth===4, chapterRegion=S.barrierActivated&&(depth===15||depth===17), baseBiome=BIOMES[0], levelBiome=biomeFor(depth);
     if(battlesOnly()){
       crystalIndex=-1; crystalStage=null;
@@ -8501,7 +8572,6 @@ function depthMap(p){
       LV.midLvl=LV.battle.base;
     }
     if((castleScene && LV.cleared) || completedStoryRegion) activatePortal();
-    buildMiniBase();
     /* вброд: по воде и лаве можно ходить (поверхность выравнивается под ногами) */
     if (b.liquid && P.liqLevel > -50) { P.HG0 = HG.slice(); var fl = P.liqLevel + 0.1; for (i = 0; i < HG.length; i++) if (HG[i] < fl) HG[i] = fl; P.wadeMin = P.liqLevel - (b.kind === 'island' ? 1 : 3.2); nav = null; }
     // Match the two tapered twelve-sided steps, including the shrine rotation.
@@ -8597,10 +8667,11 @@ function depthMap(p){
   /* ================= ФОН МИНИКАРТЫ ================= */
   var baseMap = document.createElement('canvas'); baseMap.width = baseMap.height = 240;
   function buildMiniBase() {
+    if(P.miniReady)return;
     var g = baseMap.getContext('2d'), N = 240, img = g.createImageData(N, N), x, y, p, h, c, pal = P.b.pal, lv = P.liqLevel;
     var lq = C(P.b.liquid ? P.b.liquid.color : 0x10202c), cs = [C(pal.a), C(pal.rock), C(pal.peak)].map(function (cc) { return [cc.r * 255, cc.g * 255, cc.b * 255]; });
     for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
-      h = H(-HALF + (x + 0.5) / N * HALF * 2, -HALF + (y + 0.5) / N * HALF * 2);
+      h = hAt0(-HALF + (x + 0.5) / N * HALF * 2, -HALF + (y + 0.5) / N * HALF * 2);
       if (P.b.liquid && h < lv - 0.8) c = [lq.r * 120, lq.g * 120, lq.b * 120];
       else if (P.b.liquid && h < lv + 0.25) c = [lq.r * 255, lq.g * 255, lq.b * 255];
       else if (P.b.kind === 'island' && h < 0.8) c = [214, 196, 148];
@@ -8610,6 +8681,7 @@ function depthMap(p){
       p = (y * N + x) * 4; img.data[p] = Math.min(255, c[0]); img.data[p + 1] = Math.min(255, c[1]); img.data[p + 2] = Math.min(255, c[2]); img.data[p + 3] = 255;
     }
     g.putImageData(img, 0, 0);
+    P.miniReady=true;
   }
 
 // ===== items =====
@@ -15335,6 +15407,8 @@ function confirmAutoBoss(atAltar){
   var DCOL = [0xf2f2f2, 0x5aa0ff, 0xffe14a, 0x4be06a, 0xff8a2a, 0xc070ff, 0xffe9a0];
   var DG = { sack: new THREE.SphereGeometry(0.3, 10, 8), tie: new THREE.ConeGeometry(0.12, 0.26, 6), beam: new THREE.CylinderGeometry(0.1, 0.16, 3.6, 8, 1, true), hit: new THREE.SphereGeometry(1.0, 8, 6) };
   var DM = [], dropHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  // Selection proxies are still raycast, but never need a transparent draw pass.
+  dropHitMat.visible=false;
   DCOL.forEach(function (c, t) {
     DM.push({
       sack: new THREE.MeshStandardMaterial({ color: 0x7a5a3a, emissive: c, emissiveIntensity: 0.45, roughness: 0.9, flatShading: true }),
@@ -15342,7 +15416,7 @@ function confirmAutoBoss(atAltar){
       glow: new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9, fog: false })
     });
   });
-  function removeDrop(d) { scene.remove(d.g); if (d.tag) d.tag.remove(); var k = drops.indexOf(d); if (k >= 0) drops.splice(k, 1); }
+  function removeDrop(d) { scene.remove(d.g); if (d.tag) d.tag.remove(); var k = drops.indexOf(d); if (k >= 0) drops.splice(k, 1); if(d.chest)dropViewDirty=true; }
   // Match the triangles actually rendered, including low-detail terrain and beaches.
   function lootHeight(x,z){
     const trail=P.trail;
@@ -15379,7 +15453,7 @@ function confirmAutoBoss(atAltar){
       const px=x+k*Math.cos(a),pz=z+k*Math.sin(a);
       if(!lootStand(px,pz,r,chest))continue;
       if(!fallback)fallback={x:px,z:pz};
-      if(!drops.some(d=>Math.hypot(d.x-px,d.z-pz)<r+(d.radius||.35)))return {x:px,z:pz};
+      if(!drops.some(d=>(d.x-px)**2+(d.z-pz)**2<(r+(d.radius||.35))**2))return {x:px,z:pz};
     }
     if(fallback)return fallback;
     // Keep scripted rewards accessible even if the source fell in water or behind a wall.
@@ -15598,9 +15672,55 @@ function confirmAutoBoss(atAltar){
       }
     });
   }
+  // One draw per rarity for distant chests. The original objects retain their
+  // individual loot, position, label, collision and interaction target.
+  var dropViewDirty=false;
+  function chestBatch(rarity){
+    const groups=worldRoot.userData.chestBatches ||= new Map();
+    if(groups.has(rarity))return groups.get(rarity);
+    const wood=[0xa95b2b,0x1b5b97,0x9e2419,0x3e1569,0xfff0cc][rarity];
+    const iron=[0x353039,0x243750,0x5b2217,0x231332,0xad5a14][rarity];
+    const gold=[0xc78c51,0xbce5ff,0xffc337,0xe5ccff,0xffc54e][rarity];
+    const model=treasureModel(new THREE.Group(),'cofferFar'+rarity,(oval,box,shape)=>{
+      box(wood,0,.26,0,1.14,.5,.71);
+      box(iron,0,.49,0,1.19,.07,.77);
+      const arc=new THREE.CylinderGeometry(.36,.36,1.14,6,1,false,0,Math.PI);
+      shape(arc,wood,0,.53,0,1,1,1,0,0,Math.PI/2);
+      for(const s of [-1,1]){
+        box(iron,s*.46,.26,0,.1,.51,.75);
+        shape(new THREE.CylinderGeometry(.38,.38,.1,6,1,true,0,Math.PI),iron,s*.46,.53,0,1,1,1,0,0,Math.PI/2);
+        box(gold,0,.47,s*.394,.22,.22,.05,0,0,.785);
+        if(rarity>=3)shape(new THREE.OctahedronGeometry(1),gold,s*.52,.79,0,.16,.34,.15);
+      }
+    });
+    const batch={model,mesh:null,count:0};
+    groups.set(rarity,batch);
+    return batch;
+  }
+  function addBatchedChest(d){
+    const batch=chestBatch(d.rar);
+    let m=batch.mesh;
+    if(!m||m.instanceMatrix.count===batch.count){
+      const next=new THREE.InstancedMesh(batch.model.geometry,batch.model.material,m?batch.count*2:32);
+      next.frustumCulled=false;next.receiveShadow=true;
+      next.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if(m){
+        next.instanceMatrix.array.set(m.instanceMatrix.array);
+        worldRoot.remove(m);m.dispose();
+      }
+      batch.mesh=m=next;worldRoot.add(m);
+    }
+    if(!d.batchPose){
+      // The hit sphere needs its world transform even when the detailed
+      // chest is detached from the scene while the instance represents it.
+      d.g.updateMatrixWorld(true);
+      d.batchPose=d.g.matrix.clone();
+    }
+    m.setMatrixAt(batch.count++,d.batchPose);
+  }
   function galleryCoffer(g,rar){
     const ti=SK_RCI[rar];
-    treasureModel(g,'coffer'+rar,(oval,box,shape)=>{
+    return treasureModel(g,'coffer'+rar,(oval,box,shape)=>{
       const oak=[0xa95b2b,0x1b5b97,0x9e2419,0x3e1569,0xfff0cc][rar],iron=[0x353039,0x243750,0x5b2217,0x231332,0xad5a14][rar],
         trim=[0xc78c51,0xbce5ff,0xffc337,0xe5ccff,0xffc54e][rar],jewel=RCOLN[ti];
       box(0x341e19,0,.249,0,1.12,.47,.698);
@@ -15690,13 +15810,14 @@ function confirmAutoBoss(atAltar){
     const ti=SK_RCI[rar],g=new THREE.Group(),py=lootHeight(x,z);
     restLoot(g,x,z,Math.atan2(player.x-x,player.z-z),radius);
     g.scale.setScalar(size);
-    galleryCoffer(g,rar);
+    const detail=galleryCoffer(g,rar);
     var glow=new THREE.Sprite(DM[ti].glow);glow.scale.set(.8+rar*.24,.8+rar*.24,1);glow.position.y=rar===4?1.08:.56;g.add(glow);
     var hit = new THREE.Mesh(DG.hit, dropHitMat); hit.position.y = 0.5; hit.userData.drop = true; g.add(hit);
     scene.add(g);
     var tag = document.createElement('div'); tag.className = 'dtag'; tag.style.setProperty('--rc', RCOL[ti]); tag.textContent = CH_N[rar]; $('floaters').appendChild(tag);
     var d = { g: g, item: { chest: 1, tier: ti, name: CH_N[rar] }, chest: true, rar: rar, radius:radius, x: x, z: z, y: py, tag: tag, ph: Math.random() * 6, age: 0, beam: { material: {} }, glow: glow };
     hit.userData.dropRef = d; tag.addEventListener('click', function (ev) { ev.stopPropagation(); if (S.paused || transitioning) return; sfxInit(); player.target = null; player.pending = d; player.dest = { x: d.x, z: d.z }; });
+    d.detail=detail;dropViewDirty=true;
     drops.push(d); return d;
   }
   function openChest(d, quiet) {
@@ -15746,21 +15867,28 @@ function confirmAutoBoss(atAltar){
   var dropTagTime = 0;
   function updateDrops(dt, t) {
     dropTagTime += dt;
-    if(drops.length>20&&dropTagTime<.05&&!drops.some(d=>d.toss||d.fall))return;
+    if(!dropViewDirty&&drops.length>20&&dropTagTime<.05&&!drops.some(d=>d.toss||d.fall))return;
+    dropViewDirty=false;
+    worldRoot.userData.chestBatches?.forEach(b=>b.count=0);
     dt = dropTagTime;
     dropTagTime = 0;
     var compact = compactLootEffects(), labels = null;
     if (compact) {
-      labels = new Set(drops.map(function (d) {
-        var dx = d.x - player.x, dz = d.z - player.z;
-        var distance = dx * dx + dz * dz;
-        var priority = d.tut ? 900 : (d.chest || (!d.gold && d.item && d.item.tier >= 4)) ? 100 : 0;
-        return { drop: d, distance: distance, score: distance - priority };
-      }).filter(function (entry) {
-        return entry.distance <= 900;
-      }).sort(function (a, b) {
-        return a.score - b.score;
-      }).slice(0, NOFX || LITE || isMobile ? 6 : 12).map(function (entry) { return entry.drop; }));
+      // Keep just the nearest labels, including the same priority and tie order.
+      const limit=NOFX||LITE||isMobile?6:12,nearest=[],scores=[];
+      for(const d of drops){
+        const dx=d.x-player.x,dz=d.z-player.z,dd=dx*dx+dz*dz;
+        if(dd>900)continue;
+        const score=dd-(d.tut?900:d.chest||(!d.gold&&d.item?.tier>=4)?100:0);
+        let j=nearest.length;
+        if(j===limit&&score>=scores[j-1])continue;
+        while(j>0&&score<scores[j-1]){
+          if(j<limit){scores[j]=scores[j-1];nearest[j]=nearest[j-1]}
+          j--;
+        }
+        scores[j]=score;nearest[j]=d;
+      }
+      labels=new Set(nearest);
     }
     const visible=[];
     for(const d of drops){
@@ -15773,32 +15901,47 @@ function confirmAutoBoss(atAltar){
       const dx=d.x-player.x,dz=d.z-player.z,dd=dx*dx+dz*dz;
       d.g.visible=ready&&dd<=900;
       const settled=d.g.visible&&!d.toss&&!d.fall;
-      if(d.g.userData.foot)d.g.userData.foot.visible=settled&&(d.chest||!compact);
+      const batched=d.chest&&d.detail&&settled&&!d.guide&&!d.tut&&
+        (compact?(dd>16||!labels.has(d)):dd>144);
+      if(d.detail)d.detail.visible=!batched;
+      if(batched)addBatchedChest(d);
+      if(d.g.userData.foot)d.g.userData.foot.visible=settled&&!batched&&(d.chest||!compact);
       d.beam.visible=settled&&!compact&&!d.chest&&d.item.tier>=4;
       d.glow.visible=settled&&!NOFX&&(!compact||d.item.tier>=5)&&(d.item.tier>=2||d.chest&&d.rar>=1);
+      if(d.detail){
+        if(batched&&!d.glow.visible){
+          if(d.g.parent===scene)scene.remove(d.g);
+        }else if(!d.g.parent)scene.add(d.g);
+      }
       if(settled&&(!compact||labels.has(d)))visible.push({d,score:dd-(d.guide||d.tut?1500:d.item.tier*45)});
-      else if(d.tag.style.visibility!=='hidden')d.tag.style.visibility='hidden';
+      else if(d.tag.parentNode)d.tag.remove();
     }
+    worldRoot.userData.chestBatches?.forEach(({mesh,count})=>{
+      mesh.count=count;mesh.visible=count>0;
+      if(count){mesh.instanceMatrix.updateRange.count=count*16;mesh.instanceMatrix.needsUpdate=true}
+    });
     const used=[];
     for(const {d} of visible.sort((a,b)=>a.score-b.score)){
       const y=d.y+(d.chest?(d.rar===4?2.12:d.rar===3?1.75:1.26):d.gold?.34:.56);
       vtmp.set(d.x,y,d.z).project(camera);
       const sx=(vtmp.x*.5+.5)*VW,sy=(.5-vtmp.y*.5)*VH,r=Math.min(122,10+d.tag.textContent.length*3.35);
       if(vtmp.z>1||vtmp.z< -1||used.length>=16||used.some(p=>Math.abs(p.y-sy)<21&&Math.abs(p.x-sx)<r+p.r)){
-        d.tag.style.visibility='hidden';continue;
+        if(d.tag.parentNode)d.tag.remove();
+        continue;
       }
+      if(!d.tag.parentNode)$('floaters').appendChild(d.tag);
       used.push({x:sx,y:sy,r});placeTag(d.tag,d.x,y,d.z,30);
     }
   }
-  function tryPickup(d, quiet) {
+  function tryPickup(d, quiet, deferRefresh) {
     if (!d || d.fall>0 || drops.indexOf(d) < 0) return false;
     if(quiet&&(d.guide||d.tut||LV.trail&&d.item.id!=null&&d.item.id===S.villageJournal?.trailBlade?.id))return false;
-    if (d.chest) { openChest(d, quiet); if (!quiet) refreshAll(); return !drops.includes(d); }
+    if (d.chest) { openChest(d, quiet); if (!quiet&&!deferRefresh) refreshAll(); return !drops.includes(d); }
     if (d.gold) {
       var gn = d.item.gold; S.gold += gn; saveDirty = true; sfx('gold');
       if (lootNotices) floatText(d.x, d.y + 1.2, d.z, '+' + gn + ' з.', '#f2cd6a', 16);
       if (!compactLootEffects()) addRing(d.x, d.y, d.z, 0xffcf5c, 1.5, 0.4);
-      removeDrop(d); if (!quiet) refreshAll(); return true;
+      removeDrop(d); if (!quiet&&!deferRefresh) refreshAll(); return true;
     }
     if(LV.trail&&S.villageJournal.trail==='loot'&&d.item.id===S.villageJournal.trailBlade.id){
       if(S.bag.length>=S.bagMax){toast('Освободи место в рюкзаке');return false}
@@ -15806,7 +15949,7 @@ function confirmAutoBoss(atAltar){
       trailStep('gear',isMonk()?'Открой «Герой» и надень боевые бинты.':'Открой «Герой», выбери клинок и нажми «Надеть». Чтобы идти без него, нажми на меня.');
       refreshAll();return true;
     }
-    if (pickupItem(d.item)) { if (!compactLootEffects()) addRing(d.x, d.y, d.z, DCOL[d.item.tier], 1.4, 0.4); removeDrop(d); if (!quiet) refreshAll(); return true; }
+    if (pickupItem(d.item)) { if (!compactLootEffects()) addRing(d.x, d.y, d.z, DCOL[d.item.tier], 1.4, 0.4); removeDrop(d); if (!quiet&&!deferRefresh) refreshAll(); return true; }
     return false;
   }
   function giveGold(x, y, z, n) {
@@ -17759,7 +17902,8 @@ function renderKey(ctx,body,output,n,base){
     for (var s = 0; s < 40; s++) {
       var b = skBtns[s]; if (b.style.display === 'none') continue;
       var cdEl = b.querySelector('.cd'); if (!cdEl) continue;
-      cdEl.style.height = (S.cd[s] > 0 ? S.cd[s] / Math.max(1, S.cdMax[s]) * 100 : 0).toFixed(0) + '%';
+      const height=(S.cd[s] > 0 ? S.cd[s] / Math.max(1, S.cdMax[s]) * 100 : 0).toFixed(0) + '%';
+      if(cdEl.style.height!==height)cdEl.style.height=height;
       var id = S.bar[s]; b.classList.toggle('auraLive',!!battleAura&&id===battleAura.def.id); b.classList.toggle('off', id >= 0 && id !== undefined && skEnergy(id) < skMpOf(skDef(id)));
     }
   }
@@ -20058,7 +20202,15 @@ function drakeVellum(){
     if (A.state === 'done') { A.doneT -= dt; return; }
     if (A.state !== 'fight') return;
     A.t += dt; A.col = (A.col || 0) - dt;
-    if (A.col <= 0) { A.col = 0.8; for (var ci = 0; ci < drops.length; ci++) { var cd = drops[ci]; if (!cd.toss&&!cd.fall&&(cd.chest?chestInRange(cd):Math.hypot(cd.x-player.x,cd.z-player.z)<14)) { try { tryPickup(cd); } catch (ec) {} } } }
+    if (A.col <= 0) {
+      A.col = 0.8;
+      let picked=false;
+      for(const cd of drops.slice()){
+        if(cd.toss||cd.fall||!(cd.chest?chestInRange(cd):Math.hypot(cd.x-player.x,cd.z-player.z)<14))continue;
+        try {if(tryPickup(cd,false,true))picked=true} catch(ec){}
+      }
+      if(picked)refreshAll();
+    }
     if(!alive&&!A.toSpawn&&!A.pendingBoss){arenaWaveEnd();return}
     var cap = Math.min(isMobile ? 28 : 45, 8 + A.wave) + (A.wave % 100 === 0 ? 15 : 0);
     A.spawnT -= dt;
@@ -20348,11 +20500,11 @@ function drakeVellum(){
   function lightsLite() { scene.traverse(function (o) { if (o.isPointLight && o !== playerLight) o.visible = !LITE; }); }
   function setLite(on, boot) {
     LITE = !!on; document.body.classList.toggle('lite', LITE); try { localStorage.setItem('sunset-lite', LITE ? '1' : '0'); } catch (e) {}
-    renderer.shadowMap.enabled = !LITE;
-    scene.traverse(function (o) { if (o.material) { var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m) { m.needsUpdate = true; }); } });
-    sun.castShadow = !LITE;
-    if (!boot || !gfxHad) { GFX.shadow = !LITE; GFX.lights = !LITE; GFX.near = LITE; gfxSave(); } gfxApply(); return;
-    pr = LITE ? (isMobile ? Math.min(dpr, 1.25) : 1) : Math.min(dpr, 1.5); renderer.setPixelRatio(pr); resize();
+    if(GFX.quality==='auto')gfxQuality('auto');
+    else if(!boot){
+      GFX.shadow=!LITE; GFX.lights=!LITE; GFX.near=LITE; GFX.quality=''; gfxSave();
+    }
+    gfxApply();
   }
   (function () {
     var box = document.createElement('div'); box.id = 'perfBox'; box.hidden = true;
@@ -20479,7 +20631,8 @@ function drakeVellum(){
   var GFX_QUALITY = [['auto', 'Авто'], ['low', 'Низкое'], ['medium', 'Среднее'], ['high', 'Высокое']];
   // Quality affects presentation only. Keep combat telegraphs independent of these presets.
   function gfxQuality(mode) {
-    var level = mode === 'auto' ? (LITE ? 'low' : isMobile ? 'medium' : 'high') : mode;
+    var level = mode === 'auto' ? (LITE || isMobile ? 'low' : 'medium') : mode;
+    autoScale=slow=stableFps=0;
     GFX.quality = mode;
     GFX.shadow = level === 'high';
     GFX.lights = level === 'high';
@@ -20488,15 +20641,34 @@ function drakeVellum(){
     GFX.nums = level !== 'low';
     GFX.near = level === 'low';
     GFX.props = GFX.tone = true;
-    GFX.res = level === 'low' ? 0.75 : level === 'medium' ? 1 : 0;
+    GFX.res = mode === 'auto' ? 0 : level === 'low' ? 0.75 : level === 'medium' ? 1 : 0;
   }
   var GFX_LIST = [['shadow', 'Тени'], ['lights', 'Свет от костров, окон, алтарей'], ['tone', 'Кинематографичные цвета (тонмаппинг)'], ['props', 'Деревья, камни, постройки-декор'], ['cover', 'Трава и мелкий декор'], ['fx', 'Эффекты навыков (кольца, искры)'], ['nums', 'Числа урона'], ['near', 'Не рисовать врагов дальше 30 м']];
-  var gfxHad = false, GFX_RES = [0, 0.5, 0.75, 1, 1.25, 1.5, 2];
+  var GFX_RES = [0, 0.5, 0.75, 1, 1.25, 1.5, 2];
   function gfxSave() { try { localStorage.setItem('sunset-gfx', JSON.stringify(GFX)); } catch (e) {} }
   function gfxLoad() {
     var raw = null; try { raw = localStorage.getItem('sunset-gfx'); } catch (e) {}
-    if (raw) { gfxHad = true; try { var o = JSON.parse(raw); for (var k in o) if (k in GFX) GFX[k] = o[k]; if (o.v !== 2) { GFX.br = 0.75; GFX.sat = 0.6; GFX.v = 2; } return; } catch (e) {} }
-    GFX.shadow = !LITE; GFX.lights = !LITE; GFX.near = !!LITE;
+    if (raw) { try { var o = JSON.parse(raw); for (var k in o) if (k in GFX) GFX[k] = o[k]; if (o.v !== 2) { GFX.br = 0.75; GFX.sat = 0.6; GFX.v = 2; } return; } catch (e) {} }
+    GFX.quality='auto';
+  }
+  function maxAutoRatio(){
+    if(GFX.quality==='auto')return Math.min(dpr,isMobile?1.25:1);
+    return LITE ? (isMobile ? Math.min(dpr,1.25) : 1) : Math.min(dpr,1.5);
+  }
+  function adaptResolution(fps,valid){
+    if(GFX.res || !valid){slow=stableFps=0;return}
+    const adaptive=GFX.quality==='auto',floor=adaptive?.5:.75;
+    // Drop quickly under sustained load, recover one step only after 8 smooth seconds.
+    slow=fps<(adaptive?36:30)?slow+1:0;
+    stableFps=fps>54?stableFps+1:0;
+    let next=pr;
+    if(slow>=(fps<20?2:4)&&pr>floor)next=Math.max(floor,pr-(fps<25?.25:.125));
+    else if(stableFps>=16&&autoScale&&pr<maxAutoRatio())next=Math.min(maxAutoRatio(),pr+.125);
+    if(next===pr)return;
+    slow=stableFps=0;
+    autoScale=next>=maxAutoRatio()?0:next;
+    pr=next;
+    renderer.setPixelRatio(pr);
   }
   function gfxApply() {
     NOFX = !GFX.fx; NOFLT = !GFX.nums;
@@ -20511,7 +20683,7 @@ function drakeVellum(){
       if (o.isInstancedMesh && o.userData.gk) o.visible = o.userData.gk === 'cover' ? GFX.cover : GFX.props;
     });
     if(worldRoot)worldRoot.userData.dirtyView=true;
-    var npr = GFX.res > 0 ? GFX.res : (LITE ? (isMobile ? Math.min(dpr, 1.25) : 1) : Math.min(dpr, 1.5));
+    var npr = GFX.res > 0 ? GFX.res : maxAutoRatio();
     if(!GFX.res && autoScale)npr=Math.min(npr,autoScale);
     if (Math.abs(npr - pr) > 0.01) { pr = npr; renderer.setPixelRatio(pr); resize(); }
   }
@@ -20541,11 +20713,12 @@ function drakeVellum(){
       if (quality) { gfxQuality(quality); gfxSave(); gfxApply(); render(); return; }
       if (t.hasAttribute('data-gbr')) GFX.br = parseFloat(t.getAttribute('data-gbr'));
       else if (t.hasAttribute('data-gsat')) GFX.sat = parseFloat(t.getAttribute('data-gsat'));
-      else if (t.hasAttribute('data-gres')) GFX.res = parseFloat(t.getAttribute('data-gres'));
+      else if (t.hasAttribute('data-gres')) { GFX.res = parseFloat(t.getAttribute('data-gres')); autoScale=slow=stableFps=0; }
       else { var k = t.getAttribute('data-gf'); if (k === 'x') { box.hidden = true; return; }
         if (k === 'allon' || k === 'alloff') GFX_LIST.forEach(function (it) { GFX[it[0]] = (k === 'allon') !== (it[0] === 'near'); });
         else GFX[k] = !GFX[k]; }
-      GFX.quality = ''; gfxSave(); gfxApply(); render();
+      if(t.hasAttribute('data-gres')||t.hasAttribute('data-gf'))GFX.quality = '';
+      gfxSave(); gfxApply(); render();
     });
     gfxLoad(); if (GFX.quality === 'auto') gfxQuality('auto'); setTimeout(gfxApply, 700);
     var bt = document.createElement('div'); bt.className = 'crow'; bt.style.marginTop = '8px';
@@ -23837,11 +24010,14 @@ function drakeVellum(){
     for (i = 0; i < goblins.length; i++) if (!goblins[i].dead) roots.push(goblins[i].mesh);
     var gh = ray.intersectObjects(roots, true), gd = Infinity, g = null;
     for (i = 0; i < gh.length; i++) { var o = gh[i].object; while (o && !o.userData.gob) o = o.parent; if (o && o.userData.gob && !o.userData.gob.dead) { g = o.userData.gob; gd = gh[i].distance; break; } }
-    var dr = [], k; for (k = 0; k < drops.length; k++) dr.push(drops[k].g);
+    var dr = [], k; for (k = 0; k < drops.length; k++) {
+      const hit=drops[k].g.children.find(o=>o.userData.dropRef);
+      if(hit)dr.push(hit);
+    }
     var ah = altar ? ray.intersectObject(altar.g, true) : [], ad = Infinity; for (k = 0; k < ah.length; k++) if (ah[k].object.userData.altar) { ad = ah[k].distance; break; }
     var ch = frontierCrystal && frontierCrystal.revealed && !frontierCrystal.collected ? ray.intersectObject(frontierCrystal.g, true) : [], cd = Infinity, cref = null; for(k=0;k<ch.length;k++) if(ch[k].object.userData.frontierCrystal){cd=ch[k].distance;cref=frontierCrystal;break;}
     var oh = outpost && outpost.revealed && !outpost.claimed ? ray.intersectObject(outpost.g, true) : [], od = Infinity, oref = null; for(k=0;k<oh.length;k++) if(oh[k].object.userData.outpostFlag){od=oh[k].distance;oref=outpost;break;} var fr=regionFinds.filter(function(f){return !S.grayFinds[f.index]&&f.g.visible;}).map(function(f){return f.g;}), fh=fr.length?ray.intersectObjects(fr,true):[], fd=Infinity, fref=null; for(k=0;k<fh.length;k++){var fo=fh[k].object;while(fo&&!fo.userData.regionFindRef)fo=fo.parent;if(fo&&fo.userData.regionFindRef){fd=fh[k].distance;fref=fo.userData.regionFindRef;break;}}
-    var dh = ray.intersectObjects(dr, true), dd = Infinity, dref = null;
+    var dh = ray.intersectObjects(dr, false), dd = Infinity, dref = null;
     for (k = 0; k < dh.length; k++) if (dh[k].object.userData.dropRef) { dref = dh[k].object.userData.dropRef; dd = dh[k].distance; break; }
     var vr = villageNpcs.filter(n=>n.g.visible).map(function(n){return n.g;}), vh = vr.length ? ray.intersectObjects(vr,true) : [], vd = Infinity, vref = null;
     for (k = 0; k < vh.length; k++) { var vo=vh[k].object; while(vo && !vo.userData.villager) vo=vo.parent; if(vo && vo.userData.villager){ vref=villageNpcs.filter(function(n){return n.g===vo;})[0]; vd=vh[k].distance; break; } }
@@ -24111,9 +24287,10 @@ function drakeVellum(){
   var walkKeys={}, walking=false, striking=false, jumpY=0,jumpSpeed=0,jumps=0;
   var evadeStyle=0, evade=null, evadeCD=0, motionLevel=null;
   try { evadeStyle=[0,1,2][+localStorage.getItem('ostrov-evade')]||0; }catch(e){}
+  const actionBlockers=['characterGate','metaBox','nhub','menu','hudQuick'];
   function canAct(){if(heart?.city?.active()||convoy?.locked)return false;
     return !S.paused && !S.dead && !transitioning && LV && $('welcome').hidden && $('create').hidden &&
-      !document.body.classList.contains('layEdit') && !document.querySelector('#characterGate:not([hidden]),#metaBox:not([hidden]),#nhub:not([hidden]),#menu:not([hidden]),#hudQuick:not([hidden])');
+      !document.body.classList.contains('layEdit') && !actionBlockers.some(id=>$(id)?.hidden===false);
   }
   function clearWalk(){walkKeys={};striking=false;input.camKey=0;}
   window.addEventListener('blur',clearWalk);
@@ -26204,13 +26381,13 @@ function checkParry(g){
   addRing(g.x,g.y+.6,g.z,0xffd171,1.2,.26);sfx('swing');
   return true;
 }
-function updateParry(dt,a){
+function updateParry(dt,a,b){
   guard.brace=Math.max(0,(guard.brace||0)-dt);
   if(!guard.brace)guard.against=null;
   guard.lock=Math.max(0,(guard.lock||0)-dt);
-  parryBtn.hidden=!(a?.foe&&!voyageTeam&&!guard.lock&&!evade&&!jumpY&&canAct());
-  if(parryBtn.hidden)return;
-  const b=attackButton.getBoundingClientRect();
+  const show=!!(a?.foe&&!voyageTeam&&!guard.lock&&!evade&&!jumpY&&canAct());
+  if(parryBtn.hidden===show)parryBtn.hidden=!show;
+  if(!show)return;
   parryBtn.style.top=clamp(b.top-52,6,innerHeight-54)+'px';
   parryBtn.style.left=clamp(b.right-102,4,innerWidth-108)+'px';
   parryBtn.style.borderColor=a.t<=.24?'#8efad0':'#b99058';
@@ -26272,7 +26449,9 @@ function updateParry(dt,a){
     }
     for(const a of eAoe)if(a.t>0&&!a.caster?.dead&&(!next||next.t>a.t)&&inStrike(a,player.x,player.z))next=a;
     guard.pool.forEach((p,i)=>{for(let k=i?m:n;k<p.length;k++)p[k].group.visible=false});
-    guard.danger=next;updateParry(dt,next);
+    // Both actions use the same anchor. Read it before updating either button.
+    const b=next?attackButton.getBoundingClientRect():null;
+    guard.danger=next;updateParry(dt,next,b);
     const ready=guard.bonus>0;
     if(attackButton.classList.contains('riposteReady')!==ready)attackButton.classList.toggle('riposteReady',ready);
     const show=!!next&&evadeCD<=0&&!evade&&!jumpY&&!document.body.classList.contains('touchMoves');
@@ -26281,7 +26460,6 @@ function updateParry(dt,a){
     const urgent=next.t<=.32;
     slip.classList.toggle('timed',urgent);
     updateHudText(slip.lastChild,(phoneLayout?'':'Shift · ')+(Math.ceil(next.t*10)/10).toFixed(1).replace('.',',')+' с');
-    const b=attackButton.getBoundingClientRect();
     const x=b.left>=86?b.left-82:Math.min(innerWidth-80,b.right+8);
     slip.style.left=Math.max(6,x)+'px';slip.style.top=clamp(b.top+(b.height-50)/2,6,innerHeight-62)+'px';
   }
@@ -26873,7 +27051,8 @@ function abandonShoreFight(){
   function collectNearby() {
     if (S.paused || transitioning || S.dead) return;
     sfxInit(); var n = 0, full = false;
-    drops.slice().forEach(function (d) { if (Math.hypot(d.x - player.x, d.z - player.z) < 14) { if (tryPickup(d)) n++; else full = true; } });
+    drops.slice().forEach(function (d) { if (Math.hypot(d.x - player.x, d.z - player.z) < 14) { if (tryPickup(d,false,true)) n++; else full = true; } });
+    if(n)refreshAll();
     if(frontierCrystal?.revealed&&!frontierCrystal.collected&&Math.hypot(frontierCrystal.x-player.x,frontierCrystal.z-player.z)<4){frontierCrystal.deferred=false;collectFrontierCrystal();return}
     const found=regionFinds.find(p=>!S.grayFinds[p.index]&&Math.hypot(p.x-player.x,p.z-player.z)<3);
     if(found){collectRegionFind(found);return}
@@ -27407,6 +27586,7 @@ function abandonShoreFight(){
         animateDrake(g.mesh,t,gait,0,Math.max(roar,g.swing>0?.66:0),cast,g.phase,cycle);
         continue;
       }
+      if(!g.mesh.visible)continue;
       const reach=limbReach(lg),cycle=advanceStride(g.mesh,dt,g.moving,reach);
       const stride=Math.cos(2*Math.PI*cycle);
       stepLimbs(lg,cycle,gait,reach);
@@ -27438,6 +27618,7 @@ function abandonShoreFight(){
   function dot(x, z, r, col) { var q = mp(x, z); mctx.beginPath(); mctx.arc(q[0], q[1], r, 0, 6.283); mctx.fillStyle = col; mctx.fill(); }
   function drawMini() {
     if (!LV) return;
+    buildMiniBase();
     mctx.save(); mctx.clearRect(0, 0, MS, MS);
     mctx.beginPath(); mctx.arc(MS / 2, MS / 2, MS / 2, 0, 6.283); mctx.clip();
     mctx.fillStyle = '#10202c'; mctx.fillRect(0, 0, MS, MS);
@@ -28004,7 +28185,12 @@ function tidePrize(){
 }
 
 
-  function buildLevelNow(depth) {return patrol.build(depth,buildMapBody)}
+  function buildLevelNow(depth) {
+    // Keep shader programs referenced until the next level has acquired them.
+    const held=new Set();
+    try {return patrol.build(depth,d=>buildMapBody(d,held))}
+    finally {for(const material of held)material.dispose()}
+  }
   let fiveLightsReady=false;
   function reuseBattleLighting(){
     if(voyageTeam||LITE||!GFX.lights||LV.arena||LV.world||LV.castle)return;
@@ -28015,9 +28201,9 @@ function tidePrize(){
     if(count===5)fiveLightsReady=true;
     if(count===4&&fiveLightsReady)worldRoot.add(new THREE.PointLight(0,0,1));
   }
-  function buildMapBody(depth) { heart?.passage?.leave();skClear();
+  function buildMapBody(depth,held) { heart?.passage?.leave();skClear();
     clearEnemies();
-    genLevel(depth); teleLevel(); obRemember(depth); obBuild(); if (GAME_MODE === 'travel' || expeditionState().anchors[depth]) metaDepth(depth);
+    genLevel(depth,held); teleLevel(); obRemember(depth); obBuild(); if (GAME_MODE === 'travel' || expeditionState().anchors[depth]) metaDepth(depth);
     if (altarTag) altarTag.remove();
     altarTag = document.createElement('div'); altarTag.className = 'ctag altar'; $('floaters').appendChild(altarTag);
     altarTag.style.pointerEvents='auto';altarTag.style.cursor='pointer';
@@ -30026,7 +30212,7 @@ const square=(()=>{
   var sFps = $('s-fps'), hudFps = $('hudFps'), menuFps;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var coopSceneActive = false;
-  var autoScale=0;
+  var autoScale=0,stableFps=0;
   function frame() {
     requestAnimationFrame(frame);
     if(heart?.city?.active()||heart?.city?.start()){clock.getDelta();return}
@@ -30156,11 +30342,7 @@ const square=(()=>{
       if(!hudFps.hidden)updateHudText(sFps,fpsText);
       if(menuFps&&!menuEl.hidden)updateHudText(menuFps,fpsText);
       // Only dynamic resolution adapts. Ignore loading, hidden tabs and menus.
-      if(!GFX.res && !document.hidden && !S.paused && !transitioning && rawDt<.35 && t>4 && curFps<30 && pr>.75){
-        if(++slow>=4){
-          autoScale=pr=Math.max(.75,pr-.25);renderer.setPixelRatio(pr);resize();slow=0;
-        }
-      }else slow=0;
+      adaptResolution(curFps,!document.hidden && !S.paused && !transitioning && rawDt<.35 && t>4);
       fpsAcc = 0; fpsN = 0; statT = 0;
     }
   }
@@ -31089,7 +31271,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.4.3';
+   var VERSION = '4.4.4';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -31103,9 +31285,10 @@ function giftTrack(o,g){
       if (localStorage.getItem(NEWS_SEEN_KEY)) return;
       localStorage.setItem(NEWS_SEEN_KEY, '1');
     } catch (e) {}
-    toast('Портал домой — кнопка с домиком рядом с картой.', '#ffdc91');
+    toast('В настройках графики выбери «Авто», чтобы игра сама подбирала разрешение.', '#ffdc91');
   });
   var LOG = [
+    ["4.4.4 · Графика","Плавнее в бою",["В Кровавых вратах скопления сундуков теперь меньше нагружают игру. Вблизи видны все детали, содержимое и правила подбора сохранились.","Игра пропускает участки местности за пределами кадра.","В настройках графики выбери «Авто». Если частота кадров падает, игра снизит разрешение и постепенно вернёт чёткость, когда нагрузка спадёт."]],
     ["4.4.3 · Домой","Деревня и быстрый портал",["Путешествие начинается в деревне. Здесь можно встретить других игроков и найти мастеров.","Нажми на домик рядом с картой, чтобы вернуться в деревню вне боя. Портал перенесёт тебя обратно на то же место.","При запуске игра сама проверяет версию. Если ты уже начал играть, обновление подождёт до следующего запуска."]],
     ["4.4.2 · В бой","Глубины без поручений",["На Перевале и в других сюжетных местах снова есть враги и боссы. Стройка, караваны и мини-игры отключены. Убраны флажки в лагерях и на хижинах.","В настройках инвентаря выбери «Блоки», чтобы изменить размер и текст отдельно для каждой части окна.","Кнопка «Разобрать рюкзак» показывает, что будет продано и сколько мест освободится. Монах может сначала заполнить Ци.","Обновлены скалы, кристаллы, деревья и поверхность земли."]],
 ["4.4.0 · Общая площадь","Встречи в Гавани Рассвета",["Зайди в «Гавань» у костра, выбери «Общая площадь» и подтверди вход через ВК. Для одиночного путешествия ничего включать не нужно.","Нажми на имя путника, чтобы предложить дружбу, сделку или дуэль до двух очков. Герой не рискует жизнью.","На рынке торгуют эскизами за монеты гавани. Боевые вещи и золото остаются у героя.","Мира передаёт дары павших путникам. Послание у могилы увидят другие только с твоего согласия и после проверки."]],
@@ -33199,6 +33382,7 @@ const socialChat=(function(){
   var cx = cv.getContext('2d');
   function drawMap() {
     var on = !!T(); if (cv.hidden === on) cv.hidden = !on; if (!on) return;
+    buildMiniBase();
     if (fogLV !== LV) { fogLV = LV; resetFog(); }
     reveal();
     var S2 = cv.width, q = mp(player.x, player.z), z = 1.6;
@@ -33481,6 +33665,7 @@ const socialChat=(function(){
       if(d.toss){d.toss.x-=dx;d.toss.z-=dz;}
       if(d.g){
         d.g.position.x-=dx;d.g.position.z-=dz;
+        if(d.detail){d.batchPose=null;dropViewDirty=true}
         if(Math.max(Math.abs(d.x),Math.abs(d.z))<HALF){
           d.y=lootHeight(d.x,d.z);
           if(!d.toss)d.g.position.y=d.y+(d.fall||0);
