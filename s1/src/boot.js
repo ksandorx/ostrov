@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 3.1.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.3 · vk.ru/craftgamescg · См. RIGHTS.txt */
 'use strict';
 window.islandTrial=false;
 window.islandStore = (function(){
@@ -94,3 +94,66 @@ document.addEventListener('DOMContentLoaded',()=>{
  url.searchParams.delete('ostrov_open');url.searchParams.delete('ostrov_character');
  document.getElementById('seasonClassic').href=url.href;
 });
+
+// Проверяем только обычный запуск первого сезона. В игру или в отряд сразу
+// входят по отдельной ссылке, там повторная навигация недопустима.
+(()=>{
+  const page=new URL(location.href);
+  if(page.origin!=='https://ksandorx.github.io'||!/^\/ostrov\/(?:index\.html)?$/.test(page.pathname)||
+     window.islandTrial||page.searchParams.has('ostrov_open')||page.searchParams.has('party'))return;
+
+  // Одно обновление за запуск даже при запрете хранилища и устаревшем кэше CDN.
+  // Не перекодируем подписанные параметры ВК через URLSearchParams.
+  const retry=page.search.match(/[?&]oz_build=(\d+\.\d+\.\d+)-\d+$/);
+  if(retry){
+    page.search=page.search.slice(0,retry.index);
+    try{history.replaceState(history.state,'',page.href)}catch{}
+  }
+  const controller=new AbortController(), {signal}=controller;
+  const stop=()=>controller.abort();
+  for(const event of ['pointerdown','keydown','click','sunset-play-started','pagehide']){
+    window.addEventListener(event,stop,{capture:true,once:true,signal});
+  }
+  async function publishedVersion(){
+    const timer=setTimeout(stop,4000);
+    try{
+      // Читаем только номер и ссылки из опубликованного HTML, без параметров игрока.
+      const url=new URL('./index.html?oz_check='+Date.now(),page);
+      const res=await fetch(url,{cache:'no-store',mode:'same-origin',credentials:'omit',
+        referrerPolicy:'no-referrer',redirect:'error',signal});
+      if(res.status!==200||!/^text\/html\b/i.test(res.headers.get('content-type')))return;
+      const html=await res.text();
+      const v=html.match(/<title>Остров Заката — ([1-9]\.\d\.(?:0|[1-9]\d{0,6})) · Сезон 1 · /u)?.[1];
+      if(v&&html.includes('src="./s1/game.js?v='+v+'"')&&
+         html.includes('src="./s1/src/field-notes.js?v='+v+'"')&&html.includes('</html>'))return v;
+    }catch{}finally{clearTimeout(timer)}
+  }
+  const check=retry?Promise.resolve(retry[1]):publishedVersion();
+  document.addEventListener('DOMContentLoaded',async()=>{
+    const latest=await check;
+    if(!latest||signal.aborted||document.querySelector('meta[name="island-lab"]'))return stop();
+    function onMenu(){
+      if(!document.documentElement.classList.contains('startup-ready'))return;
+      stop();
+      const current=window.GAME_VERSION, label=document.getElementById('welcomeVersion');
+      if(!label||!label.closest('#welcome:not([hidden])')||window.__noSave||
+         !/^\d+\.\d+\.\d+$/.test(current))return;
+      const parts=current.split('.').map(Number);
+      const delta=latest.split('.').map((n,i)=>Number(n)-parts[i]).find(n=>n!==0);
+      if(!(delta>0))return;
+      if(retry){
+        label.textContent+=matchMedia('(pointer:coarse)').matches?' · Перезапусти игру':' · Ctrl + F5';
+        return;
+      }
+      const next=new URL(location.href);
+      next.search+=(next.search?'&':'?')+'oz_build='+latest+'-'+Date.now();
+      label.textContent='Обновляем игру до '+latest+'…';
+      location.replace(next.href);
+    }
+    // Восстановление облачного героя может закончиться после загрузки страницы.
+    const observer=new MutationObserver(onMenu), timeout=setTimeout(stop,30000);
+    signal.addEventListener('abort',()=>{observer.disconnect();clearTimeout(timeout)},{once:true});
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+    onMenu();
+  },{once:true,signal});
+})();

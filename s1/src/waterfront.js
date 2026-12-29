@@ -1,11 +1,42 @@
 window.makeWaterfront=function(A,O,passage){
   'use strict';
   const T=THREE,{tag,btn,modal,preference,api,market:M}=A;
-  const gate=btn(document.body,'Гавань',open,'heartBtn');gate.id='havenDoor';gate.hidden=true;
-  const spots=[['Мира',0,0,'priest'],['Кузнец',4,-4,'warrior'],['Портной',-4,-4,'mage'],['Рынок',-6,1,'wanderer'],['Сокровищница',6,1,'guardian'],['Таверна',-3,4,'rogue'],['Храм',1,-6,'priest'],['Конюшня',4,4,'archer'],['Причал',0,7,'wanderer'],['Дом',7,6]];
-  const C={account:null,net:null,update,say,online:()=>!!live?.online};
+  const row=document.getElementById('nbar');
+  const gate=btn(row,'',()=>open(false),'btn nb hudIcon');gate.id='havenDoor';gate.hidden=true;
+  document.getElementById('tideMap')?.after(gate);
+  gate.title='Быстрый портал домой · в деревню вне боя';
+  gate.setAttribute('aria-label','Портал домой');
+  gate.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v10h5v-5a2 2 0 0 1 4 0v5h5V10"/><path d="M9 10h6"/></svg><span>Домой</span>';
+  const spots=[
+    ['Мира',0,0,'priest'],['Кузнец Бран',3.5,-5.4,'warrior'],['Портной',-2.9,-5,'mage'],
+    ['Торговец Лев',-6,1,'wanderer'],['Банкир',6,1,'guardian'],['Рада · таверна',-3,4,'rogue'],
+    ['Маг Элиан',0,-6,'mage'],['Конюх',4,4,'archer'],['Причал',0,7],['Дом',7,6],
+    ['Староста',-4.1,-1.6,'priest'],['Дозорный',4.4,-1.25,'guardian']
+  ];
+  const C={account:null,net:null,update,say,online:()=>!!live?.online,leaveSquare,identify};
   const exchange=A.enabled?window.makeExchange(A,O,C):null;
-  let live=null,lastCheck=0;
+  let live=null,lastCheck=0,arriving=false;
+  const layout=()=>document.dispatchEvent(new Event('village-layout'));
+  function identify(d,id){
+    d.id=id;d.classList.add('hVillageUI');
+    if(!d.classList.contains('hHaven'))d.dataset.layoutElement='';
+    const x=d.querySelector('.heartX');x.id=id+'Close';x.setAttribute('aria-label','Закрыть · '+d.getAttribute('aria-label'));
+    d.addEventListener('cancel',e=>{if(document.body.classList.contains('layEdit'))e.preventDefault()});
+    queueMicrotask(layout);
+    return d
+  }
+  // The village is location 1. Combat depth and the player's score are independent.
+  document.addEventListener('sunset-play-started',()=>{
+    const saved=A.state().villageJournal?.inVillage;
+    arriving=A.one()&&(saved===true||saved==null&&A.game()?.depth===1)
+  });
+  function start(){
+    if(!arriving)return false;
+    if(!A.ready())return false;
+    if(!A.canVisit()){arriving=false;return false}
+    if(!A.idle()||document.querySelector('dialog[open]'))return false;
+    arriving=false;open(true);return !!live
+  }
   // Keep the journal and unlocked appearance, without loading the puzzle scene.
   function heritage(){
     const earned=A.state().villageJournal.lighthouse||{seals:0};
@@ -14,7 +45,10 @@ window.makeWaterfront=function(A,O,passage){
   }
   function hud(){
     if(performance.now()-lastCheck<150)return;lastCheck=performance.now();
-    gate.hidden=!!(live||!A.one()||!A.ready()||!A.deep()||!A.idle()||document.querySelector('dialog[open]'));
+    const hidden=!!(live||!A.ready()||!A.canVisit());
+    if(gate.hidden!==hidden)gate.hidden=hidden;
+    const menu=document.getElementById('hudQuick-home');
+    if(menu&&menu.hidden!==hidden)menu.hidden=hidden;
   }
   function say(text){if(live){live.note.textContent=text;live.until=performance.now()+3600}}
   function update(data){
@@ -40,17 +74,22 @@ window.makeWaterfront=function(A,O,passage){
     for(const v of w.visitors.values()){v.actor.dispose();v.badge.remove()}
     w.visitors.clear();
     for(const l of w.lamps)l.visible=false;
-    for(const s of w.statues){s.actor?.dispose();s.actor=null;s.key=null}
     C.account=heritage();
-    w.players.textContent='Подключиться';say(message)
+    w.players.textContent=w.consent?'Подключиться':'Общая площадь';say(message)
+  }
+  function leaveSquare(){
+    if(!live)return;
+    live.consent=false;preference(A.squareKey,false);
+    offline(live,'Ты в деревне один. Чтобы встретить игроков, открой общую площадь.')
   }
   function consent(w){
     if(w.connecting)return;
-    const d=modal('Гавань Рассвета','Общая площадь');
+    const d=identify(modal('Деревня','Общая площадь'),'villageConsent');
     tag(d.body,'p','Другие игроки увидят имя, облик и перемещения героя. У рынка можно торговать эскизами, а в таверне собрать отряд.');
     tag(d.body,'small','Вход через ВК. Монеты площади и эскизы хранятся на сервере. Золото героя остаётся при нём.');
-    btn(d.foot,'Остаться одному',()=>d.close());
-    btn(d.foot,'Войти на площадь',()=>{d.close();w.consent=true;join(w)},'heartGold')
+    tag(d.body,'p','При возвращении в деревню ты снова будешь в сети. В списке игроков можно выбрать «Остаться одному».');
+    btn(d.foot,'Остаться одному',()=>d.close()).id='villageSolo';
+    btn(d.foot,'Войти на площадь',()=>{d.close();w.consent=true;preference(A.squareKey,true);join(w)},'heartGold').id='villageJoin'
   }
   async function join(w){
     if(w.connecting||w!==live||!A.enabled)return;
@@ -65,7 +104,9 @@ window.makeWaterfront=function(A,O,passage){
       if(!returning){
         w.action=null;w.keys.clear();w.goal.set(data.spawn.x,0,data.spawn.z);w.player.root.position.copy(w.goal)
       }
-      update(data);w.online=true;w.players.textContent='На площади · 1';sync(w)
+      update(data);w.online=true;w.players.textContent='На площади · 1';
+      if(!returning)say('Ты на общей площади. Нажми на имя игрока, чтобы познакомиться.');
+      layout();sync(w)
     }catch(e){offline(w,e.message)}
     finally{w.connecting=w.players.disabled=false}
   }
@@ -74,7 +115,9 @@ window.makeWaterfront=function(A,O,passage){
     w.busy=true;
     try{
       const data=await api('walk',location());if(w!==live||!w.online)return;
-      C.net=data;w.players.textContent='На площади · '+(1+data.people.length)+(data.group?' · отряд':'');
+      C.net=data;
+      const count='На площади · '+(1+data.people.length)+(data.group?' · отряд':'');
+      if(w.players.textContent!==count){w.players.textContent=count;layout()}
       for(const [id,p] of w.visitors)if(!data.people.some(t=>t.id===id)){p.actor.dispose();p.badge.remove();w.visitors.delete(id)}
       for(const v of data.people){
         let p=w.visitors.get(v.id);
@@ -88,24 +131,30 @@ window.makeWaterfront=function(A,O,passage){
         p.x=v.x;p.z=v.z;
       }
       for(const [i,l] of w.lamps.entries()){l.visible=!!data.lamps[i]}
-      for(let i=0;i<3;i++){
-        const c=data.champions[i],s=w.statues[i],key=JSON.stringify(c);
-        if(s.key===key)continue;
-        s.key=key;s.actor?.dispose();s.actor=null;
-        if(!c)continue;
-        s.actor=O.actor(c.look);w.scene.add(s.actor.root);s.actor.root.position.copy(s.at);s.actor.root.scale.setScalar(.85)
-      }
-      exchange.sync(data)
+      if(!w.panel)exchange.sync(data)
     }catch(e){offline(w,e.message)}
     finally{w.busy=false}
   }
   function go(i){
     if(!live)return;const [,x,z]=spots[i];live.goal.set(x,0,z+.86);live.action=i;live.keys.clear()
   }
+  // Keep the expedition paused and the socket alive while using normal hero panels.
+  function heroPanel(w,id){
+    if(w!==live||w.panel)return;
+    w.action=null;w.keys.clear();w.panel=true;
+    w.d.close();w.d.show();w.d.inert=true;w.d.classList.add('villageBackdrop');
+    M.openPanel(id);
+  }
+  function updateHero(w){
+    const pos=w.player.root.position.clone();
+    w.player.dispose();w.player=O.actor(O.look());w.scene.add(w.player.root);w.player.root.position.copy(pos);
+    if(w.online)join(w)
+  }
+  function destination(){return 'В бой · глубина '+A.game().depth}
   function visit(index){
     const w=live;if(!w)return;
     if(index===0){
-      const d=passage.mira();
+      const d=identify(passage.mira(),'villageMira');
       // Memorial gifts are independent of the retired lighthouse puzzle.
       if(w.online)api('visit').then(data=>{
         if(live!==w||!w.online)return;
@@ -120,14 +169,17 @@ window.makeWaterfront=function(A,O,passage){
       return d
     }
 
-    const [label]=spots[index],d=modal('Гавань Рассвета',label),b=d.body,s=A.state();
-    const link=(text,fn)=>btn(b,text,fn,'hEntry');
+    const [label]=spots[index],d=identify(modal('Деревня · Гавань Рассвета',label),'villageNPC'+index),b=d.body,s=A.state();
+    const link=(text,fn,key=text)=>{
+      const a=btn(b,text,fn,'hEntry');
+      a.id=d.id+'-'+key.toLowerCase().replace(/[^а-яёa-z0-9]+/g,'-');
+      return a
+    };
     const mirror=()=>{O.open();const sub=document.querySelector('.hAtelier');sub.addEventListener('close',()=>{
       if(live!==w)return;
-      const pos=w.player.root.position.clone();w.player.dispose();w.player=O.actor(O.look());w.player.root.position.copy(pos);w.scene.add(w.player.root);
-      if(w.online)join(w)
+      updateHero(w)
     })};
-    const panel=id=>{d.close();w.after=()=>M.openPanel(id);close()};
+    const panel=id=>{d.close();heroPanel(w,id)};
 
     if(index===1){
 
@@ -162,13 +214,15 @@ window.makeWaterfront=function(A,O,passage){
     if(index===5){
 
       if(C.online())link('Путники · друзья и отряды',exchange.crowd);
-      else link('К навыкам героя',()=>panel('skillPanel'));
+      else if(A.enabled)link('Общая площадь',()=>{d.close();w.players.click()});
+      else tag(b,'p','Чтобы встречаться с другими игроками, открой игру через ВК.');
+      link('Открыть рюкзак',()=>panel('charPanel'));
     }
     if(index===6){
+      link('Навыки и книги',()=>panel('skillPanel'));
       link('Зал павших и память героев',()=>passage.mira());
       if(C.online()&&A.moderator())link('Проверить надписи',review);
       if(A.life())link('Моё завещание',()=>A.will());
-      link('Наставник · к навыкам героя',()=>panel('skillPanel'));
 
     }
     if(index===7){
@@ -177,7 +231,7 @@ window.makeWaterfront=function(A,O,passage){
     }
     if(index===8){
 
-      link('Вернуться к походу',()=>{d.close();close()});
+      link(destination(),()=>{d.close();close()},'return');
       if(C.online())tag(b,'p','Фонари в память о героях · '+(C.net?.lamps.join(', ')||'ещё никто не зажёг свой огонь'));
       else link('Память героев',()=>passage.mira())
     }
@@ -187,6 +241,15 @@ window.makeWaterfront=function(A,O,passage){
       ['Янтарь','Лазурь','Мята'].forEach((t,i)=>btn(row,t,()=>{preference('hearth',i);w.hearth.color.setHex([0xffae51,0x6da4ff,0x56efc4][i]);say('В доме зажжён новый огонь')}));
       for(const r of A.fallenList().slice(0,20))link(r.name+' · '+r.level+' ур. · '+r.depth+' гл.',()=>A.funeral(r));
       link('Семейный гардероб',mirror)
+    }
+    if(index===10){
+      tag(b,'p','Мы в безопасности. У Брана можно заточить снаряжение, у портного сменить облик. Элиан поможет с навыками.');
+      link('Найти жителя',()=>{d.close();directory()});
+      link('Снаряжение и характеристики',()=>panel('charPanel'))
+    }
+    if(index===11){
+      tag(b,'p','Домик рядом с картой возвращает сюда из любой точки вне боя. Портал ведёт обратно к месту похода.');
+      link(destination(),()=>{d.close();close()},'return')
     }
   }
   function review(){
@@ -237,41 +300,52 @@ window.makeWaterfront=function(A,O,passage){
     draw()
   }
   function directory(){
-    const d=modal('Указатель   /   Площадь','Куда пойти?'),grid=tag(d.body,'div',null,'hDirectory');
-    const info=['Память героев','Ювелир, оружейник','Облики и краски',C.online()?'Торги, алхимик':'Торговец, алхимик','Банкир и сундук',C.online()?'Друзья и отряды':'Навыки','Наставник, Зал павших','Питомцы','Причал памяти','Семейная летопись'];
-    spots.forEach(([name],i)=>{const a=btn(grid,name,()=>{d.close();go(i)});tag(a,'small',info[i])})
+    const d=identify(modal('Деревня · Локация 1','Куда пойти?'),'villageDirectory'),grid=tag(d.body,'div',null,'hDirectory');
+    const info=['Память героев','Заточка и клинки','Облики и краски','Рынок и алхимик','Сундук и торги','Друзья и отряды','Навыки и книги','Питомцы','Причал памяти','Семейная летопись','Помощь и снаряжение','Портал в бой'];
+    spots.forEach(([name],i)=>{const a=btn(grid,name,()=>{d.close();go(i)});a.id='villageGo'+i;tag(a,'small',info[i])})
   }
   function close(){live?.d.close()}
-  function open(){
-    if(live||!A.idle()||!A.ready()||!A.deep())return;
-    if(!A.safe())return A.toast('Вернись к началу локации или к костру. Заверши бой и спешься.');
+  function open(initial=false){
+    if(live||!A.idle()||!A.ready()||document.querySelector('dialog[open]'))return;
+    if(!A.canVisit())return A.toast('Сначала выйди из боя на арене.');
+    const reason=!initial&&A.blocked();if(reason)return A.toast(reason);
     const s=A.state(),paused=s.paused;
     s.paused=true;A.pause();gate.hidden=true;
-    const w=live={keys:new Set(),scene:new T.Scene(),camera:new T.PerspectiveCamera(43,1,.1,95),goal:new T.Vector3(0,0,1.65),action:null,visitors:new Map(),pins:[],figures:[],lamps:[],statues:[],owned:new Set(),until:0};
+    const w=live={keys:new Set(),scene:new T.Scene(),camera:new T.PerspectiveCamera(43,1,.1,95),goal:new T.Vector3(0,0,1.65),action:null,visitors:new Map(),pins:[],figures:[],lamps:[],owned:new Set(),until:0};
     C.net=C.account=null;
-    const d=w.d=modal('Безопасная зона','Гавань Рассвета',()=>{
+    w.consent=preference(A.squareKey)===true;
+    const d=w.d=identify(modal('Локация 1 · Безопасная зона','Деревня Рассвета',()=>{
+      if(w.d.open||w!==live)return;
       cancelAnimationFrame(w.req);clearInterval(w.interval);exchange?.reset();
       if(w.online||w.connecting)A.disconnect();
-      for(const a of [w.player,...w.figures,...Array.from(w.visitors.values(),v=>v.actor),...w.statues.map(v=>v.actor)])a?.dispose();
+      for(const a of [w.player,...w.figures,...Array.from(w.visitors.values(),v=>v.actor)])a?.dispose();
       for(const r of [...(w.village?.resources||[]),...w.owned])r?.dispose?.();
       w.renderer?.dispose();w.renderer?.forceContextLoss();live=null;
-      A.pause();s.paused=paused;A.save();w.after?.()
-    },'hHaven');
-    const cv=w.cv=tag(d.body,'canvas',null,'hHarborCanvas');w.layer=tag(d.body,'div',null,'hLabels');
-    w.note=tag(d.body,'div','Зажигаем фонари…','hNote');w.loc=tag(d.body,'span','','hPosition');
+      A.pause();s.paused=paused;s.villageJournal.inVillage=false;A.save();layout();w.after?.()
+    },'hHaven'),'villageHub');
+    d.querySelector('.heartX').title=destination();
+    const cv=w.cv=tag(d.body,'canvas',null,'hHarborCanvas');cv.setAttribute('aria-label','Площадь деревни');w.layer=tag(d.body,'div',null,'hLabels');
+    w.note=tag(d.body,'div','','hNote');
     C.account=heritage();
 
-    btn(d.foot,'Куда пойти?',directory,'heartGold');
-    if(A.enabled)w.players=btn(d.foot,'Общая площадь',()=>w.online?exchange.crowd():w.consent||!A.remote?join(w):consent(w));
-    btn(d.foot,'В поход',close);
+    btn(d.foot,'Куда пойти?',directory).id='villageResidents';
+    btn(d.foot,'Герой',()=>heroPanel(w,'charPanel')).id='villageHero';
+    if(A.enabled){
+      w.players=btn(d.foot,'Общая площадь',()=>w.online?exchange.crowd():w.consent||!A.remote?join(w):consent(w));
+      w.players.id='villagePeople';w.players.setAttribute('aria-description','Встречи с игроками ВК');
+    }
+    const back=btn(d.foot,destination(),close,'heartGold');
+    back.id='villagePortal';back.title='Вернуться в поход через портал';
     try{
       const renderer=w.renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
       renderer.setPixelRatio(Math.min(1.55,devicePixelRatio));w.village=A.assets.village(true);w.scene.add(w.village.root);
       decorate(w);w.player=O.actor(O.look());w.scene.add(w.player.root);w.player.root.position.copy(w.goal);
       controls(w);
-      if(A.enabled){if(!A.remote)join(w);w.interval=setInterval(()=>sync(w),360)}
-      M.sfx('coin');
-      say('Нажми на имя или выбери место внизу');w.last=performance.now();w.req=requestAnimationFrame(t=>frame(w,t));
+      if(A.enabled){if(!A.remote||w.consent)join(w);w.interval=setInterval(()=>sync(w),360)}
+      if(!s.villageJournal.inVillage){s.villageJournal.inVillage=true;A.save()}
+      M.sfx('portal');
+      say(A.enabled&&!w.consent&&A.remote?'Для встречи с игроками нажми «Общая площадь».':'Выбери жителя или отправляйся в бой.');
+      w.last=performance.now();w.req=requestAnimationFrame(t=>frame(w,t));
     }catch(err){console.error(err);d.close();A.toast('Не удалось открыть гавань.')}
   }
   function controls(w){
@@ -281,14 +355,16 @@ window.makeWaterfront=function(A,O,passage){
     const steer=e=>{
       const r=canvas.getBoundingClientRect();
       v.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);ray.setFromCamera(v,w.camera);
+      if(e.type==='pointerdown'&&ray.intersectObject(w.portal).length){drag=false;close();return}
       plane.constant=-w.player.root.position.y;
       if(ray.ray.intersectPlane(plane,dest)){
         w.goal.set(Math.max(-8.3,Math.min(8.3,dest.x)),0,Math.max(-6.3,Math.min(9.3,dest.z)));w.action=null
       }
     };
-    canvas.onpointerdown=e=>{drag=true;canvas.setPointerCapture(e.pointerId);steer(e)};
+    canvas.onpointerdown=e=>{if(e.button||!e.isPrimary||!w.width)return;drag=true;canvas.setPointerCapture(e.pointerId);steer(e)};
     canvas.onlostpointercapture=()=>drag=false;canvas.onpointermove=e=>{if(drag)steer(e)};
     w.d.onkeydown=e=>{
+      if(document.body.classList.contains('layEdit'))return;
       if(!/^(Key[WASD]|Arrow.*|KeyE)$/.test(e.code))return;
       e.preventDefault();w.action=null;w.keys.add(e.code);
       if(e.code==='KeyE'&&w.near>=0&&!e.repeat)visit(w.near)
@@ -313,9 +389,32 @@ window.makeWaterfront=function(A,O,passage){
       const a=i/12*Math.PI;
       part(granite,1.06*Math.sin(a),fountain+.27,-.8+1.06*Math.cos(a),.265,.55,.24).rotation.y=a
     }
-    part(granite,0,fountain+.19,-.8,2,.48,2,disc);part(0x489eaa,0,fountain+.45,-.8,1.8,.1,1.8,disc);
-    part(gold,0,fountain+.77,-.8,.42,.71,.42,disc);w.crystal=part(0x7affea,0,fountain+1.53,-.8,.24,.46,.24,jewel,true);
+    part(granite,0,fountain+.19,-.8,2,.48,2,disc);
+    part(granite,0,fountain+.77,-.8,.42,.71,.42,disc);
+    for(const y of [.56,1.08])part(gold,0,fountain+y,-.8,.6,.08,.6,disc);
+    w.crystal=part(0x6abbd2,0,fountain+1.54,-.8,.24,.42,.24,jewel);
+    w.crystal.material.emissive.setHex(0x135e69);
     w.circle=part(0xfde5a6,0,0,0,1,1,1,ring,true);w.circle.rotation.x=-Math.PI*.5;
+    // The village end of the return portal. Its surface is the click target.
+    const tx=2.19,tz=-2.31,ty=height(tx,tz)+1.28;
+    part(granite,tx,ty-1.23,tz,2.24,.24,1.12,disc);
+    part(gold,tx,ty,tz,1.88,2.52,2.24,ring);
+    part(0x91fbed,tx,ty,tz,1.68,2.3,1.3,ring,true);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+    const ctx=canvas.getContext('2d'),glow=ctx.createRadialGradient(64,64,1,64,64,64);
+    for(const [k,tint] of [[0,'#133559'],[.47,'#166a87'],[.86,'#49c9da'],[1,'#e0ffff']])glow.addColorStop(k,tint);
+    ctx.fillStyle=glow;ctx.fillRect(0,0,128,128);
+    for(let i=0;i<42;i++){
+      const a=i*2.4,r=22+i*.92;
+      ctx.strokeStyle=i%3?'#aafcff77':'#f3ffffbb';ctx.beginPath();
+      ctx.arc(64,64,r,a,a+.42);ctx.stroke()
+    }
+    const vortex=own(new T.CanvasTexture(canvas));vortex.colorSpace=T.SRGBColorSpace;
+    w.portal=new T.Mesh(own(new T.CircleGeometry(1,36)),own(new T.MeshBasicMaterial({map:vortex,side:T.DoubleSide})));
+    w.portal.scale.set(.89,1.21,1);w.portal.position.set(tx,ty,tz);scene.add(w.portal);
+    const pool=new T.Mesh(w.portal.geometry,w.portal.material);
+    pool.position.set(0,fountain+.49,-.8);pool.rotation.x=-Math.PI*.5;pool.scale.setScalar(.96);scene.add(pool);
+    vortex.center.set(.5,.5);
     const shade=own(new T.MeshBasicMaterial({color:0x211109,transparent:true,opacity:.43,depthWrite:false})),oval=own(new T.CircleGeometry(.46,20));
     for(const [i,[name,spotX,z,cls]] of spots.entries()){
       // Mira stands beside the basin. The interaction point stays at its front.
@@ -323,18 +422,11 @@ window.makeWaterfront=function(A,O,passage){
       const y=height(x,z);
       if(cls){
         const shadow=new T.Mesh(oval,shade);shadow.rotation.x=-Math.PI*.5;shadow.position.set(x,y+.04,z);scene.add(shadow);
-        const a=O.actor({cls,gen:[0,2,6].includes(i)?'f':'m',clothes:{},appearance:{dye:i%4}});
+        const a=O.actor({cls,gen:[0,2,5].includes(i)?'f':'m',clothes:{},appearance:{dye:i%4}});
         a.root.position.set(x,y,z);a.root.rotation.y=x*-.18;scene.add(a.root);w.figures.push(a)
       }
-      const node=btn(w.layer,name,()=>go(i),'hPin');node.dataset.spot=i;
+      const node=btn(w.layer,name,()=>go(i),'hPin');node.dataset.spot=i;node.id='villager'+i;
       w.pins.push({node,at:new T.Vector3(x,y+2.35,z)})
-    }
-    for(let i=0;i<3;i++){
-      const x=-3.05+i*1.52,z=-7.65,y=height(x,z),h=i===1?1.12:.84;
-      part(granite,x,y+h*.5,z,1.18,h,1.18,disc);part([0xa3b7c8,gold,0x955238][i],x,y+h,z,1.39,.12,1.39,disc);
-      part(granite,x,y+.08,z,1.42,.22,1.42,disc);
-      part(gold,x,y+h-.2,z,1.27,.045,1.27,disc);
-      w.statues.push({at:new T.Vector3(x,y+h+.06,z)})
     }
     const y=height(0,8.5);
     w.sea=part(0x267c89,0,y+.12,17.4,18,.28,14);
@@ -357,6 +449,11 @@ window.makeWaterfront=function(A,O,passage){
     if(w!==live||!w.d.open)return;
     w.req=requestAnimationFrame(t=>frame(w,t));
     const dt=Math.min(.09,(t-w.last)/1000);w.last=t;
+    if(w.panel){
+      if(document.querySelector('.panel:not([hidden]),#nhub:not([hidden]),#lookWin:not([hidden]),#artPop:not([hidden]),#bfPop:not([hidden]),dialog[open]:not(.hHaven)'))return;
+      w.panel=false;w.d.close();w.d.inert=false;w.d.classList.remove('villageBackdrop');w.d.showModal();
+      updateHero(w);layout();A.save()
+    }
     if(document.querySelector('.heartPane[open]:not(.hHaven)')){w.keys.clear();return}
     const sec=t*.001,root=w.player.root,p=root.position,height=w.village.height,keys=w.keys;
     const W=w.cv.clientWidth,H=w.cv.clientHeight;if(!W||!H)return;
@@ -370,8 +467,10 @@ window.makeWaterfront=function(A,O,passage){
     if(dist>.035){root.rotation.y=Math.atan2(dx,dz);p.x+=dx*step;p.z+=dz*step}
     else if(w.action!==null){const i=w.action;w.action=null;root.rotation.y=Math.PI;visit(i)}
     p.y=height(p.x,p.z);w.circle.position.set(p.x,p.y+.065,p.z);w.player.tick(dt,sec,dist>.035);
-    const f=w.camera.aspect<1?1.25:1,cam=w.camera;cam.position.set(p.x,p.y+8.8*f,p.z+10.2*f);cam.lookAt(p.x,p.y+.65,p.z-.6);cam.updateMatrixWorld();
+    const cam=w.camera,f=cam.aspect<1?1.25:cam.aspect>2 ? .82 : 1;
+    cam.position.set(p.x,p.y+8.8*f,p.z+10.2*f);cam.lookAt(p.x,p.y+.65,p.z-.6);cam.updateMatrixWorld();
     w.crystal.rotation.y=sec;
+    w.portal.material.map.rotation=sec*.34;
     const day=.68+.32*Math.cos(sec*.034);w.sun.intensity=day*.96;w.sky.intensity=.4+day*.47;
     w.scene.fog.color.setRGB(.22*day,.18*day,.17*day);w.scene.fog.density=.016;
     const rain=Math.sin(sec*.078)<-.61;
@@ -382,12 +481,17 @@ window.makeWaterfront=function(A,O,passage){
     w.pet.position.set(px,height(px,pz)+Math.abs(Math.sin(sec*6))*.15,pz);w.pet.rotation.y=sec+Math.PI*.5;
     w.sea.position.y+=dt*Math.sin(sec*2)*.069;
     w.figures.forEach((v,i)=>{v.tick(dt,sec);v.root.rotation.y=-v.root.position.x*.18+.24*Math.sin(sec+i)});
-    w.statues.forEach(v=>v.actor?.tick(0,sec));
-    const vec=new T.Vector3(),show=(node,at,offset=0)=>{
+    const vec=new T.Vector3(),labels=[];
+    function show(node,at,offset=0){
       vec.copy(at);vec.y+=offset;vec.project(cam);
-      node.hidden=vec.z>1||Math.abs(vec.x)>.87||Math.abs(vec.y)>.85;
-      if(!node.hidden){node.style.left=(vec.x+1)*50+'%';node.style.top=(1-vec.y)*50+'%'}
-    };
+      if(vec.z>1||Math.abs(vec.x)>.98||Math.abs(vec.y)>.96){
+        labels.push({node,off:true});return
+      }
+      const scale=parseFloat(node.style.scale)||1;
+      const dx=node.style.translate.split(' ');
+      labels.push({node,w:node.offsetWidth*scale,h:node.offsetHeight*scale,
+        x:(1+vec.x)*W/2,y:(1-vec.y)*H/2,ox:parseFloat(dx[0])||0,oy:parseFloat(dx[1])||0})
+    }
     w.near=-1;let nearest=1.96;
     w.pins.forEach(({node,at},i)=>{
       const r=Math.hypot(at.x-p.x,at.z-p.z);
@@ -399,9 +503,34 @@ window.makeWaterfront=function(A,O,passage){
       if(moving)v.actor.root.rotation.y=Math.atan2(dx,dz);
       pt.x+=dx*Math.min(1,dt*7);pt.z+=dz*Math.min(1,dt*7);pt.y=height(pt.x,pt.z);v.actor.tick(dt,sec,moving);show(v.badge,pt,2.7)
     }
-    w.loc.textContent='X '+Math.round(p.x)+'   Z '+Math.round(p.z);
-    if(w.until<t)w.note.textContent=w.near>=0?(navigator.maxTouchPoints?'Коснись имени · ':'E · ')+spots[w.near][0]:'Иди касанием или клавишами WASD';
+    const used=[];
+    // Customised controls can extend into the play area. Keep name buttons clear.
+    const box=w.layer.getBoundingClientRect();
+    for(const button of w.d.querySelectorAll('header button,footer button')){
+      const b=button.getBoundingClientRect();
+      if(b.top<box.bottom&&b.bottom>box.top)used.push({l:b.left-box.left,r:b.right-box.left,top:b.top-box.top,bottom:b.bottom-box.top})
+    }
+    const floor=H-w.note.offsetHeight-13;
+    // Reserve room for visitors first. All residents remain reachable via the directory.
+    for(let i=labels.length-1;i>=0;i--){
+      const {node,off,w:bw,h:bh,x,y,ox,oy}=labels[i];
+      let rect;
+      if(!off&&bw<W-8){
+        const l=Math.max(4,Math.min(W-bw-4,x+ox-bw/2));
+        for(const shift of [0,-1,1,-2,2]){
+          const top=Math.max(3,Math.min(floor-bh,y+oy-bh+shift*(bh+4)));
+          if(top+bh>floor||used.some(b=>l<b.r+3&&l+bw+3>b.l&&top<b.bottom+3&&top+bh+3>b.top))continue;
+          rect={l,r:l+bw,top,bottom:top+bh};used.push(rect);break
+        }
+      }
+      node.style.visibility=rect?'visible':'hidden';
+      if(rect){node.style.left=(rect.l+bw/2-ox)+'px';node.style.top=(rect.bottom-oy)+'px'}
+    }
+    if(w.until<t){
+      const note=w.near>=0?(navigator.maxTouchPoints?'Коснись имени · ':'E · ')+spots[w.near][0]:'Иди касанием или клавишами WASD';
+      if(w.note.textContent!==note)w.note.textContent=note
+    }
     w.renderer.render(w.scene,cam)
   }
-  return {open,close,hud,active:()=>!!live}
+  return {open,close,hud,start,active:()=>!!live}
 };

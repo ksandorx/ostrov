@@ -50,7 +50,13 @@
 .heartPane button.hPaint{border-radius:100%;min-height:25px;padding:0;width:25px;height:25px;border:2px solid #201719}
 .heartPane button.hPaint[aria-pressed=true]{outline:1px solid white}
 @media(max-width:670px){.hStudio{display:block}.hFigure{height:225px}.heartPane.hAtelier section{padding:0 12px}.hStudio .heartRow{gap:4px}}
-#havenDoor{position:fixed;right:11px;top:calc(68px + env(safe-area-inset-top));z-index:24;min-height:33px;padding:6px 12px;color:#ffdd97;box-shadow:0 3px 14px #0005}
+body #stage #nbar #havenDoor{color:#ade8de;border-color:#70a79c;background:linear-gradient(#293d38ed,#162420ed)}
+body #stage #nbar #havenDoor[hidden],#hudQuick #hudQuick-home[hidden]{display:none!important}
+#havenDoor span{display:none}
+@media(min-width:710px) and (min-height:540px){
+  body #stage #nbar #havenDoor{width:auto;display:inline-flex;align-items:center;gap:6px;padding:0 10px}
+  #havenDoor span{display:inline}
+}
 .heartPane.hHaven{display:flex;flex-direction:column;position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;padding:0;border:0;border-radius:0;margin:0;overflow:hidden;background:#1f1611}
 .hHaven:not([open]){display:none!important}
 .hHaven header{padding:9px 16px}.hHaven header h2{font-size:23px}
@@ -72,3 +78,25 @@
 @media(max-width:680px),(max-height:520px){.hHaven header{padding:4px 10px}.hHaven header h2{font-size:18px}.hHaven button.hPin{padding:4px 6px;font-size:12px}.hHaven footer{display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:4px}.hHaven footer button{font-size:13px;padding:6px 3px;min-height:35px}.hHaven header small{font-size:10px}}
 @media(max-width:680px) and (min-height:521px){.hHaven footer button:nth-child(3):last-child{grid-column:1/-1}}
 @media(max-height:520px){.hHaven footer{display:flex;flex-wrap:nowrap}.hHaven header small{display:none}.hHaven footer button{flex:1}.hHaven .hNote{bottom:2px;font-size:12px}}
+#villageHub.villageBackdrop{z-index:10;pointer-events:none}
+#villageHub.villageBackdrop>*:not(section),#villageHub.villageBackdrop .hLabels,#villageHub.villageBackdrop .hNote{visibility:hidden}
+#villageHub .hPin{transform-origin:50% 100%}
+#villageHub .hVisitor{background:#102e2eeb}
+#villageHub footer button,#villageDirectory button{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#villageHub footer>button{padding:9px 14px;min-height:42px}
+#villageHub footer{flex:none}
+#villageHub>header{flex:none}
+#villageHub>header small{letter-spacing:.07em}
+#villageHub .hNote{box-sizing:border-box}
+#villageDirectory .hDirectory button{margin:0;padding:9px}
+#villageDirectory .hDirectory small{margin:4px 0 0}
+@media(max-width:680px){
+  #villageHub footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px 9px max(6px,env(safe-area-inset-bottom))}
+  #villageHub footer>button{padding:6px 4px;font-size:13px;min-height:37px}
+  #villageHub header small{font-size:10px}
+  #villageHub button.hPin{font-size:12px;min-height:28px;padding:4px 6px}
+}
+@media(min-width:512px) and (max-height:520px){
+  #villageHub footer{display:flex;gap:5px;padding:5px 8px}
+  #villageHub footer>button{flex:1;padding:5px 6px;font-size:12px;min-height:35px}
+}

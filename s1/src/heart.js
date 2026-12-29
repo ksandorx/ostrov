@@ -17,7 +17,8 @@ window.createHeart=function(A){
     btn(head,'×',()=>d.close(),'heartX').setAttribute('aria-label','Закрыть');
     d.body=tag(d,'section');d.foot=tag(d,'footer');
     d.addEventListener('keydown',e=>e.stopPropagation());
-    d.onclose=()=>{d.remove();after?.()};d.showModal();return d;
+    // Switching the village between modal and backdrop queues a late close event.
+    d.onclose=()=>{if(d.open)return;d.onclose=null;d.remove();after?.()};d.showModal();return d;
   }
   function preference(key,value){
     try{if(value!==undefined)A.store.setItem('dawn-'+key,JSON.stringify(value));return JSON.parse(A.store.getItem('dawn-'+key))}catch{return null}
@@ -66,7 +67,7 @@ window.createHeart=function(A){
           const res=await fetch('https://ostrov-coop.onrender.com/harbor/health',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(9000)});
           if(res.ok)response=await res.json()
         }catch{}
-        if(response?.ready!==true||response.protocol!==1)throw Error('Площадь пока недоступна. Маяк и мастерские работают.')
+        if(response?.ready!==true||response.protocol!==1)throw Error('Общая площадь пока недоступна. Жители и мастерские на месте.')
       }
       if(connecting!==generation)throw Error('Подключение отменено.');
       return new Promise((yes,no)=>{
@@ -108,7 +109,9 @@ window.createHeart=function(A){
     return row;
   }
   const look=()=>{const v=A.state();return {cls:v.cls,gen:v.gen,appearance:{...v.appearance},clothes:{}}};
-  const kit={...A,preference,tag,btn,modal,api,connect,disconnect,write,enabled,remote,myId:()=>uid,moderator:()=>moderator,look};
+  // Sharing the square is a per-VK-account choice, independent of the selected hero.
+  const squareKey=launch?'square-'+new URLSearchParams(launch).get('vk_user_id'):'square-local';
+  const kit={...A,preference,squareKey,tag,btn,modal,api,connect,disconnect,write,enabled,remote,myId:()=>uid,moderator:()=>moderator,look};
   const outfits=window.makeOutfits?.(kit);
   if(outfits)kit.look=outfits.look;
   function remember(r,rows){

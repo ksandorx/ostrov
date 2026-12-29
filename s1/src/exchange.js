@@ -75,7 +75,7 @@ window.makeExchange=function(A,O,C){
     btn(controls,'Торговать',()=>market(p));
   }
   function crowd(){
-    const d=modal('Общая гавань   /   Игроки','На площади'),b=d.body;
+    const d=C.identify(modal('Деревня   /   Игроки','На площади'),'villageCrowd'),b=d.body;
     const refresh=()=>{
       b.replaceChildren();
       if(!C.net){tag(b,'p','Для встреч нужен сервер гавани.');return}
@@ -87,7 +87,9 @@ window.makeExchange=function(A,O,C){
       for(const p of C.net.people)btn(b,p.name+(C.account.friends.includes(p.id)?' · друг':'')+(p.group&&p.group===C.net.group?' · отряд':''),()=>inspect(p),'hEntry');
       tag(b,'small','Отряды на площади существуют до выхода. Для совместного боя служат отдельные комнаты.');
     };
-    btn(d.foot,'Обновить',refresh);refresh()
+    btn(d.foot,'Обновить',refresh).id='villageRefreshPlayers';
+    if(A.remote)btn(d.foot,'Остаться одному',()=>{d.close();C.leaveSquare()}).id='villageDisconnect';
+    refresh()
   }
   let current='',dialog;
   function sync(net){

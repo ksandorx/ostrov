@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.2 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.4.3 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 // Decorative inline icons share the label's colour and scale with the interface.
 const islandSigils=(()=>{
@@ -9280,7 +9280,7 @@ function askOneLife(root,accept){
       <p class="riskInfo">${riskNote}</p>
       <p><strong>Автобой тебя не спасёт, дружок.</strong> Смерть окончательна. Ты потеряешь героя и его вещи. В Зале павших останутся его имя и результат.</p>
       <small>Единая сложность. Без Феникса и перерождения. Можно продолжить позже.</small>
-      <footer><button id="lifeCancel" autofocus>Назад</button><button class="hallGold" id="lifeAccept">Сразу в бой<span>Рейтинг боя</span></button></footer></section>`);
+      <footer><button id="lifeCancel" autofocus>Назад</button><button class="hallGold" id="lifeAccept">В деревню<span>Рейтинг боя</span></button></footer></section>`);
     if(testNick(root.id==='create'?$('cName').value:S.hname)){
       for(const hint of d.querySelectorAll('footer button span'))hint.textContent='Вне рейтинга';
     }
@@ -22582,6 +22582,7 @@ function drakeVellum(){
       ['hero','⚔','Герой','nb-hero'], ['skills','✦','Навыки','b-skills'],
       ['pets','♧','Питомцы','b-pets'], ['quest','!',battlesOnly()?'Рекорды':'Квесты','b-quests'],
       ['map','◈',battlesOnly()?'Карта боя':'Карта мира','b-map'], ['rank','Рейтинг','Рейтинг','b-rank'],
+      ...(!voyageTeam?[['home','⌂','Портал домой','havenDoor']]:[]),
       ['auto','A','Авто всё','b-apset'],
       ['depth','⇵','Глубины','mDepth',true], ['full','⛶','Во весь экран','b-full'],
       ['rebirth','✦','Перерождение','mMeta',true]
@@ -22691,6 +22692,7 @@ function drakeVellum(){
       ['ui:#arenaHud', 'Сложность и волна арены', function () { return arenaHud; }],
       ['ui:#quickStep', 'Уклонение от удара', function () { return $('quickStep'); }],
       ['ui:#tideMap', battlesOnly()?'Карта боя':'Карта мира', function () { return $('tideMap'); }],
+      ['ui:#havenDoor', 'Быстрый портал домой', function () { return $('havenDoor'); }],
       ['player', 'Музыка: пауза и трек', function () { return document.querySelector('.hud .tr .player'); }],
       ['stats', 'FPS', function () { return document.querySelector('.hud .tr .stats'); }],
       ['layQuick', 'Кнопка раскладки', function () { return $('layQuick'); }],
@@ -22788,21 +22790,22 @@ function drakeVellum(){
     }
     // Only the persistent playfield shares a collision plane. Dialogs cover it by design.
     const hudControls='#miniTools button,#arenaHud,#nbar button,#hudGear,#mobileAttack,.moveAction,#quickStep,#petRide,#petTame,.lay-dup,#targetbar,.hud .title,#stage .skill,#rewardCorner button,[data-hud-control]';
-    function freeSpot(rect,used){
-      const w=rect.width,h=rect.height,maxX=innerWidth-w-2,maxY=innerHeight-h-2;
-      if(maxX<2||maxY<2)return;
-      const x=Math.min(maxX,Math.max(2,rect.left)),y=Math.min(maxY,Math.max(2,rect.top));
+    function freeSpot(rect,used,bounds){
+      const minX=(bounds?.left??0)+2,minY=(bounds?.top??0)+2;
+      const w=rect.width,h=rect.height,maxX=(bounds?.right??innerWidth)-w-2,maxY=(bounds?.bottom??innerHeight)-h-2;
+      if(maxX<minX||maxY<minY)return;
+      const x=Math.min(maxX,Math.max(minX,rect.left)),y=Math.min(maxY,Math.max(minY,rect.top));
       const gap=2;
       if(!used.some(b=>x<b.right+gap&&x+w>b.left-gap&&y<b.bottom+gap&&y+h>b.top-gap))return {x,y};
       // The nearest free rectangle touches a screen edge or a neighbour on each displaced axis.
-      const xs=new Set([x,2,maxX]);
+      const xs=new Set([x,minX,maxX]);
       for(const b of used){xs.add(b.right+gap);xs.add(b.left-w-gap)}
       const byTop=used.slice().sort((a,b)=>a.top-b.top);
       let best,score=Infinity;
       for(const left of xs){
         const dx=(left-x)**2;
-        if(left<2||left>maxX||dx>=score)continue;
-        let low=2;
+        if(left<minX||left>maxX||dx>=score)continue;
+        let low=minY;
         function tryGap(high){
           if(high<low)return;
           const top=Math.max(low,Math.min(y,high)),cost=dx+(y-top)**2;
@@ -22824,18 +22827,30 @@ function drakeVellum(){
       const used=Array.from(document.querySelectorAll('#edgeXP .progress,#vitals>div')).filter(visible).map(e=>e.getBoundingClientRect());
       const priority=e=>e.id==='arenaHud'?6:e.id==='targetbar'?5:e===arenaExitBtn?4:
         e.style.translate||e.style.scale||e.matches('.lay-dup')?3:e.matches('#hudGear,#mobileAttack,.moveAction')?2:e.matches('.skill')?1:0;
-      const nodes=Array.from(document.querySelectorAll(hudControls)).filter(visible);
+      const sheet=[...document.querySelectorAll('dialog:modal')].at(-1);
+      let bounds;
+      if(sheet){
+        if(!sheet.classList.contains('hVillageUI'))return;
+        used.length=0;
+        if(!sheet.classList.contains('hHaven')){
+          // Keep the whole directory scrollable, including rows below the fold.
+          const r=sheet.getBoundingClientRect(),k=r.width/sheet.offsetWidth;
+          const top=r.top-sheet.scrollTop*k;
+          bounds={left:r.left,right:r.left+sheet.clientWidth*k,top,bottom:top+sheet.scrollHeight*k};
+        }
+      }
+      const nodes=Array.from(sheet?sheet.querySelectorAll('button:not(.hPin):not(.laybar *)'):document.querySelectorAll(hudControls)).filter(visible);
       nodes.sort((a,b)=>priority(a)-priority(b));
       for(const node of nodes){
         const move={translate:node.style.translate,scale:node.style.scale,x:0,y:0};
-        let r=node.getBoundingClientRect(),pos=freeSpot(r,used);
+        let r=node.getBoundingClientRect(),pos=freeSpot(r,used,bounds);
         // A very large saved control may no longer fit after rotating a phone.
         if(!pos){
           let s=(parseFloat(getComputedStyle(node).scale)||1)*Math.min(1,(innerWidth-4)/r.width,(innerHeight-4)/r.height);
           hudOffsets.set(node,move);
           for(let i=0;!pos&&i<12;i++){
             s*=.8;node.style.scale=s;
-            r=node.getBoundingClientRect();pos=freeSpot(r,used);
+            r=node.getBoundingClientRect();pos=freeSpot(r,used,bounds);
           }
         }
         if(pos&&(Math.abs(pos.x-r.left)>.01||Math.abs(pos.y-r.top)>.01)){
@@ -23249,10 +23264,14 @@ function drakeVellum(){
     function enter() {
       if(phoneLayout&&document.body.classList.contains('touchDefault'))L.touchLayout=2;
       editing = true; UNDO = []; REDO = []; baseSt = stateNow(); beforeFpsColor = fpsColor.value;
-      discover(document.body); document.body.classList.add('layEdit'); mark(true);
+      const sheet=[...document.querySelectorAll('.hVillageUI[open]:modal')].at(-1);
+      if(sheet)sheet.appendChild(bar);
+      discover(sheet||document.body); document.body.classList.add('layEdit'); mark(true);
       bar.hidden = false; setSel(''); reposition();
     }
-    function leave() { showQuick(false); var cb = cbEnd; cbEnd = null; editing = false; drag = null; document.body.classList.remove('layEdit', 'layDragging'); mark(false); bar.hidden = true; save(); reposition(); if (cb) cb(); }
+    function leave() { showQuick(false); var cb = cbEnd; cbEnd = null; editing = false; drag = null; document.body.classList.remove('layEdit', 'layDragging'); mark(false); bar.hidden = true; if(bar.parentElement?.matches('.hVillageUI'))document.body.appendChild(bar);save(); reposition(); if (cb) cb(); }
+    document.addEventListener('close',ev=>{if(editing&&ev.target.contains(bar))leave()},true);
+    document.addEventListener('village-layout',()=>{clearTimeout(refreshLayout);reapplyDynamic();reposition()});
     function dragItem(id){
       const o=L[id]||(L[id]={x:0,y:0,s:1}),node=el(id),shift=hudOffsets.get(node);
       return {id,ox:(o.x||0)+(shift?.x||0),oy:(o.y||0)+(shift?.y||0),k:node?ratio(node):1};
@@ -23402,6 +23421,7 @@ function drakeVellum(){
     var refreshLayout = 0, appliedDynamic = new WeakMap();
     function reapplyDynamic() {
       refreshLayout = 0;
+      let changed=false;
       T.forEach(function (item) {
         var id = item[0];
         if (id.slice(0, 3) !== 'ui:' || !L[id]) return;
@@ -23409,8 +23429,11 @@ function drakeVellum(){
         if (node && node.offsetWidth && appliedDynamic.get(node) !== L[id]) {
           apply(id);
           appliedDynamic.set(node, L[id]);
+          changed=true;
         }
       });
+      // Reapplying a saved transform also clears any temporary collision offset.
+      if(changed)reposition();
     }
     if (window.MutationObserver) new MutationObserver(function (records) {
       if (refreshLayout || !records.some(function (record) {
@@ -27982,6 +28005,16 @@ function tidePrize(){
 
 
   function buildLevelNow(depth) {return patrol.build(depth,buildMapBody)}
+  let fiveLightsReady=false;
+  function reuseBattleLighting(){
+    if(voyageTeam||LITE||!GFX.lights||LV.arena||LV.world||LV.castle)return;
+    // Three.js компилирует все освещённые материалы заново при смене числа ламп.
+    // После карты с пятью источниками сохраняем её вариант и на карте с четырьмя.
+    let count=0;
+    scene.traverseVisible(obj=>{if(obj.isPointLight)count++});
+    if(count===5)fiveLightsReady=true;
+    if(count===4&&fiveLightsReady)worldRoot.add(new THREE.PointLight(0,0,1));
+  }
   function buildMapBody(depth) { heart?.passage?.leave();skClear();
     clearEnemies();
     genLevel(depth); teleLevel(); obRemember(depth); obBuild(); if (GAME_MODE === 'travel' || expeditionState().anchors[depth]) metaDepth(depth);
@@ -28065,7 +28098,8 @@ function tidePrize(){
     cardTimer=setTimeout(()=>cardEl.classList.remove('on'),battlesOnly()?1800:3800);
     Music.forDepth(depth,castleScene);
     S.hp = Math.max(S.hp, S.maxHp * 0.5); homeCd = 0;
-    refreshAll(); saveGame(); if (kaG.parent !== scene) scene.add(kaG); try { gfxApply(); renderer.compile(scene, camera); } catch (er) {}
+    refreshAll(); saveGame(); if (kaG.parent !== scene) scene.add(kaG);
+    try { gfxApply(); reuseBattleLighting(); renderer.compile(scene, camera); } catch (er) {}
     depthRequested = false;
   }
 // Merge just the fixed pieces of a building, keeping children with independent visibility outside.
@@ -29995,7 +30029,7 @@ const square=(()=>{
   var autoScale=0;
   function frame() {
     requestAnimationFrame(frame);
-    if(heart?.city?.active()){clock.getDelta();return}
+    if(heart?.city?.active()||heart?.city?.start()){clock.getDelta();return}
     if(fallenSession)return;
     if (coopSceneActive) { clock.getDelta(); return; }
     perfBegin();
@@ -30651,9 +30685,10 @@ function giftTrack(o,g){
     market:{itemName,sellPrice,toStash,fromStash,sellBag,sharpen,sharpCost,openPanel,sfx,refreshAll,mayMelt,meltConfirm,questGear},
     world:()=>({hero:player,home:LV?.galleryStart||HERO0,ground:H,canStand,free:(x,z)=>!obsBlocked(x,z,.34),altar,scene,camera,root:worldRoot,track,world:P}),
     talk:npc=>talkToVillager(npc),summon:()=>spawnDragon(),atAltar:()=>useAltar(),pause:()=>{clearWalk();player.dest=player.pending=player.target=null},
-    safe:()=>!coopSceneActive&&!ARENA_REQ&&!S.ride&&!BF.fly&&!evade&&!jumps&&!guard.danger&&S.sinceHit>=2&&
-    !goblins.some(g=>!g.dead&&g.state==='chase'&&Math.hypot(g.x-player.x,g.z-player.z)<12)&&
-    (LV.glade&&LV.galleryStart&&Math.hypot(player.x-LV.galleryStart.x,player.z-LV.galleryStart.z)<10||Math.hypot(player.x-HERO0.x,player.z-HERO0.z)<10||FIRE&&Math.hypot(player.x-FIRE.x,player.z-FIRE.z)<SAFE_R),
+    canVisit:()=>!!LV&&!voyageTeam&&!coopSceneActive&&!ARENA_REQ&&!LV.arena&&!S.dead&&!fallenSession,
+    blocked:()=>S.ride||BF.fly?'Сначала спешься и встань на землю.':
+      evade||jumps||guard.danger||S.sinceHit<2||goblins.some(g=>!g.dead&&g.state==='chase'&&Math.hypot(g.x-player.x,g.z-player.z)<12)?
+        'Портал откроется, когда закончится бой.':null,
     idle:()=>canAct(),deep:()=>GAME_MODE==='deep'&&!voyageTeam&&!LV?.arena&&!ARENA_REQ&&!LV?.world,
     store:localStorage,fallenList,progressRead,progressSetting,HALL_KEY,state:()=>S,life:()=>oath(),hall:openHall,toast,game:()=>LV,one:()=>!voyageTeam,getSave:()=>SAVE_KEY,ready:()=>saveReady&&!transitioning&&!fallenSession,save:()=>saveGame()});
   frame();
@@ -31054,7 +31089,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.4.2';
+   var VERSION = '4.4.3';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -31068,9 +31103,10 @@ function giftTrack(o,g){
       if (localStorage.getItem(NEWS_SEEN_KEY)) return;
       localStorage.setItem(NEWS_SEEN_KEY, '1');
     } catch (e) {}
-    toast('Атлас рядом со сбором добычи'+(KB.atlas?' · '+kbName(KB.atlas):''), '#ffdc91');
+    toast('Портал домой — кнопка с домиком рядом с картой.', '#ffdc91');
   });
   var LOG = [
+    ["4.4.3 · Домой","Деревня и быстрый портал",["Путешествие начинается в деревне. Здесь можно встретить других игроков и найти мастеров.","Нажми на домик рядом с картой, чтобы вернуться в деревню вне боя. Портал перенесёт тебя обратно на то же место.","При запуске игра сама проверяет версию. Если ты уже начал играть, обновление подождёт до следующего запуска."]],
     ["4.4.2 · В бой","Глубины без поручений",["На Перевале и в других сюжетных местах снова есть враги и боссы. Стройка, караваны и мини-игры отключены. Убраны флажки в лагерях и на хижинах.","В настройках инвентаря выбери «Блоки», чтобы изменить размер и текст отдельно для каждой части окна.","Кнопка «Разобрать рюкзак» показывает, что будет продано и сколько мест освободится. Монах может сначала заполнить Ци.","Обновлены скалы, кристаллы, деревья и поверхность земли."]],
 ["4.4.0 · Общая площадь","Встречи в Гавани Рассвета",["Зайди в «Гавань» у костра, выбери «Общая площадь» и подтверди вход через ВК. Для одиночного путешествия ничего включать не нужно.","Нажми на имя путника, чтобы предложить дружбу, сделку или дуэль до двух очков. Герой не рискует жизнью.","На рынке торгуют эскизами за монеты гавани. Боевые вещи и золото остаются у героя.","Мира передаёт дары павших путникам. Послание у могилы увидят другие только с твоего согласия и после проверки."]],
 ["4.3.0 · Сердце Острова Заката","Гавань Рассвета",["У костра или в начале локации открой «Гавань». Собери три печати и забери у Миры карту усыпальницы.","В Зале павших оставь послание следующему герою в этом браузере. После мести слова сохраняются.","В верхней шахте страховочный трос спасёт даже в «Одной жизни».","Рейтинг доступен через шестерёнку. В редакторе раскладки можно выбрать, какие кнопки оставить на экране."]],
