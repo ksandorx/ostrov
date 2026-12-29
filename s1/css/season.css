@@ -47,7 +47,15 @@
 #seasonGoBar button,#seasonGoBar a{font-size:11px;padding:8px 10px}
 #seasonGoBar a{border:0;border-left:1px solid #a4774d77}
 }
-#rankBox #rankCbox #rankTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#rankBox #rankCbox #rankTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#rankCbox .rank-personal{border:1px solid #b68b53;padding:9px 11px;margin:2px 0 9px;border-radius:8px;background:#3d291b;color:#fce5bf;line-height:1.55;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#rankCbox .rank-personal>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;color:#ffda8b;font-size:14px}
+#rankCbox .rank-leader.me{border-color:#ffcf80;box-shadow:inset 0 0 0 1px #ffcf80}
+#rankCbox .rank-leader:only-child{grid-column:1/-1}
+#rankCbox .rank-personal .rank-gate{display:inline-block}
+#rankCbox .rank-personal .rank-gate::before{content:" · ";white-space:pre}
+@media(max-width:600px){#rankCbox .rank-personal .rank-gate{display:block}#rankCbox .rank-personal .rank-gate::before{content:none}}
+@media(max-width:370px){#rankBox #rankCbox #rankTabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #rankBox #rankCbox #rankTabs button{width:100%;margin:0}
 #rankBox #rankCbox .rank-foot{display:flex;justify-content:center;flex-wrap:wrap}
 #welcome #welcomeExtras{box-sizing:border-box;z-index:8;max-height:calc(100dvh - 90px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}

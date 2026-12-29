@@ -3,7 +3,7 @@ window.makeWaterfront=function(A,O,passage){
   const T=THREE,{tag,btn,modal,preference,api,market:M}=A;
   const gate=btn(document.body,'Гавань',open,'heartBtn');gate.id='havenDoor';gate.hidden=true;
   const spots=[['Мира',0,0,'priest'],['Кузнец',4,-4,'warrior'],['Портной',-4,-4,'mage'],['Рынок',-6,1,'wanderer'],['Сокровищница',6,1,'guardian'],['Таверна',-3,4,'rogue'],['Храм',1,-6,'priest'],['Конюшня',4,4,'archer'],['Причал',0,7,'wanderer'],['Дом',7,6],['Каменная дверь',-7,6]];
-  const C={account:null,net:null,passage,go,update,say,submit};
+  const C={account:null,net:null,passage,go,update,say,submit,online:()=>!!live?.online};
   const exchange=A.enabled?window.makeExchange(A,O,C):null,secret=window.makeCove(A,O,C);
   let live=null,lastCheck=0;
   function hud(){
@@ -13,40 +13,79 @@ window.makeWaterfront=function(A,O,passage){
   function say(text){if(live){live.note.textContent=text;live.until=performance.now()+3600}}
   function update(data){
     if(!live||!data?.bag)return;
-    C.account=data;O.learn(data.bag);live.quest.textContent=secret.marker()
+    // Only copy puzzle milestones from the server to the hero. A 4.3.0 save
+    // never imports money or creates a tradable copy of a local cosmetic.
+    const q=secret.solo(),before=JSON.stringify(q);
+    q.seals|=data.seals;
+    for(const k of ['clue','scouted','opened','treasure'])if(data[k])q[k]=true;
+    if(q.seals===7)q.clue=true;
+    if(JSON.stringify(q)!==before)A.save();
+    live.server=data;
+    C.account={...data,...q};O.learn(data.bag);live.quest.textContent=secret.marker()
   }
   function location(){
     const pos=live.player.root.position;
     return {x:Math.round(pos.x*10),z:Math.round(pos.z*10)}
   }
   async function submit(action,args){
-    if(live&&!A.enabled){
+    const w=live;
+    if(!w)throw Error('Гавань закрыта.');
+    const prerequisite={clue:'clue',crypt:'scouted',chest:'opened'}[action];
+    if(!w.online||prerequisite&&!w.server?.[prerequisite]){
       const spot=action==='seal'?args.index:action==='crypt'||action==='chest'?10:0;
       const [,x,z]=spots[spot],pos=live.player.root.position;
       if(Math.hypot(pos.x-x,pos.z-z)>=2.35)throw Error('Подойди ближе.');
-      C.account=secret.solo(action,args);
+      C.account={...w.server,...secret.solo(action,args)};
       live.quest.textContent=secret.marker();
       return C.account
     }
-    if(!live||!live.online)throw Error('Нет связи с гаванью.');
-    await api('walk',location());const data=await api(action,args);update(data);return data
+    await api('walk',location());
+    if(w!==live||!w.online)throw Error('Проверь связь с площадью.');
+    const data=await api(action,args);
+    if(w!==live||!w.online)throw Error('Открой гавань снова.');
+    update(data);return C.account
+  }
+  function offline(w,message){
+    if(w!==live)return;
+    w.online=false;w.server=C.net=null;
+    exchange?.reset();A.disconnect();
+    for(const v of w.visitors.values()){v.actor.dispose();v.badge.remove()}
+    w.visitors.clear();
+    for(const l of w.lamps)l.visible=false;
+    for(const s of w.statues){s.actor?.dispose();s.actor=null;s.key=null}
+    C.account=secret.solo();w.quest.textContent=secret.marker();
+    w.players.textContent='Подключиться';say(message)
+  }
+  function consent(w){
+    if(w.connecting)return;
+    const d=modal('Гавань Рассвета','Общая площадь');
+    tag(d.body,'p','Другие игроки увидят имя, облик и перемещения героя. У рынка можно торговать эскизами, а в таверне вызвать друга на дуэль без потери жизни.');
+    tag(d.body,'small','Вход через ВК. Монеты площади и эскизы хранятся на сервере. Золото героя остаётся при нём. Задание маяка можно пройти и одному.');
+    btn(d.foot,'Остаться одному',()=>d.close());
+    btn(d.foot,'Войти на площадь',()=>{d.close();w.consent=true;join(w)},'heartGold')
   }
   async function join(w){
-    if(w.connecting||!A.enabled)return;
+    if(w.connecting||w!==live||!A.enabled)return;
     w.connecting=true;
-    w.online=false;w.players.textContent='Подключение…';
+    const returning=w.online;
+    w.players.textContent='Подключение…';w.players.disabled=true;
     try{
+      await A.connect();
+      if(w!==live||!w.d.open)return;
       const data=await api('arrive',{name:A.state().hname||'Странник',look:O.look(),run:A.life()?.id});
-      if(w!==live){if(!live)api('depart').catch(()=>{});return}
+      if(w!==live||!w.d.open){if(!live)api('depart').catch(()=>{});return}
+      if(!returning){
+        w.action=null;w.keys.clear();w.goal.set(data.spawn.x,0,data.spawn.z);w.player.root.position.copy(w.goal)
+      }
       update(data);w.online=true;w.players.textContent='На площади · 1';sync(w)
-    }catch(e){if(live===w){w.players.textContent='Подключиться';say(e.message)}}
-    finally{w.connecting=false}
+    }catch(e){offline(w,e.message)}
+    finally{w.connecting=w.players.disabled=false}
   }
   async function sync(w){
     if(w!==live||w.busy||!w.online)return;
     w.busy=true;
     try{
-      const data=await api('walk',location());if(w!==live)return;
+      const data=await api('walk',location());if(w!==live||!w.online)return;
       C.net=data;w.players.textContent='На площади · '+(1+data.people.length)+(data.group?' · отряд':'');
       for(const [id,p] of w.visitors)if(!data.people.some(t=>t.id===id)){p.actor.dispose();p.badge.remove();w.visitors.delete(id)}
       for(const v of data.people){
@@ -69,11 +108,7 @@ window.makeWaterfront=function(A,O,passage){
         s.actor=O.actor(c.look);w.scene.add(s.actor.root);s.actor.root.position.copy(s.at);s.actor.root.scale.setScalar(.85)
       }
       exchange.sync(data)
-    }catch(e){if(live===w){
-      for(const v of w.visitors.values()){v.actor.dispose();v.badge.remove()}
-      w.visitors.clear();C.net=C.account=null;w.online=false;
-      say(e.message);w.players.textContent='Подключиться'
-    }}
+    }catch(e){offline(w,e.message)}
     finally{w.busy=false}
   }
   function go(i){
@@ -95,7 +130,7 @@ window.makeWaterfront=function(A,O,passage){
     function guild(hunters){
       const card=modal('Таверна   /   Поручение',hunters?'Гильдия убийц':'Гильдия искателей');
       const id=hunters?'hunters':'seekers',completed=hunters?alumni.drills>=3:C.account?.treasure;
-      tag(card.body,'p',hunters?'Трижды парируй удар на тренировке. Ошибка не сбрасывает удачные попытки.':(A.enabled?'Найди три печати или получи ключ в наследство.':'Собери три печати и забери карту у Миры.')+' Найди подземный зал у маяка и открой саркофаг.');
+      tag(card.body,'p',hunters?'Трижды парируй удар на тренировке. Ошибка не сбрасывает удачные попытки.':(C.online()?'Найди три печати или получи ключ в наследство.':'Собери три печати и забери карту у Миры.')+' Найди подземный зал у маяка и открой саркофаг.');
       if(alumni[id])tag(card.body,'strong','Звание в гавани · '+alumni[id]);
       else if(completed)btn(card.body,'Принять в гильдию',()=>{
         alumni[id]=hunters?'Тихий клинок':'Хранитель берега';A.save();card.close();say('Твоё звание · '+alumni[id])
@@ -118,7 +153,7 @@ window.makeWaterfront=function(A,O,passage){
       tag(b,'p','Меч открывает эскиз даже при автоматической продаже и переплавке. Нужен одноручный меч в одной из рук. Новые узоры брони открываются с редкостью находок.')
     }
     if(index===3){
-      if(A.enabled)link('Аукцион эскизов',()=>exchange.market());
+      if(C.online())link('Аукцион эскизов',()=>exchange.market());
       link('Торговец · продать вещи',()=>stock('sell'));
       link('Алхимик · переплавка Ци',()=>{
         const page=modal('Рынок   /   Для монаха','Переплавка Ци');
@@ -137,18 +172,18 @@ window.makeWaterfront=function(A,O,passage){
     if(index===4){
       link('Банкир · положить в сундук',()=>stock('deposit'));
       link('Забрать из сундука',()=>stock('withdraw'));
-      if(A.enabled)link('Монеты гавани и торги',()=>exchange.market());
-      tag(b,'small','Боевые вещи и золото принадлежат этому герою.'+(A.enabled?' На сервере гавани хранятся эскизы и отдельные монеты.':''))
+      if(C.online())link('Монеты гавани и торги',()=>exchange.market());
+      tag(b,'small','Боевые вещи и золото принадлежат этому герою.'+(C.online()?' На сервере гавани хранятся эскизы и отдельные монеты.':''))
     }
     if(index===5){
       link('Гильдия искателей · задание Миры',()=>guild(false));
       link('Гильдия убийц · тренировка',()=>guild(true));
-      if(A.enabled)link('Путники · друзья, отряды и дуэли',exchange.crowd);
-      tag(b,'p',A.enabled?'В безопасной гавани поединки проходят только по согласию. Здесь даже в «Одной жизни» никто не погибнет.':'На тренировке можно ошибаться сколько угодно. В «Одной жизни» герой останется жив.')
+      if(C.online())link('Путники · друзья, отряды и дуэли',exchange.crowd);
+      tag(b,'p',C.online()?'В безопасной гавани поединки проходят только по согласию. Здесь даже в «Одной жизни» никто не погибнет.':'На тренировке можно ошибаться сколько угодно. В «Одной жизни» герой останется жив.')
     }
     if(index===6){
       link('Зал павших и память героев',()=>passage.mira());
-      if(A.moderator())link('Проверить надписи',review);
+      if(C.online()&&A.moderator())link('Проверить надписи',review);
       if(A.life())link('Моё завещание',()=>A.will());
       link('Наставник · к навыкам героя',()=>panel('skillPanel'));
       link('Отработать парирование',practice)
@@ -160,7 +195,7 @@ window.makeWaterfront=function(A,O,passage){
     if(index===8){
       link('Карта хранителя',secret.quest);
       link('Вернуться к походу',()=>{d.close();close()});
-      if(A.enabled)tag(b,'p','Фонари в память о героях · '+(C.net?.lamps.join(', ')||'ещё никто не зажёг свой огонь'));
+      if(C.online())tag(b,'p','Фонари в память о героях · '+(C.net?.lamps.join(', ')||'ещё никто не зажёг свой огонь'));
       else link('Память героев',()=>passage.mira())
     }
     if(index===9){
@@ -236,7 +271,7 @@ window.makeWaterfront=function(A,O,passage){
   }
   function directory(){
     const d=modal('Указатель   /   Площадь','Куда пойти?'),grid=tag(d.body,'div',null,'hDirectory');
-    const info=['Печать, письма, эхо','Печать, ювелир, оружейник','Печать, облики и краски',A.enabled?'Торги, алхимик, поручения':'Торговец, алхимик, поручения','Банкир и сундук',A.enabled?'Гильдии и дуэли':'Гильдии и тренировки','Наставник, Зал павших','Питомцы','Причал памяти','Семейная летопись'];
+    const info=['Печать, письма, эхо','Печать, ювелир, оружейник','Печать, облики и краски',C.online()?'Торги, алхимик, поручения':'Торговец, алхимик, поручения','Банкир и сундук',C.online()?'Гильдии и дуэли':'Гильдии и тренировки','Наставник, Зал павших','Питомцы','Причал памяти','Семейная летопись'];
     spots.slice(0,10).forEach(([name],i)=>{const a=btn(grid,name,()=>{d.close();go(i)});tag(a,'small',info[i])})
   }
   function close(){live?.d.close()}
@@ -248,7 +283,8 @@ window.makeWaterfront=function(A,O,passage){
     const w=live={keys:new Set(),scene:new T.Scene(),camera:new T.PerspectiveCamera(43,1,.1,95),goal:new T.Vector3(0,0,1.65),action:null,visitors:new Map(),pins:[],figures:[],lamps:[],statues:[],owned:new Set(),until:0};
     C.net=C.account=null;
     const d=w.d=modal('Безопасная зона','Гавань Рассвета',()=>{
-      cancelAnimationFrame(w.req);clearInterval(w.interval);if(w.online)api('depart').catch(()=>{});
+      cancelAnimationFrame(w.req);clearInterval(w.interval);exchange?.reset();
+      if(w.online||w.connecting)A.disconnect();
       for(const a of [w.player,...w.figures,...Array.from(w.visitors.values(),v=>v.actor),...w.statues.map(v=>v.actor)])a?.dispose();
       for(const r of [...(w.village?.resources||[]),...w.owned])r?.dispose?.();
       w.renderer?.dispose();w.renderer?.forceContextLoss();live=null;
@@ -256,17 +292,17 @@ window.makeWaterfront=function(A,O,passage){
     },'hHaven');
     const cv=w.cv=tag(d.body,'canvas',null,'hHarborCanvas');w.layer=tag(d.body,'div',null,'hLabels');
     w.note=tag(d.body,'div','Зажигаем фонари…','hNote');w.loc=tag(d.body,'span','','hPosition');
-    if(!A.enabled)C.account=secret.solo();
-    w.quest=btn(d.foot,A.enabled?'Ключ хранителя':secret.marker(),secret.quest);
+    C.account=secret.solo();
+    w.quest=btn(d.foot,secret.marker(),secret.quest);
     btn(d.foot,'Куда пойти?',directory,'heartGold');
-    if(A.enabled)w.players=btn(d.foot,'Подключиться',()=>w.online?exchange.crowd():join(w));
+    if(A.enabled)w.players=btn(d.foot,'Общая площадь',()=>w.online?exchange.crowd():w.consent||!A.remote?join(w):consent(w));
     btn(d.foot,'В поход',close);
     try{
       const renderer=w.renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
       renderer.setPixelRatio(Math.min(1.55,devicePixelRatio));w.village=A.assets.village(true);w.scene.add(w.village.root);
       decorate(w);w.player=O.actor(O.look());w.scene.add(w.player.root);w.player.root.position.copy(w.goal);
       controls(w);
-      if(A.enabled){join(w);w.interval=setInterval(()=>sync(w),360)}
+      if(A.enabled){if(!A.remote)join(w);w.interval=setInterval(()=>sync(w),360)}
       M.sfx('coin');
       say('Нажми на имя или выбери место внизу');w.last=performance.now();w.req=requestAnimationFrame(t=>frame(w,t));
     }catch(err){console.error(err);d.close();A.toast('Не удалось открыть гавань.')}
@@ -314,12 +350,12 @@ window.makeWaterfront=function(A,O,passage){
     part(gold,0,fountain+.77,-.8,.42,.71,.42,disc);w.crystal=part(0x7affea,0,fountain+1.53,-.8,.24,.46,.24,jewel,true);
     w.circle=part(0xfde5a6,0,0,0,1,1,1,ring,true);w.circle.rotation.x=-Math.PI*.5;
     const shade=own(new T.MeshBasicMaterial({color:0x211109,transparent:true,opacity:.43,depthWrite:false})),oval=own(new T.CircleGeometry(.46,20));
-    for(const [,x,z] of spots.slice(0,9)){
-      const shadow=new T.Mesh(oval,shade);shadow.rotation.x=-Math.PI*.5;shadow.position.set(x,height(x,z)+.04,z);scene.add(shadow)
-    }
-    for(const [i,[name,x,z,cls]] of spots.entries()){
+    for(const [i,[name,spotX,z,cls]] of spots.entries()){
+      // Mira stands beside the basin. The interaction point stays at its front.
+      const x=i===0?-1.48:spotX;
       const y=height(x,z);
       if(cls){
+        const shadow=new T.Mesh(oval,shade);shadow.rotation.x=-Math.PI*.5;shadow.position.set(x,y+.04,z);scene.add(shadow);
         const a=O.actor({cls,gen:[0,2,6].includes(i)?'f':'m',clothes:{},appearance:{dye:i%4}});
         a.root.position.set(x,y,z);a.root.rotation.y=x*-.18;scene.add(a.root);w.figures.push(a)
       }

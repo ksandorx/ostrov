@@ -973,19 +973,19 @@ body #stage #charPanel,body #charPanel.panel,body #skillPanel.panel,body #petPan
 }
 
 
-#arenaStrip{position:fixed;top:calc(52px + env(safe-area-inset-top,0px));right:calc(68px + env(safe-area-inset-right,0px));z-index:60;white-space:nowrap;pointer-events:none}
+#miniTools:has(#arenaExitBtn:not([hidden])){right:max(12px,env(safe-area-inset-right));align-items:center}
+#miniTools #arenaStrip{position:absolute;top:calc(100% + 4px);right:0;white-space:nowrap;pointer-events:none}
 #arenaStrip #arenaHud{padding:2px 5px;border-radius:5px;background:rgba(24,12,10,.72);color:#ffda99;font:600 10px/13px sans-serif;font-variant-numeric:tabular-nums}
-body #arenaExitBtn{top:calc(12px + env(safe-area-inset-top,0px));right:calc(72px + env(safe-area-inset-right,0px));width:36px;height:36px;padding:0;border-radius:9px;color:#ffda99;background:#291915eb;touch-action:manipulation}
+#miniTools #arenaExitBtn{position:static;flex:none;color:#ffda99;touch-action:manipulation}
+body.layEdit #arenaHud{pointer-events:auto}
 #arenaExitBtn svg{display:block;margin:auto;pointer-events:none}
 body #stage #targetbar{left:73%;width:min(162px,19vw);padding:3px 6px 5px}
 body #stage #targetbar #tname{font-size:11px;line-height:13px;margin-bottom:3px}
 body #stage #targetbar .tbar{height:5px}
 @media(max-width:900px){
- #arenaStrip{top:calc(44px + env(safe-area-inset-top,0px));right:calc(50px + env(safe-area-inset-right,0px))}
  #arenaStrip #arenaHud{padding:1px 4px}
  body #stage #targetbar,body:not(.layEdit) #stage #targetbar{left:55%;width:min(134px,31vw);top:calc(7px + env(safe-area-inset-top,0px));padding:3px 4px}
  body #stage #targetbar #tname{font-size:10px}
- body #arenaExitBtn{right:calc(52px + env(safe-area-inset-right,0px));top:calc(5px + env(safe-area-inset-top,0px))}
  body.inarena.all-skill-panels #stage #skTop{top:calc(75px + env(safe-area-inset-top,0px))}
 }
 
@@ -1023,6 +1023,7 @@ body.creating .lay-dup,body:has(#welcome:not([hidden])) .lay-dup,body:has(#creat
 #nextSlot { min-width:0;overflow-wrap:anywhere; }
 @media (pointer:coarse),(max-width:700px) {
  body:not(.layEdit) #stage .hud .title { max-width:min(225px,calc(100vw - 168px)); }
+ body.inarena:not(.layEdit) #stage .hud .title { max-width:min(225px,calc(100vw - 205px)); }
  #hudGoal { min-height:30px;gap:6px;padding-right:10px; }
  #stage .hud #qtog { width:28px;height:26px; }
 }
@@ -1160,7 +1161,7 @@ body #lvPop{z-index:190;background:#1a110dfc}
 
 /* No movement, attacks or hotkeys over the active window. */
 body:not(.layEdit):has(:is(.panel,.modal,#lookWin,#nBt,#tutBrief,#storyIntro,#routeUnlockNotice,#welcome,#create,#nhub,#hudQuick,#lvPop,#menu,#autoPop,#apPop,#townCard,#partyScreen,#charPanel,#petPanel,#skillPanel,#questGuide,#campaignMap,#arenaMod,#bfPop,#artPop,#cubeMod,#ocBox,#rankBox,#metaBox,#dataBox,#perfBox,#gfxBox,#termsBox,#memoBox,#newsBox,#starterPetBox,#characterGate,#nickBox,#supBox,#tormBox,#villageTalk):not([hidden]))
-:is(#lvlcard,#screenTip,#nbar,#hudGear[aria-expanded="false"],.lay-dup,#jumpHero,#avoidHit,#mobileAttack,#joy,.moveAction,#miniQuest,#miniAuto,#miniFull,#skBottom,#skLeft,#skRight,#skTop,#b-loot,#b-char) {
+:is(#lvlcard,#screenTip,#nbar,#hudGear[aria-expanded="false"],.lay-dup,#jumpHero,#avoidHit,#mobileAttack,#quickStep,#joy,.moveAction,#miniTools,#skBottom,#skLeft,#skRight,#skTop,#b-loot,#b-char) {
  visibility:hidden!important;pointer-events:none!important;
 }
 

@@ -1,6 +1,17 @@
 window.makeExchange=function(A,O,C){
   'use strict';
-  const {tag,btn,modal,api}=A;
+  const {tag,btn,api}=A;
+  const windows=new Set();
+  function modal(...args){
+    const d=A.modal(...args);
+    windows.add(d);d.addEventListener('close',()=>windows.delete(d),{once:true});
+    return d
+  }
+  function reset(){
+    current='';dialog=null;
+    for(const d of windows)d.close();
+    windows.clear()
+  }
   function money(row,text,v){
     const l=tag(row,'label',text),i=tag(l,'input');i.type='number';i.value=v;i.min=1;i.max=1000000;return i
   }
@@ -82,7 +93,7 @@ window.makeExchange=function(A,O,C){
   }
   let current='',dialog;
   function sync(net){
-    const v=net.invite,u=net.duel,hash=v?'i'+v.until:u?JSON.stringify(u):'';
+    const v=net.invite,u=net.duel,hash=v?'i'+v.id:u?JSON.stringify(u):'';
     if(hash===current)return;
     current=hash;dialog?.close();
     if(v){
@@ -90,7 +101,7 @@ window.makeExchange=function(A,O,C){
       const d=dialog=modal('Приглашение   /   30 секунд',v.name);
       tag(d.body,'p','Предлагает '+what[v.mode]+'.');
       for(const yes of [false,true])action(d.foot,yes?'Принять':'Отказаться',async()=>{
-        const result=await api('reply',{yes});if(result?.bag)C.update(result);d.close()
+        const result=await api('reply',{id:v.id,yes});if(result?.bag)C.update(result);d.close()
       },yes?'heartGold':'');
     }else if(u){
       const d=dialog=modal('Дуэль   /   До двух очков',u.points+'  —  '+u.foe);
@@ -98,9 +109,16 @@ window.makeExchange=function(A,O,C){
       d.querySelector('header button').hidden=true;d.oncancel=e=>e.preventDefault();
       tag(d.body,'p','Удар прерывает финт. Финт обходит блок. Блок отражает удар. Ходы открываются одновременно.');
       if(u.choice)tag(d.body,'p','Ждём хода соперника…');
-      else ['Удар','Блок','Финт'].forEach((label,i)=>action(d.body,label,()=>api('move',{round:u.turn,choice:i+1})));
-      action(d.foot,'Уступить',()=>api('yield'))
+      else {
+        const row=tag(d.body,'div',null,'heartRow');
+        ['Удар','Блок','Финт'].forEach((label,i)=>action(row,label,async()=>{
+          for(const b of row.children)b.disabled=true;
+          try{await api('move',{id:u.id,round:u.turn,choice:i+1})}
+          catch(e){for(const b of row.children)b.disabled=false;throw e}
+        }))
+      }
+      action(d.foot,'Уступить',()=>api('yield',{id:u.id}))
     }
   }
-  return {sync,inspect,market,crowd}
+  return {sync,inspect,market,crowd,reset}
 };

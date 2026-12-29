@@ -37,12 +37,19 @@ window.createHeart=function(A){
   }
   const launch=launchParams();
   const enabled=local||!!launch;
-  let socket,opening,uid,moderator=false,seq=0;
+  let socket,opening,uid,moderator=false,seq=0,generation=0;
   const waiting=new Map();
+  function disconnect(){
+    const ws=socket;generation++;
+    socket=opening=uid=null;moderator=false;
+    for(const done of waiting.values())done({error:'Связь прервалась. Проверь результат после входа.'});
+    waiting.clear();
+    ws?.close()
+  }
   function send(act,data={}){
     return new Promise((ok,no)=>{
       if(socket?.readyState!==1)return no(Error('Нет связи с гаванью.'));
-      const req=++seq,alarm=setTimeout(()=>{waiting.delete(req);no(Error('Гавань не ответила. Проверь запись ещё раз.'))},6500);
+      const req=++seq,alarm=setTimeout(()=>{waiting.delete(req);no(Error('Гавань не ответила. Проверь запись ещё раз.'));disconnect()},8500);
       waiting.set(req,r=>{clearTimeout(alarm);if(r.ok)ok(r.data);else no(Error(r.error))});
       socket.send(JSON.stringify({...data,req,act}));
     });
@@ -50,7 +57,19 @@ window.createHeart=function(A){
   async function connect(){
     if(!enabled)throw Error('Сетевая гавань не подключена.');
     if(opening)return opening;
-    opening=new Promise((yes,no)=>{
+    const connecting=generation;
+    opening=(async()=>{
+      if(!local){
+        // The old room service must never receive harbor credentials.
+        let response;
+        try{
+          const res=await fetch('https://ostrov-coop.onrender.com/harbor/health',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(9000)});
+          if(res.ok)response=await res.json()
+        }catch{}
+        if(response?.ready!==true||response.protocol!==1)throw Error('Площадь пока недоступна. Маяк и мастерские работают.')
+      }
+      if(connecting!==generation)throw Error('Подключение отменено.');
+      return new Promise((yes,no)=>{
       const ws=socket=new WebSocket(local?'ws://'+location.host+'/coop?harbor':'wss://ostrov-coop.onrender.com/coop?harbor');
       const alarm=setTimeout(()=>{if(socket===ws){no(Error('Гавань пока недоступна. Попробуй подключиться позже.'));ws.close()}},16000);
       ws.onmessage=e=>{
@@ -58,19 +77,28 @@ window.createHeart=function(A){
         try{const r=JSON.parse(e.data);waiting.get(r.req)?.(r);waiting.delete(r.req)}catch{ws.close()}
       };
       ws.onopen=async()=>{try{
+        if(socket!==ws)throw Error('Подключение отменено.');
         const r=await send('hello',local?{key:preference('key')}:{launch});
-        if(socket!==ws)return;
+        if(socket!==ws||ws.readyState!==1)throw Error('Связь прервалась.');
         if(!r?.id||!local&&r.key)throw Error('Обнови страницу игры.');
         uid=r.id;moderator=r.moderator===true;
         if(local&&preference('key',r.key)!==r.key)throw Error('Включи сохранения браузера.');
         clearTimeout(alarm);
         yes();
       }catch(err){ws.close();no(err)}};
-      ws.onclose=()=>{clearTimeout(alarm);if(socket===ws){socket=opening=uid=null;moderator=false;for(const done of waiting.values())done({error:'Связь прервалась.'});waiting.clear()}no(Error('Нет связи с гаванью.'))};
-    });
+      ws.onclose=()=>{clearTimeout(alarm);if(socket===ws)disconnect();no(Error('Нет связи с гаванью.'))};
+      })
+    })();
+    const attempt=opening;
+    attempt.catch(()=>{if(opening===attempt)disconnect()});
     return opening;
   }
-  async function api(act,args){await connect();return send(act,args)}
+  async function api(act,args){
+    if(['arrive','read','words','remove','hide','report','legacy'].includes(act))await connect();
+    // Never replay a trade, a duel move or a walk on a new socket.
+    else if(!uid)throw Error('Связь с площадью прервалась.');
+    return send(act,args)
+  }
   function write(id,patch){
     const list=A.fallenList(),row=list.find(v=>v.id===id);if(!row)throw Error('Запись недоступна на этом устройстве.');
     Object.assign(row,patch);
@@ -80,7 +108,7 @@ window.createHeart=function(A){
     return row;
   }
   const look=()=>{const v=A.state();return {cls:v.cls,gen:v.gen,appearance:{...v.appearance},clothes:{}}};
-  const kit={...A,preference,tag,btn,modal,api,write,enabled,remote,myId:()=>uid,moderator:()=>moderator,look};
+  const kit={...A,preference,tag,btn,modal,api,connect,disconnect,write,enabled,remote,myId:()=>uid,moderator:()=>moderator,look};
   const outfits=window.makeOutfits?.(kit);
   if(outfits)kit.look=outfits.look;
   function remember(r,rows){

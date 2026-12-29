@@ -75,7 +75,7 @@ window.makeCove=function(A,O,C){
           try{await C.submit('clue');reveal.remove();chart(d);d.body.lastChild.scrollIntoView({block:'nearest'})}catch(err){reveal.disabled=false;tag(b,'p',err.message)}
         },'heartGold')
       }
-      if(data.mail?.length)tag(b,'small','Дары памяти · '+data.mail.map(r=>r.from+' — '+(r.kind==='key'?'ключ':'янтарь')).join(', '));
+      if(data.mail?.length)tag(tag(b,'p'),'small','Дары памяти · '+data.mail.map(r=>r.from+' — '+(r.kind==='key'?'ключ':'янтарь')).join(', '));
     }catch{tag(b,'small','Сервер гавани не отвечает. Вернись к Мире после подключения.')}
   }
   function seal(d,i){
@@ -106,7 +106,7 @@ window.makeCove=function(A,O,C){
       chart(d);
       if(a.treasure)tag(b,'p','Ты нашёл эскиз «Голос глубин». Портной покажет, как выглядит меч.')
     }else{
-      tag(b,'p',a.clue?'Ключ готов. Осталось забрать у Миры рисунок.':'Три печати сложатся в ключ. '+(A.enabled?'У Миры можно получить и готовый ключ, если его завещал другой герой.':'Выбери, к кому пойти за следующей печатью.'));
+      tag(b,'p',a.clue?'Ключ готов. Осталось забрать у Миры рисунок.':'Три печати сложатся в ключ. '+(C.online()?'У Миры можно получить и готовый ключ, если его завещал другой герой.':'Выбери, к кому пойти за следующей печатью.'));
       ['Мира','Кузнец','Портной'].forEach((label,i)=>{
         if(a.clue&&i)return;
         btn(b,label+(a.seals&(1<<i)?' · взято':''),()=>{d.close();C.go(i)},'hEntry')

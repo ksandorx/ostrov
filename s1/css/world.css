@@ -109,6 +109,18 @@
 #tidePanel.easySale small{display:block;font:13px/1.4 'Trebuchet MS',Arial,sans-serif;color:#d9cebb;margin-top:3px}
 #tidePanel.easySale .saleMore button{font-size:13px;background:none;border:0;color:#dcc7ac;margin-top:4px;padding-inline:5px}
 #tidePanel.easySale button[hidden]{display:none}
+#charPanel #autoChoices [data-pickup]{order:1}
+#charPanel #autoChoices :is(small,details){order:5}
+#charPanel #autoChoices,#charPanel #invAuto #autoChoices .btn{max-width:100%;box-sizing:border-box}
+#charPanel #autoChoices .btn{min-height:var(--auto-height,40px)}
+#charPanel #invAuto:has(#autoChoices:not([hidden])) ~ #invQuick{display:none!important}
+#charPanel #autoChoices:not([hidden]),#charPanel #autoChoices details[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-top:6px}
+#charPanel #autoChoices .btn{width:100%;padding:6px;white-space:normal;overflow-wrap:anywhere}
+#charPanel #autoChoices .btn[aria-pressed=true]{border-color:#eeb575;color:#fff4d7;background:#81461e}
+#charPanel #autoChoices .btn[aria-pressed=true]::before{content:'✓ '}
+#charPanel #autoChoices #autoQi{color:#a7f2de}
+#charPanel #autoChoices small,#autoChoiceHint{font-size:.94em;line-height:1.35;color:#ecd6bb}
+#autoCustom{padding:6px 0;cursor:pointer;color:#deb982}
 #invAuto .gaBar{display:flex;flex-wrap:wrap;gap:4px}
 #invAuto .gaBar button{width:auto;min-width:0;padding-inline:7px;white-space:normal}
 #invAutoToggle{flex:1 1 auto}

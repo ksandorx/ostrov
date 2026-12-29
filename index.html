@@ -1,13 +1,13 @@
 <!doctype html>
-<!-- © Разработка игр CG · Остров Заката · 4.3.0 · vk.ru/craftgamescg · См. RIGHTS.txt -->
+<!-- © Разработка игр CG · Остров Заката · 4.4.0 · vk.ru/craftgamescg · См. RIGHTS.txt -->
 <html lang="ru"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: https://script.google.com https://script.googleusercontent.com https://ostrov-coop.onrender.com wss://ostrov-coop.onrender.com; media-src 'self' data: blob:; worker-src 'self' blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'"><script src="./s1/src/boot.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="island-heart" content="solo"><link rel="icon" type="image/png" href="./s1/assets/items/crystal.png"><title>Остров Заката — 4.3.0 · Сезон 1 · Сердце Острова Заката</title>
+<meta name="island-heart" content="vk"><link rel="icon" type="image/png" href="./s1/assets/items/crystal.png"><title>Остров Заката — 4.4.0 · Сезон 1 · Сердце Острова Заката</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="./s1/css/platform.css"><link rel="stylesheet" href="./s1/css/main.css?v=4.3.0">
+<link rel="stylesheet" href="./s1/css/platform.css"><link rel="stylesheet" href="./s1/css/main.css?v=4.4.0">
 <link rel="stylesheet" id="inventory-v260" href="./s1/css/inventory.css">
 
 <link rel="stylesheet" id="inventory-v263" href="./s1/css/slots.css">
-<link rel="stylesheet" id="inventory-presence-1256" href="./s1/css/auto.css?v=4.3.0">
+<link rel="stylesheet" id="inventory-presence-1256" href="./s1/css/auto.css?v=4.4.0">
 <div id="stage">
   <div id="edgeXP" role="group" aria-label="Показатели героя">
     <div id="vitals">
@@ -116,11 +116,22 @@
       <div class="colD">
         <div id="invAuto">
           <div class="gaBar">
-            <button type="button" class="btn sm" data-act="gearToggle" id="invAutoToggle" aria-pressed="false">Авто · выкл</button>
+            <button type="button" class="btn sm" data-act="gearToggle" id="invAutoToggle" aria-label="Авто для добычи" aria-controls="autoChoices" aria-expanded="false">Авто · выкл</button>
             <button type="button" class="btn sm" data-act="gearSettings" id="invAutoSettings" aria-controls="invAutoBody" aria-expanded="false">⚙ Настройки</button>
             <button type="button" class="btn sm" data-act="gearHelp" id="invAutoHelp" aria-label="Как работает Авто" aria-controls="invAutoGuide" aria-expanded="false">?</button>
           </div>
           <div class="gaInfo" id="invAutoGuide" hidden><p>«Автопродажа» меняет правила для будущих находок. Чтобы разово продать вещи из рюкзака, проверь список и нажми «Продать сейчас».</p><p>В «Подробнее» можно настроить экипировку и книги. Применение этих правил сразу разберёт и рюкзак. Замок защищает вещь.</p></div>
+          <div id="autoChoices" data-layout-element role="group" aria-label="Авто для новой добычи" hidden>
+            <div id="autoChoiceHint"></div>
+            <button type="button" id="autoGold" class="btn" data-pickup="gold">Продать за золото</button>
+            <button type="button" id="autoQi" class="btn" data-pickup="qi">Разобрать на Ци</button>
+            <button type="button" id="autoOff" class="btn" data-pickup="off" aria-label="Выключить авто для добычи">Выкл</button>
+            <small>Редкие вещи, улучшения и предметы под замком останутся.</small>
+            <details><summary id="autoCustom">Свои правила</summary>
+              <button type="button" id="autoExpert" class="btn">Продажа и экипировка</button>
+              <button type="button" id="qiSetup" class="btn">Переплавка оружия</button>
+            </details>
+          </div>
           <div id="invAutoBody" hidden></div>
         </div>
         <div class="invQuick" id="invQuick"></div><div id="heroDetail"></div><div class="acts selacts" id="selActs"></div></div>
@@ -569,8 +580,8 @@ body #mobileAttack.riposteReady{box-shadow:0 0 0 2px #8dfbd8,0 0 16px #71eab7!im
 #dataBox button{min-height:40px}
 
 </style>
-<link rel="stylesheet" href="./s1/css/world.css?v=4.3.0"><link rel="stylesheet" href="./s1/css/season.css?v=4.3.0">
-<link rel="stylesheet" href="./s1/css/mobile.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/team.css?v=3.1.0"><script src="./s1/src/field-notes.js?v=4.3.0"></script><link rel="stylesheet" href="./s1/css/creation.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/risk.css?v=3.1.0"><script src="./s1/src/pinions.js?v=3.1.0"></script><link rel="stylesheet" href="./s1/css/heart.css?v=430"><link rel="stylesheet" href="./s1/css/pass.css?v=430"><script src="./s1/src/inscription.js?v=430"></script><script src="./s1/src/reminiscence.js?v=430"></script><script src="./s1/src/outfits.js?v=430"></script><script src="./s1/src/exchange.js?v=430"></script><script src="./s1/src/cove.js?v=430"></script><script src="./s1/src/waterfront.js?v=430"></script><script src="./s1/src/passage.js?v=430"></script><script src="./s1/src/heart.js?v=430"></script><script src="./s1/game.js?v=4.3.0"></script>
+<link rel="stylesheet" href="./s1/css/world.css?v=4.4.0"><link rel="stylesheet" href="./s1/css/season.css?v=4.4.0">
+<link rel="stylesheet" href="./s1/css/mobile.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/team.css?v=3.1.0"><script src="./s1/src/field-notes.js?v=4.4.0"></script><link rel="stylesheet" href="./s1/css/creation.css?v=3.1.0"><link rel="stylesheet" href="./s1/css/risk.css?v=3.1.0"><script src="./s1/src/pinions.js?v=3.1.0"></script><link rel="stylesheet" href="./s1/css/heart.css?v=440"><link rel="stylesheet" href="./s1/css/pass.css?v=440"><script src="./s1/src/inscription.js?v=440"></script><script src="./s1/src/reminiscence.js?v=440"></script><script src="./s1/src/outfits.js?v=440"></script><script src="./s1/src/exchange.js?v=440"></script><script src="./s1/src/cove.js?v=440"></script><script src="./s1/src/waterfront.js?v=440"></script><script src="./s1/src/passage.js?v=440"></script><script src="./s1/src/heart.js?v=440"></script><script src="./s1/game.js?v=4.4.0"></script>
 </body>
 </html>
 
