@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.4.6 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.5.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 // Decorative inline icons share the label's colour and scale with the interface.
 const islandSigils=(()=>{
@@ -2677,14 +2677,14 @@ function livingStudio(){
     const m=new T.Mesh(geo,mat);m.userData.bankMesh=true;m.castShadow=cast;m.receiveShadow=receive;parent.add(m);return m
  }
 
- // Select the palette with a uniform, so visiting another cave reuses the same shader.
+ // Share the land shader across the outdoor and cave maps. -1 is daylight.
  const cavePalette=winter?1:fungus?2:amber?3:0;
  function shade(mat,mode){
    const crown=mode.startsWith('crown'),fast=mode==='landFast';
    mat.toneMapped=false;
-   mat.customProgramCacheKey=()=> 'bank7-'+mode+(mode==='land'?'-'+cave+'-'+(mobile||low):'');
+   mat.customProgramCacheKey=()=> 'bank7-'+mode+(mode==='land'?'-'+(mobile||low):'');
    mat.onBeforeCompile=shader=>{
-     if(mode==='land'||fast)shader.uniforms.cavePalette={value:cavePalette};
+     if(mode==='land'||fast)shader.uniforms.cavePalette={value:cave||fast?cavePalette:-1};
      Object.assign(shader.uniforms,{bankLevel:{value:level.b.liquid?.level??-500},soilRegion:{value:region},bankTime:clock,drift:{value:wind},grit:{value:dirt},grass:{value:moss},shale:{value:stone}});
      const decl='varying vec3 vBank; uniform float bankTime;\n';
      const tint=mode==='land'||fast?'varying vec3 vTint,vSlope; uniform float bankLevel; uniform int cavePalette; ':'';
@@ -2731,7 +2731,7 @@ function livingStudio(){
          vec3 floorTint=mix(base,regional,soilRegion);
          vec3 trackTint=dry;
          float fleck=smoothstep(.27,.72,large.y+.28*(n.r-.5));
-         ${cave?`
+         if(cavePalette>=0){
            trackTint=dry*vec3(.87,.75,.66)+vec3(.025,.022,.021);
            if(cavePalette==1){
              floorTint=mix(vec3(.29,.49,.63),vec3(.73,.84,.91),fleck)*(.49+.48*bed);
@@ -2743,10 +2743,10 @@ function livingStudio(){
              rockFace*=vec3(1.05,.82,.71);
              rockFace+=vec3(.26,.084,.013)*smoothstep(.88,.995,seam)*fleck;
            }else floorTint=mix(regional,bed,.22);
-         `:`
+         }else{
            floorTint*=mix(vec3(.77,.91,.89),vec3(1.07,1.01,.85),fleck);
            rockFace=mix(rockFace,regional,.29);
-         `}
+         }
          vec3 col=mix(mix(floorTint,trackTint,path*.91),rockFace,crag);
          float wet=1.-smoothstep(-.07,.91,vBank.y-bankLevel+(n.g-.5)*.42);
          col=mix(col,mix(col,bed,.31)*vec3(.51,.58,.67),wet*.83);
@@ -8655,19 +8655,19 @@ function depthMap(p){
       chooseSites(5);
       if(haven){
         P.plaza=true;
-        addPlat(0,-.8,H(0,-.8),5.6,8.4);
+        addPlat(0,-.8,H(0,-.8),8.6,11.4);
       }
       buildHeightGrid();
       buildTerrain();
       var terrain = root.children[0];
       FIRE = P.hub;
-      buildVillageHouses(true,haven?[[-10.6,-5.5,.57],[2.5,-5.5,-.51],[-14.45,3.8,1.21],[6,4.2,-1.34]]:[[-10,-5],[6,-6],[-11,9],[8,10]]);
+      buildVillageHouses(true,haven?[[-13,-11,.40],[5.5,-11,-.40],[-16,4,1.21],[10,4,-1.34]]:[[-10,-5],[6,-6],[-11,9],[8,10]]);
       for(let j=0;j<4;j++){
         const area={x:-19+j*11,z:-15,radius:5};
         scatter('pine',10,null,area);scatter('autumn',5,null,area);
       }
       const paint=villagePainter();
-      for(const [x,z] of haven?[[-5.8,-3],[6.3,-3],[-8.9,5],[8.6,6]]:[[-4,-3],[7,-4],[-5,5],[8,6]]){
+      for(const [x,z] of haven?[[-7.6,-2.5],[7.6,-2.5],[-8.9,5],[8.6,6]]:[[-4,-3],[7,-4],[-5,5],[8,6]]){
         paint(root,x,H(x,z),z,(o,b)=>{
           b(0x513322,0,1.3,0,.14,2.6,.14);
           b(0x513322,0,2.58,0,.82,.16,.17);
@@ -12635,6 +12635,8 @@ function packDialog(changed=false){
     const current=()=>outfits.get(frame)===entry;
     const complete=(error=false)=>{
       frame.visible=true;frame.userData.outfit=error?'error':cls+profile.gen;
+      // Clothing and hair arrive asynchronously, after the base rig.
+      if(profile.monument)frame.traverse(part=>{if(part.isMesh)part.material=profile.monument});
       if(frame===knightModel){
         const art=$('eqList').querySelector('canvas.heroArt');if(art)delete art.dataset.ready;
         $('cPending').hidden=true;gearPortraitKey='';
@@ -16063,7 +16065,7 @@ function confirmAutoBoss(atAltar){
         life.storyDepth=Math.max(storyBestDepth(),LV.depth);
         saveDirty=true;
       }
-      if(recordRun()||life?.story)window.rankSend?.(true);
+      if(battleGuide())window.rankSend?.(true);
     }
     if (LV.depth >= 10 && !S.magnetUnlocked) setTimeout(function(){ try { giveMagnet(); } catch (eMag) {} }, 700); var villageSaved = !battlesOnly() && S.prologueStage === 1 && LV.depth === 1, crystalMission = LV.frontierMission && !crystalFound(crystalIndexAtDepth(LV.depth)), outpostMission = LV.outpostMission && !S.firstOutpost; if (villageSaved) S.prologueStage = 2; if (GAME_MODE !== 'travel') { expeditionState().anchors[LV.depth] = true; metaDepth(LV.depth); } respawnQ = []; buffLevelGift(LV.depth); try { say('clear'); } catch (eS) {}
     var chapterClue=!battlesOnly()&&((S.chapter2Stage===1&&LV.depth===15)||(S.chapter2Stage===3&&LV.depth===17));
@@ -22192,8 +22194,8 @@ function drakeVellum(){
   function apSave() { try { localStorage.setItem(AP_KEY, JSON.stringify({ da: AP.da, loop: AP.loop, near: AP.near, def: AP.def, cs: AP.cs, gw: AP.gw, steps: AP.steps })); } catch (e) {} }
   /* v250: local trial and rewarded-ad time; purchases require server confirmation. */
   var AUTO_TIME_KEY = 'sunset-auto-time-v250', AUTO_TRIAL = 30 * 60, AUTO_AD = 15 * 60;
-  var autoTime = { left: AUTO_TRIAL, day: '', ads: 0 };
-  try { var savedAutoTime = JSON.parse(localStorage.getItem(AUTO_TIME_KEY) || 'null'); if (savedAutoTime && typeof savedAutoTime.left === 'number' && isFinite(savedAutoTime.left)) autoTime = { left: Math.max(0, Math.min(24 * 3600, savedAutoTime.left)), day: String(savedAutoTime.day || ''), ads: Math.max(0, savedAutoTime.ads | 0) }; } catch (e) {}
+  var autoTime = { left: AUTO_TRIAL };
+  try { var savedAutoTime = JSON.parse(localStorage.getItem(AUTO_TIME_KEY) || 'null'); if (savedAutoTime && typeof savedAutoTime.left === 'number' && isFinite(savedAutoTime.left)) autoTime.left = Math.max(0,savedAutoTime.left); } catch (e) {}
   function autoTimeSave() { try { localStorage.setItem(AUTO_TIME_KEY, JSON.stringify(autoTime)); } catch (e) {} }
   // The guided trial covers one depth. Its local marker is not a purchase receipt.
   var autoAllTrialKey = 'sunset-auto-all-trial-v1', autoAllTrialDepth = null;
@@ -22207,69 +22209,143 @@ function drakeVellum(){
   }
   var autoPassUntil = 0, autoRedeeming = false;
   var autoPermanent = false, autoPriceVotes = 0, autoAccessStatus = '', autoAccessPending = false;
-  function autoCheckAccess(){autoAccessStatus='Сезон 1';} function autoCheckout(){toast('Оплата отключена');} function autoRedeem(){toast('Сетевые функции отключены');}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  // A local timer can never grant a permanent entitlement. Only a signed VK
+  // launch and a confirmed order on the server unlock the account.
+  let storeBusy=false,storeChecked=false,storePoll=0;
+  function signedLaunch(){
+    if(location.origin!=='https://ksandorx.github.io')return null;
+    for(const part of [location.search,location.hash]){
+      const raw=new URLSearchParams(part.slice(1)),params=new URLSearchParams();
+      if(raw.get('vk_app_id')!=='54884719'||!raw.has('sign')||!raw.has('vk_user_id'))continue;
+      for(const [k,v] of raw)if(k.startsWith('vk_')||k==='sign')params.append(k,v);
+      return params
+    }
+    return null
+  }
+  async function storeRequest(action,code){
+    const params=signedLaunch();
+    if(!params)throw Error('launch');
+    if(code)params.set('promo',code);
+    const res=await fetch('https://ostrov-coop.onrender.com/auto-all/'+action,{
+      method:'POST',body:params.toString(),credentials:'omit',referrerPolicy:'no-referrer',
+      cache:'no-store',signal:AbortSignal.timeout(28000)
+    });
+    if(!res.ok)throw Error(String(res.status));
+    return res.json()
+  }
+  function storeRender(){
+    for(const section of document.querySelectorAll('[data-auto-store]')){
+      const q=key=>section.querySelector('[data-offer="'+key+'"]');
+      const vk=!!signedLaunch(),busy=storeBusy||autoAccessPending||autoRedeeming;
+      q('time').textContent=autoTimeText();
+      q('buy').hidden=autoPermanent||!autoPriceVotes||!vk;
+      q('buy').textContent=autoPriceVotes?'Купить · '+autoPriceVotes+' гол. ВК':'Купить';
+      q('check').hidden=!vk||autoPermanent;
+      q('code').hidden=!vk||autoPermanent;
+      q('reward').hidden=autoPermanent||!vk;
+      q('status').textContent=autoPermanent?'Доступ навсегда подтверждён для этого аккаунта ВК.':
+        autoAccessStatus||(!vk?'Для покупок и рекламы открой игру через ВК.':
+        autoAccessPending?'Проверяем доступ…':autoPriceVotes?'Один платёж на аккаунт ВК. Доступ включится автоматически.':
+        'Продажа пока закрыта. Можно играть вручную или смотреть рекламу.');
+      section.querySelectorAll('button').forEach(b=>b.disabled=busy);
+    }
+    document.dispatchEvent(new Event('village-layout'))
+  }
+  async function autoCheckAccess(followUp=0){
+    if(autoAccessPending||storeBusy||autoRedeeming||!signedLaunch())return;
+    clearTimeout(storePoll);
+    autoAccessPending=true;
+    autoAccessStatus=followUp?'Проверяем подтверждение ВК…':'';
+    storeRender();
+    try{
+      const data=await storeRequest('access');
+      if(typeof data.unlocked!=='boolean')throw Error('response');
+      storeChecked=true;
+      autoPermanent=data.unlocked;
+      autoPassUntil=Date.parse(data.expiresAt)||0;
+      autoPriceVotes=Number.isSafeInteger(data.priceVotes)&&data.priceVotes>0?data.priceVotes:0;
+      autoAccessStatus='';
+      if(followUp&&!autoPermanent){
+        autoAccessStatus='Ждём подтверждения. Не плати повторно. Можно проверить доступ позже.';
+        autoPriceVotes=0;
+        if(followUp<5)storePoll=setTimeout(()=>autoCheckAccess(followUp+1),followUp*1600)
+      }
+    }catch(e){
+      autoPriceVotes=0;
+      autoAccessStatus=e.message==='401'?'Заново открой игру через ВК.':'Сервер доступа не ответил. Нажми «Проверить доступ» позже.'
+    }finally{autoAccessPending=false;storeRender()}
+  }
+  async function storeBridge(method,params,limit=180000){
+    let timer;
+    try{
+      return await Promise.race([
+        window.vkBridge.send(method,params),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),limit)})
+      ])
+    }finally{clearTimeout(timer)}
+  }
+  async function autoCheckout(){
+    if(!autoPriceVotes||autoPermanent||autoAccessPending||storeBusy||!signedLaunch())return;
+    storeBusy=true;autoAccessStatus='Подтверди покупку в ВК.';storeRender();
+    try{
+      await storeBridge('VKWebAppShowOrderBox',{type:'item',item:'ostrov_auto_all'});
+    }catch{
+      autoAccessStatus='Покупка не подтверждена. Если уже оплатил, проверь доступ.';
+      storeBusy=false;storeRender();return
+    }
+    storeBusy=false;autoCheckAccess(1)
+  }
+  async function autoRedeem(input){
+    const code=input.value.trim().toUpperCase().replace(/[- ]/g,'');
+    if(autoRedeeming||storeBusy||autoAccessPending)return;
+    if(!/^[A-F0-9]{24}$/.test(code)){autoAccessStatus='Проверь код.';storeRender();return}
+    autoRedeeming=true;storeRender();
+    try{
+      const result=await storeRequest('redeem',code);
+      if(!(Date.parse(result.expiresAt)>Date.now()))throw Error();
+      autoPassUntil=Math.max(autoPassUntil,Date.parse(result.expiresAt));
+      autoAccessStatus='Код активирован.';input.value=''
+    }catch{autoAccessStatus='Код не активирован. Проверь код и подключение.'}
+    finally{autoRedeeming=false;storeRender()}
+  }
+  async function autoReward(){
+    if(storeBusy||autoAccessPending||autoPermanent)return;
+    if(!signedLaunch()||!window.vkBridge){autoAccessStatus='Реклама доступна при запуске игры в ВК.';storeRender();return}
+    const was=S.paused;
+    storeBusy=true;S.paused=true;autoAccessStatus='Проверяем доступность ролика…';storeRender();
+    try{
+      const ad={ad_format:'reward'};
+      const ready=await storeBridge('VKWebAppCheckNativeAds',ad,12000);
+      if(ready?.result!==true)throw Error('no-ad');
+      const shown=await storeBridge('VKWebAppShowNativeAds',ad);
+      if(shown?.result!==true)throw Error('cancel');
+      autoTime.left+=AUTO_AD;autoTimeSave();
+      autoAccessStatus='Добавлено 15 минут автобоя.';
+      toast(autoAccessStatus,'#9be08a')
+    }catch(e){
+      autoAccessStatus=e.message==='cancel'?'Просмотр не завершён. Время не начислено.':'ВК пока не предложил ролик. Попробуй позже.'
+    }finally{
+      if(!was&&!S.dead&&!document.querySelector('dialog[open]')&&$('menu').hidden)S.paused=false;
+      storeBusy=false;storeRender()
+    }
+  }
+  function mountAutoStore(host,prefix){
+    host.dataset.autoStore=prefix;
+    host.innerHTML='<div class="autoShop"><strong>Магазин · Авто всё</strong><div>Осталось <b data-offer="time" data-auto-clock></b></div>'+
+      '<small>30 минут на пробу. Время тратится только при работе автобоя. За каждый полный просмотр ВК добавляет 15 минут, пока есть ролики.</small>'+
+      '<button data-offer="reward" class="btn sm">Смотреть рекламу · +15 мин</button>'+
+      '<b>Авто всё навсегда</b><div role="status" data-offer="status"></div>'+
+      '<button data-offer="buy" class="btn sm go" hidden>Купить</button><button data-offer="check" class="btn sm">Проверить доступ</button>'+
+      '<details data-offer="code"><summary>Промокод</summary><input aria-label="Одноразовый код" maxlength="32" autocomplete="off"><button data-offer="redeem" class="btn sm">Активировать</button></details></div>';
+    const handlers={reward:autoReward,buy:autoCheckout,check:()=>autoCheckAccess(),redeem:()=>autoRedeem(host.querySelector('input'))};
+    for(const b of host.querySelectorAll('button')){
+      b.type='button';b.id=prefix+'Auto-'+b.dataset.offer;b.onclick=handlers[b.dataset.offer]
+    }
+    host.querySelector('input').id=prefix+'Promo';
+    storeRender();
+    if(!storeChecked)autoCheckAccess()
+  }
+  window.addEventListener('load',()=>autoCheckAccess(),{once:true});
 
 
   function autoEntitled() { return autoPermanent || autoPassUntil > Date.now() || autoAllTrialActive() || autoTime.left > 0; }
@@ -22283,15 +22359,15 @@ function drakeVellum(){
     autoAllTrialDepth = null;
     if (!autoEntitled()) stopAutoExpired();
   }, 250);
-  setInterval(function () { var now = Date.now(), dt = Math.min(2, Math.max(0, (now - autoClock) / 1000)); autoClock = now; if (autoPassUntil && autoPassUntil <= now) { autoPassUntil = 0; if (!autoEntitled()) stopAutoExpired(); } if (!autoPermanent && autoPassUntil <= now && !autoAllTrialActive() && (AP.on || S.autoM || autoHit) && !S.paused && !S.dead && document.visibilityState === 'visible' && autoTime.left > 0) { autoTime.left = Math.max(0, autoTime.left - dt); if (autoTime.left === 0) stopAutoExpired(); } if (now - autoSaveClock > 5000) { autoSaveClock = now; autoTimeSave(); } var readout = $('autoTimeReadout'); if (readout) readout.textContent = autoAllTrialActive() ? 'проба на этой глубине' : autoTimeText(); }, 1000);
+  setInterval(function () { var now = Date.now(), dt = Math.min(2, Math.max(0, (now - autoClock) / 1000)); autoClock = now; if (autoPassUntil && autoPassUntil <= now) { autoPassUntil = 0; if (!autoEntitled()) stopAutoExpired(); } if (!autoPermanent && autoPassUntil <= now && !autoAllTrialActive() && (AP.on || S.autoM || autoHit) && !S.paused && !S.dead && document.visibilityState === 'visible' && autoTime.left > 0) { autoTime.left = Math.max(0, autoTime.left - dt); if (autoTime.left === 0) stopAutoExpired(); } if (now - autoSaveClock > 5000) { autoSaveClock = now; autoTimeSave(); } document.querySelectorAll('[data-auto-clock]').forEach(n=>{n.textContent=autoTimeText()}); }, 1000);
   window.addEventListener('pagehide', autoTimeSave);
-  function autoReward() { var day = new Date().toISOString().slice(0, 10); if (autoTime.day !== day) { autoTime.day = day; autoTime.ads = 0; } if (autoTime.ads >= 3) { toast('Сегодня уже получены все 3 награды за рекламу', '#ffd58a'); return; } if (!window.__sunsetRewardAd) { toast('Реклама за автобой доступна только внутри ВК', '#ffd58a'); return; } window.__sunsetRewardAd(function () { autoTime.left += AUTO_AD; autoTime.ads++; autoTimeSave(); toast('Добавлено 15 минут автобоя. Осталось ' + autoTimeText(), '#9be08a'); apRender(); }); }
+
   var apSmall = window.matchMedia && window.matchMedia('(max-height: 520px), (max-width: 700px)').matches;
   function quickAuto(){
     if(S.dead||fallenSession||transitioning)return;
     sfxInit();
-    if(AP.on){stopAutoForManualInput();return}
-    if(!autoEntitled()){toast('Время автобоя закончилось. Открой меню → Авто всё.');return}
+    if(AP.on){stopAutoRoute();return}
+    if(!autoAllowed())return;
     // Follow the saved route, including any disabled steps and gate preferences.
     apPause=0;apToggle();
   }
@@ -22313,7 +22389,20 @@ function drakeVellum(){
     ahitSync(); apSync(); renderSkillBar();
     toast('Авто выключено · ручное управление', '#c9b79a');
   }
-  function apToggle() { if (!AP.on && !autoAllowed()) return; AP.on = !AP.on; apIdx = 0; apT = 0; apIdle = false; if (AP.on) { S.autoM = true; autoHit = true; ahitSync(); autoAllT = 0; } else { S.autoM = false; autoHit = false; ahitSync(); } try { localStorage.setItem(AH_KEY, autoHit ? '1' : '0'); } catch (e) {} saveDirty = true; renderSkillBar(); apSync(); toast('Авто-прохождение: ' + (AP.on ? 'включено' : 'выключено'), AP.on ? '#9be08a' : '#c9b79a'); }
+  function stopAutoRoute(){
+    // A selected target would otherwise keep pulling the player into combat.
+    player.target=player.route=null;
+    stopAutoForManualInput()
+  }
+  function apToggle() {
+    if(AP.on){stopAutoRoute();return}
+    if(!autoAllowed())return;
+    AP.on=S.autoM=autoHit=true;
+    apIdx=apT=autoAllT=apPause=0;apIdle=false;
+    try {localStorage.setItem(AH_KEY,'1')}catch{}
+    saveDirty=true;ahitSync();renderSkillBar();apSync();
+    toast('Авто-прохождение включено','#9be08a')
+  }
   var bagHintT = 0;
   function bagFullHint() { var n = performance.now(); if (n - bagHintT < 15000) return; bagHintT = n; toast('<b>Нет места в рюкзаке</b> — проверь инвентарь', '#ff9a6a'); }
   function bagFull(d) {
@@ -22537,24 +22626,11 @@ function drakeVellum(){
     var done = apStep(st.id, dt) || apT > (st.id === 'kill' || st.id === 'boss' || st.id === 'pets' ? 400 : st.id === 'next' ? 150 : 120);
     if (done) { apIdx++; apT = 0; apWait = 0; player.dest = null; }
   }
-  function autoAccessInfo() {
-    if (autoPermanent) return '<div class="note">Бессрочный доступ активен для этого аккаунта ВК.</div>';
-    var purchase = autoPriceVotes
-      ? '<button type="button" class="btn sm go" data-ap="buy"' + (autoAccessPending ? ' disabled' : '') + '>Купить за ' + autoPriceVotes + ' гол.</button>'
-      : 'Оплата пока недоступна.';
-    return '<div class="note" style="margin:8px 0"><b>Авто всё навсегда · разовый платёж.</b><br>' + purchase +
-      ' <button type="button" class="btn sm" data-ap="access">Проверить доступ</button><div aria-live="polite">' +
-      (autoAccessPending ? 'Подключаемся…' : autoAccessStatus) +
-      '</div>Если уже оплатил, сообщи ссылку на профиль ВК, номер заказа или чека и дату оплаты. <a href="' + VK_GROUP + '" target="_blank" rel="noopener noreferrer">Поддержка игры</a></div>';
-  }
   function apRender() {
-    var h = '<div class="aphead" style="position:sticky;top:-8px;z-index:2;background:rgba(24,16,12,.97);padding:4px 0"><button type="button" class="btn' + (AP.on ? ' go' : '') + '" data-ap="run">Авто-прохождение: ' + (AP.on ? 'ВКЛ' : 'ВЫКЛ') + '</button> <button type="button" class="btn go" data-ap="all">▶ Всё сразу</button></div><div class="note" style="margin:6px 0">Автобой: <b id="autoTimeReadout">' + autoTimeText() + '</b> · пробные 30 минут расходуются только во время работы авто. <button type="button" class="btn sm" data-ap="reward">' + islandSigils.screen + ' +15 минут</button><br>После пробного времени игра остаётся бесплатной и проходимой вручную.</div><div class="note" style="margin:4px 0">Шаги выполняются сверху вниз: пока шаг не завершён, к следующему не переходит.</div>';
-    if(riskRun())h+='<p class="note">Автобой тебя не спасёт, дружок. Гибель окончательна. '+(voyageTeam?'В отряде игра не останавливается.':'У алтаря перед боссом игра спросит, кто ведёт бой.')+'</p>';
-    h += autoAccessInfo();
-    h += '<details class="note"><summary>Цены и промокод</summary>' +
-      '<div>Планируемые цены: 1 ч — 5 ₽, 3 ч — 9 ₽, 12 ч — 15 ₽, сутки — 19 ₽, 3 суток — 29 ₽, неделя — 39 ₽, месяц — 69 ₽. Временные тарифы пока недоступны для покупки.</div>' +
-      '<input id="autoPromoCode" aria-label="Одноразовый код" placeholder="Одноразовый код" maxlength="32" autocomplete="off" style="max-width:100%">' +
-      '<button type="button" class="btn sm" data-ap="redeem">Активировать</button></details>';
+    var h = '<div class="aphead" style="position:sticky;top:-8px;z-index:2;background:#18100c;padding:4px 0"><button type="button" class="btn' + (AP.on ? ' go' : '') + '" data-ap="run" id="autoToggle">Автобой '+(AP.on?'вкл':'выкл')+'</button> <button type="button" id="autoEverything" class="btn go" data-ap="all">▶ Всё сразу</button></div>';
+    h+='<p class="note">«Всё сразу» включает все шаги. Кнопка А в бою запускает и останавливает выбранные шаги.</p>';
+    if(riskRun())h+='<p class="note">В «Одной жизни» гибель окончательна даже с автобоем.</p>';
+    h+='<div id="autoOffers"></div><p class="note">Шаги выполняются сверху вниз.</p>';
     if (autoAllTrialAvailable()) h += '<div class="crow"><button type="button" class="btn go" data-ap="trial-all">Попробовать «Авто всё» на этой глубине</button></div>';
     AP.steps.forEach(function (s, i) {
       h += '<div style="display:flex;gap:4px;align-items:center;margin:3px 0"><label style="flex:1;display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-ap="on" data-i="' + i + '"' + (s.on ? ' checked' : '') + '>' + (i + 1) + '. ' + AP_LBL[s.id] + '</label>' +
@@ -22576,9 +22652,13 @@ function drakeVellum(){
     h += '<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px"><input type="checkbox" data-ap="loop"' + (AP.loop ? ' checked' : '') + '>Повторять на каждом новом уровне</label>';
     h += '<button type="button" class="btn sm" data-ap="reset" style="margin-top:6px">Шаги по умолчанию</button>';
     $('apPop').innerHTML = h;
+    mountAutoStore($('autoOffers'),'field');
+    document.querySelectorAll('#apPop [data-ap]').forEach(n=>{
+      if(!n.id)n.id='ap-'+n.dataset.ap+(n.dataset.i!=null?'-'+n.dataset.i:'')
+    });
   }
   (function () {
-    var pop = document.createElement('div'); pop.id = 'apPop'; pop.hidden = true;
+    var pop = document.createElement('div'); pop.id = 'apPop'; pop.setAttribute('aria-label','Авто всё и магазин'); pop.dataset.layoutElement=''; pop.hidden = true;
     pop.style.cssText = 'position:fixed;right:10px;bottom:96px;z-index:41;width:300px;max-width:calc(100vw - 20px);max-height:calc(100vh - 120px);overflow:auto;background:rgba(24,16,12,.96);border:1px solid #8a6a3a;border-radius:10px;padding:8px;color:#e8dcc4';
     document.body.appendChild(pop);
     var ab = $('b-ahit'), b = document.createElement('button'), gb = document.createElement('button');
@@ -22590,8 +22670,6 @@ function drakeVellum(){
     pop.addEventListener('change', function (e) { if (e.target.hasAttribute('data-apda')) { AP.da = e.target.checked ? 1 : 0; apSave(); return; } if (e.target.hasAttribute('data-apg')) { AP.gw = +e.target.value; apSave(); return; } if (e.target.hasAttribute('data-apd')) { ARENA_DIF = +e.target.value; try { localStorage.setItem('sunset-arena-dif', ARENA_DIF); } catch (e3) {} return; } var c = e.target.getAttribute('data-apc'); if (c !== null) { AP.cs[+c] = e.target.checked ? 1 : 0; apSave(); } });
     pop.addEventListener('click', function (e) {
       var t = e.target.closest('[data-ap]'); if (!t) return; var a = t.getAttribute('data-ap'), i = +t.getAttribute('data-i');
-      if (a === 'access') { autoCheckAccess(); apRender(); return; }
-      if (a === 'buy') { autoCheckout(); return; }
       if (a === 'run') apToggle();
       else if (a === 'on') { AP.steps[i].on = t.checked; apIdx = 0; apT = 0; apIdle = false; }
       else if (a === 'loop') AP.loop = t.checked;
@@ -22599,8 +22677,6 @@ function drakeVellum(){
       else if (a === 'def') AP.def = t.checked;
       else if (a === 'del') { AP.steps.splice(i, 1); apIdx = 0; apT = 0; apIdle = false; }
       else if (a === 'add') { var sel = $('apAddSel'); if (sel && AP.steps.length < 24) AP.steps.push({ id: sel.value, on: true }); apIdle = false; }
-      else if (a === 'redeem') { autoRedeem(); return; }
-      else if (a === 'reward') { autoReward(); apRender(); return; }
       else if (a === 'trial-all') {
         if (!autoAllTrialAvailable()) return;
         try { localStorage.setItem(autoAllTrialKey, '1'); } catch (e) { return; }
@@ -23163,13 +23239,12 @@ function drakeVellum(){
       }
       return best;
     }
-    function arrangeHud(){
+    function arrangeHud(sheet){
       // Temporarily hidden by a modal? Keep its place for when the modal closes.
       const visible=e=>e.offsetWidth&&e.offsetHeight;
       const used=Array.from(document.querySelectorAll('#edgeXP .progress,#vitals>div')).filter(visible).map(e=>e.getBoundingClientRect());
       const priority=e=>e.id==='arenaHud'?6:e.id==='targetbar'?5:e===arenaExitBtn?4:
         e.style.translate||e.style.scale||e.matches('.lay-dup')?3:e.matches('#hudGear,#mobileAttack,.moveAction')?2:e.matches('.skill')?1:0;
-      const sheet=[...document.querySelectorAll('dialog:modal')].at(-1);
       let bounds;
       if(sheet){
         if(!sheet.classList.contains('hVillageUI'))return;
@@ -23233,7 +23308,10 @@ function drakeVellum(){
           const o=L[node.id];
           if(o&&o.dock==null&&nearBar(node)){dropControl(node.id);save()}
         }
-        arrangeHud();arrangeAuto();
+        const layers=document.querySelectorAll('dialog:modal');
+        if(layers.length)layers.forEach(sheet=>arrangeHud(sheet));
+        else arrangeHud();
+        arrangeAuto();
       });
     }
     function mobileProfile(){
@@ -28356,14 +28434,36 @@ function tidePrize(){
 
   // Under the existing fade, let the browser present a frame between building
   // the terrain, compiling materials and drawing the new area for the first time.
-  let pendingLevelWarm=null;
-  function warmLevelMaterials(){
+  let pendingLevelWarm=null,levelBatch=null;
+  function warmLevelMaterials(slice=false){
     const held=pendingLevelWarm;
     if(!held)return;
+    try {
+      if(slice){
+        if(!levelBatch){
+          const meshes=[];
+          scene.traverse(node=>{if(node.material)meshes.push(node)});
+          levelBatch={meshes,index:0};
+          // Give the browser a frame after building the terrain.
+          return
+        }
+        const batch=levelBatch,until=performance.now()+8;
+        // This bundled renderer gathers lights via traverseVisible, then
+        // compiles materials via traverse. Keep the full set of scene lights.
+        const view=Object.create(scene);
+        view.traverse=visit=>{
+          do {
+            if(batch.index>=batch.meshes.length)break;
+            visit(batch.meshes[batch.index++])
+          }while(performance.now()<until)
+        };
+        renderer.compile(view,camera);
+        if(batch.index<batch.meshes.length)return
+      }else renderer.compile(scene,camera)
+    }catch(error){console.warn('Прогрев материалов пропущен',error)}
     pendingLevelWarm=null;
-    try {renderer.compile(scene,camera)}
-    catch(error){console.warn('Прогрев материалов пропущен',error)}
-    finally {for(const material of held)material.dispose()}
+    levelBatch=null;
+    for(const material of held)material.dispose()
   }
   function buildLevelNow(depth,underFade=false) {
     warmLevelMaterials();
@@ -30253,7 +30353,14 @@ const square=(()=>{
     fadeEl.classList.add('on');
     setTimeout(function () {
       buildLevelNow(depth,true);
-      setTimeout(function () { warmLevelMaterials();fadeEl.classList.remove('on'); transitioning = false; if(wasFullscreen&&!(document.fullscreenElement||document.webkitFullscreenElement))offerFullscreenReturn(); }, 250);
+      const limit=performance.now()+1600;
+      setTimeout(function reveal(){
+        if(pendingLevelWarm&&!document.hidden&&performance.now()<limit){
+          setTimeout(reveal,32);return
+        }
+        warmLevelMaterials();fadeEl.classList.remove('on');transitioning=false;
+        if(wasFullscreen&&!(document.fullscreenElement||document.webkitFullscreenElement))offerFullscreenReturn()
+      },250);
     }, 650);
   }
   function enterPortal() { if(convoy?.started&&(!convoy.story||convoy.guest)){convoy.gate();return}
@@ -30492,7 +30599,7 @@ const square=(()=>{
     placeCamera();
     sun.castShadow = renderer.shadowMap.enabled && !arenaLightEffects();
     const warming=!!pendingLevelWarm;
-    if(warming)warmLevelMaterials();
+    if(warming)warmLevelMaterials(true);
     const drawWorld=!warming&&!document.hidden&&(!S.paused||transitioning||frame.sceneId!==worldRoot.uuid||
       frame.bufferWidth!==renderer.domElement.width||frame.bufferHeight!==renderer.domElement.height||
       !frame.lastWorldDraw||spinActive||(creating&&!NOFX)||t-frame.lastWorldDraw>=.10);
@@ -31053,7 +31160,7 @@ function giftTrack(o,g){
   setTimeout(function () { var h = $('hint'); if (h) h.classList.add('gone'); }, 20000);
   heart=window.createHeart({
     assets:{village:buildCoopVillage,forge,dressHero,outfits,costumeSource,replica,monkDetails,slots:SLOTS},
-    market:{itemName,sellPrice,toStash,fromStash,sellBag,sharpen,sharpCost,openPanel,sfx,refreshAll,mayMelt,meltConfirm,questGear},
+    leaders:()=>window.seasonLeaders(),mountAutoStore,market:{itemName,sellPrice,toStash,fromStash,sellBag,sharpen,sharpCost,openPanel,sfx,refreshAll,mayMelt,meltConfirm,questGear},
     world:()=>({hero:player,home:LV?.galleryStart||HERO0,ground:H,canStand,free:(x,z)=>!obsBlocked(x,z,.34),altar,scene,camera,root:worldRoot,track,world:P}),
     talk:npc=>talkToVillager(npc),summon:()=>spawnDragon(),atAltar:()=>useAltar(),pause:()=>{clearWalk();player.dest=player.pending=player.target=null},
     canVisit:()=>!!LV&&!voyageTeam&&!coopSceneActive&&!ARENA_REQ&&!LV.arena&&!S.dead&&!fallenSession,
@@ -31467,7 +31574,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.4.6';
+   var VERSION = '4.5.0';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -31484,6 +31591,7 @@ function giftTrack(o,g){
     toast('Нужна передышка? Вне боя нажми «Домой». Из деревни можно вернуться на то же место.', '#ffdc91');
   });
   var LOG = [
+    ["4.5.0 · Деревня Рассвета","Площадь героев",["В центре деревни стоят три золотые статуи. Имена берутся из общего рейтинга глубины за сезон.","Поворачивай камеру перетаскиванием. Колесо и щипок меняют расстояние. Мастера и обучение доступны в деревне без заданий.","В меню «Авто всё» можно получить 15 минут за каждый подтверждённый просмотр. Игра больше не ограничивает число просмотров в сутки."]],
     ["4.4.6 · Глубины","Простор для боя и портал домой",["Вместо запутанных коридоров теперь открытые поля. Мосты стали шире, а лагеря можно обходить с разных сторон.","Вне боя нажми «Домой», чтобы попасть на площадь Деревни Рассвета. На твёрдой земле герой сам спешится. Если уйти пока нельзя, появится подсказка.","Кнопка «Назад» на площади вернёт тебя на то же место в глубинах, пока игра открыта."]],
     ["4.4.5 · Графика","Проверка FPS",["В одиночной игре открой «Графика» и нажми «Проверить FPS». На время замера бой остановится. Игра сравнит настройки в одной сцене и вернёт исходную картинку.","Если есть заметный выигрыш, нажми «Применить и запомнить».","В режиме «Авто» появилась лёгкая поверхность земли для браузеров, которые рисуют на процессоре. Исправили отключение деревьев и камней."]],
     ["4.4.4 · Графика","Плавнее в бою",["В Кровавых вратах скопления сундуков теперь меньше нагружают игру. Вблизи видны все детали, содержимое и правила подбора сохранились.","Игра пропускает участки местности за пределами кадра.","В настройках графики выбери «Авто». Если частота кадров падает, игра снизит разрешение и постепенно вернёт чёткость, когда нагрузка спадёт."]],
@@ -31759,11 +31867,12 @@ function giftTrack(o,g){
   var MEMO = [
     [islandSigils.bag + ' Инвентарь (кнопка «Герой»)', ['Нажми на вещь и надень её вручную. Стрелка ▲ у вещи значит «лучше надетой».', 'Вещи продаются вручную из рюкзака.', '«Продать белые» очищает рюкзак одним нажатием: закреплённые, заточенные вещи, книги и расширения рюкзака сохраняются. Другие массовые продажи требуют подтверждения.', 'Ценное убирай в сундук («Всё в сундук»).']],
     ['✨ Навыки', ['Книги падают из лагерей и сундуков. В окне «Герой» → «Навыки» можно изучить все подходящие книги из рюкзака одним нажатием; повторная книга усиливает навык.', 'Открой «Герой» → «Навыки», тапни пустую ячейку внизу, потом навык. В бою жми цифры 1–9.']],
-    [islandSigils.paw + ' Питомцы', ['Спроси Миру о питомцах в деревне. Найди дикого зверя, нажми на него, затем надень оберег и возьми спутника в команду.', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
+    [islandSigils.paw + ' Питомцы', ['Найди дикого зверя, подойди и нажми «Приручить». Выбрать спутника можно у конюха в деревне или через меню «Питомцы».', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
+    ['Авто всё', ['Кнопка «А» включает и выключает автобой по твоему маршруту. Чтобы вернуть все стандартные шаги и начать, открой ⚙ → «Авто всё» → «Всё сразу».', 'Начальные 30 минут расходуются во время работы автобоя. В магазине деревни можно получить ещё 15 минут за полный просмотр, если ВК предлагает ролик.']],
     ['⚔ Бой и глубины', ['Чтобы пройти глубину, не нужно зачищать всю карту: призови босса на алтаре, победи его и войди в портал. Лагеря дают лут и опыт.', 'Глубина засчитывается (для звёзд и рейтинга), когда побеждён босс алтаря.', 'Быстрые пути у лагерей открываются после победы над боссами глубин: +5 после 10, +10 после 25, +25 после 50, +50 после 100, +100 после 200. Вернуться можно кнопкой ↩ внизу.', 'Каждая 10-я глубина: ' + islandSigils.crown + ' Король гоблинов. 50, 150, 250…: ⚔ Рыцари (5 разных). 100, 200, 300…: ' + islandSigils.dragon + ' Драконы.', 'Кровавые врата: арена волнами. Сложность 1–100, чем выше, тем лучше награда.']],
     [islandSigils.skull + ' Мучение', ['Открывается перерождениями: каждое перерождение +1 уровень, предела нет.', 'Включается в «Тренировка и перерождение». Карты становятся склепами, карта открывается по мере хода.', 'Враги сильнее, но золото, опыт и лут лучше. Победа над боссом алтаря в Мучении умножает звёзды при перерождении.', 'Только в Мучении падают уникальные вещи Мучения.']],
     [islandSigils.compass + ' Путешествие', ['Режим выбирается на стартовом экране, у него свой герой. Перед началом появится короткая памятка.', 'Одна бесконечная карта: чем дальше от начала, тем сильнее враги. Каждые 160 м новый край.', 'Логова боссов с табличкой уровня: легко, в самый раз, опасно, ' + islandSigils.skull + ' почти смерть. Подойди, и выйдет хозяин логова.', 'Карта открывается по мере хода: «' + islandSigils.map + ' Карта» или клавиша M.']],
-    [islandSigils.window + ' Окна и рейтинг', ['У окон есть панелька ✥ (двигать), + − (размер), ▦ (блоки внутри).', 'Твой ник виден в ' + islandSigils.cup + ' «Рейтинге сил». Ник важен, Двойник носит его.']]
+    [islandSigils.window + ' Окна и рейтинг', ['У окон есть панелька ✥ (двигать), + − (размер), ▦ (блоки внутри).', 'После первого босса в Глубинах открой «Рейтинг» и выбери свой режим. Три первых места по пройденной глубине среди всех героев сезона попадают на площадь.']]
   ];
   var mb = document.createElement('div'); mb.id = 'memoBox'; mb.hidden = true; mb.style.cssText = 'position:fixed;inset:0;z-index:211;display:grid;place-items:center;padding:12px;background:rgba(5,3,6,.7)';
   var mh = '<div class="cbox" id="memoCbox" style="width:min(94vw,480px);max-height:84vh;overflow:auto;background:#17110d;border:1px solid #8a6a3a;border-radius:14px;padding:16px 18px;color:#f4e6cf"><h2 style="margin:0 0 6px;font-size:20px">' + islandSigils.book + ' Памятка игрока</h2>';
@@ -32861,13 +32970,14 @@ const socialChat=(function(){
     };
   }
 // Сезон создаёт свой идентификатор только при завершении создания героя.
-  const boards={'s1-hard':'Одна жизнь — Бой',[STORY_BOARD]:'Одна жизнь — Сюжет','s1-deep':'Глубины'};
-  let group='s1-hard',lastSig='',posting=false,retry=0,rankEpoch=0,lastSentAt=0;
+  const boards={'s1-hard':'Одна жизнь','s1-deep':'Единая сложность','s1-open':'Свободная игра',[STORY_BOARD]:'Одна жизнь · ранний сезон'};
+  const filters={all:'Все герои',...boards};
+  let group='all',lastSig='',posting=false,retry=0,rankEpoch=0,lastSentAt=0;
   let autoRetry=0,retryDelay=45000;
   function heroBoard(){
     if(GAME_MODE!=='deep'||voyageTeam)return null;
     if(oath()?.story)return recordRun()||S.villageJournal?.island2?.trial?null:STORY_BOARD;
-    return recordRun()?(oath()?'s1-hard':'s1-deep'):null
+    return recordRun()?(oath()?'s1-hard':'s1-deep'):oath()?null:'s1-open'
   }
   function eligible(){
     const best=S.rankBest;
@@ -32902,7 +33012,7 @@ const socialChat=(function(){
       if(!j?.ok)throw Error('rank');
       autoRetry=0;retryDelay=45000;
       lastSig=sig;lastSentAt=Date.now();loadT=0;rankEpoch++;
-      if(!rb.hidden)load()
+      if(!rb.hidden||heart?.city?.active())load()
     }).catch(()=>{
       // Only back off the periodic timer. A new record retains its normal retry window.
       const now=Date.now();
@@ -32914,7 +33024,7 @@ const socialChat=(function(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)send(true)});
   window.addEventListener('online',()=>{
     retry=0;autoRetry=0;send(true);
-    if(!rb.hidden&&results==='err')load()
+    if((!rb.hidden||heart?.city?.active())&&results==='err')load()
   });
 
   window.rankSend = send;
@@ -32928,7 +33038,7 @@ const socialChat=(function(){
   document.head.appendChild(st);
 
   var tb = document.createElement('div'); tb.id = 'termsBox'; tb.hidden = true;
-  tb.innerHTML="<div class=\"seasonInset\" id=\"seasonIntro\">\n<span class=\"seasonEyebrow\">Сезон 1 &nbsp; / &nbsp; Новый баланс</span>\n<h2>Первый рассвет</h2>\n<p>Начни с нового героя. Поговори с Мирой на поляне и пройди сюжет. Герои из версии 1.5.4 остались в «Классике».</p>\n<p class=\"riskBox\"><b>Рекомендую «Одну жизнь»</b><br>После гибели герой останется в Зале павших. Автобой не гарантирует спасения. Прогресс этого режима хранится на этом устройстве.</p>\n<p>У «Одной жизни» два отдельных рейтинга. Для нового зачёта создай героя, включи «Одну жизнь» и выбери «Сюжет с Мирой». Победи первого босса в Глубинах. Уже начатый сюжет можно продолжить вне зачёта.</p>\n<details><summary>Правила и данные игры</summary><p>Игра бесплатная, баланс может меняться. В чате видны ник, класс и активность. В рейтинг попадают ник и показатели героя. Код ошибки можно отправлять без имени, переписки и сохранения. Исправления выходят после проверки.</p>\n<a href=\"./terms.html\" target=\"_blank\" rel=\"noopener\">Условия игры</a> · <a href=\"./privacy.html\" target=\"_blank\" rel=\"noopener\">Конфиденциальность</a></details>\n<label><input type=\"checkbox\" id=\"seasonReports\"> Автоматически отправлять коды ошибок</label>\n<label><input type=\"checkbox\" id=\"termsOk\"> Принимаю условия игры</label>\n<div class=\"crow\"><button class=\"btn go big\" type=\"button\" id=\"termsGo\" disabled>Начать</button><button type=\"button\" class=\"btn sm\" id=\"termsClose\">Назад</button></div>\n</div>\n";
+  tb.innerHTML="<div class=\"seasonInset\" id=\"seasonIntro\">\n<span class=\"seasonEyebrow\">Сезон 1 &nbsp; / &nbsp; Новый баланс</span>\n<h2>Первый рассвет</h2>\n<p>Начни с нового героя. В деревне открой «Обучение» или нажми «В бой». Герои из версии 1.5.4 остались в «Классике».</p>\n<p class=\"riskBox\"><b>Рекомендую «Одну жизнь»</b><br>После гибели герой останется в Зале павших. Автобой не гарантирует спасения. Прогресс этого режима хранится на этом устройстве.</p>\n<p>Для рейтинга победи босса на первой глубине. В общем списке указан режим каждого героя. На вкладках можно сравнить результаты в своём режиме.</p>\n<details><summary>Правила и данные игры</summary><p>Игра бесплатная, баланс может меняться. В чате видны ник, класс и активность. В рейтинг попадают ник и показатели героя. Код ошибки можно отправлять без имени, переписки и сохранения. Исправления выходят после проверки.</p>\n<a href=\"./terms.html\" target=\"_blank\" rel=\"noopener\">Условия игры</a> · <a href=\"./privacy.html\" target=\"_blank\" rel=\"noopener\">Конфиденциальность</a></details>\n<label><input type=\"checkbox\" id=\"seasonReports\"> Автоматически отправлять коды ошибок</label>\n<label><input type=\"checkbox\" id=\"termsOk\"> Принимаю условия игры</label>\n<div class=\"crow\"><button class=\"btn go big\" type=\"button\" id=\"termsGo\" disabled>Начать</button><button type=\"button\" class=\"btn sm\" id=\"termsClose\">Назад</button></div>\n</div>\n";
   document.body.appendChild(tb);
   var pending = null;
   $$('termsOk').addEventListener('change', function () { $$('termsGo').disabled = !this.checked; });
@@ -33053,17 +33163,17 @@ const socialChat=(function(){
   }
   TABS=TABS.filter(t=>['d','l','m','g'].includes(t[0]));
   var tabsEl = $$('rankTabs');
-  TABS.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.textContent = t[1]; b.setAttribute('data-k', t[0]); b.addEventListener('click', function () { tab = t[0]; draw(); }); tabsEl.appendChild(b); });
+  TABS.forEach(function (t) { var b = document.createElement('button'); b.type = 'button'; b.textContent = t[1]; b.id='rank-tab-'+t[0];b.setAttribute('data-k', t[0]); b.addEventListener('click', function () { tab = t[0]; draw(); }); tabsEl.appendChild(b); });
   function gateResult(d,w){
     if(!d)return '—';
     const waves=Number.isSafeInteger(+w)&&+w>0?' · '+Number(w)+'\u00a0волн':'';
     return 'сложн. '+Number(d)+waves
   }
   function myRank(rows,own){
-    if(!saveReady||group!==heroBoard()||!S.hname)return '';
-    const best=S.rankBest||{}, depth=rankedDepth(group)||0;
+    if(!saveReady||!heroBoard()||group!=='all'&&group!==heroBoard()||!S.hname)return '';
+    const best=S.rankBest||{}, depth=rankedDepth(heroBoard())||0;
     const i=own&&rows?rows.findIndex(r=>r.own===own):-1;
-    const status=!eligible()||group===STORY_BOARD&&oath()?.storyRank!==STORY_BOARD?'Вне зачёта':
+    const status=!eligible()||heroBoard()===STORY_BOARD&&oath()?.storyRank!==STORY_BOARD?'Вне зачёта':
       !depth?'Для зачёта победи первого босса в Глубинах':
       tab==='g'&&!best.gate?'Пройди все волны Кровавых врат':
       i>=0?'Место '+(i+1)+' из '+rows.length:
@@ -33079,7 +33189,7 @@ const socialChat=(function(){
       b.setAttribute('aria-pressed',String(selected));
     });
     var el = $$('rankList');
-    const own=saveReady&&group===heroBoard()&&S.rankBest?.seasonId&&!unranked(S)?ownH(S.rankBest.seasonId):'';
+    const own=saveReady&&(group==='all'||group===heroBoard())&&S.rankBest?.seasonId&&!unranked(S)?ownH(S.rankBest.seasonId):'';
     el.scrollTop=0;
     if (data === 'err') {
       el.innerHTML = myRank(null,own)+'<div id="rankMsg" role="status">Рейтинг сейчас недоступен. <button id="rankRetry" class="btn sm" type="button">Попробовать снова</button></div>';
@@ -33089,45 +33199,39 @@ const socialChat=(function(){
     if (!data) { el.innerHTML = myRank(null,own)||'<div id="rankMsg">Загрузка…</div>'; return; }
     const f=TABS.find(t=>t[0]===tab);
     const value=r=>tab==='g'?gateResult(r.g,r.gateWaves):f[2](rankValue(r,tab));
-    var best = Object.create(null);
-    data.forEach(function (r) {
-      if (!r.n || testNick(r.n) || rankValue(r,tab) <= 0) return;
-      var k = String(r.own||r.n).toLowerCase().trim();
-      if (!best[k] || rankValue(r,tab) > rankValue(best[k],tab)) best[k] = r;
-    });
-    var rows = Object.keys(best).map(function (k) { return best[k]; }).sort(function (a,b) {
-      return rankValue(b,tab) - rankValue(a,tab);
-    });
+    let rows=standings(data,tab);
     const personal=myRank(rows,own);
     rows=rows.slice(0,100);
     if (!rows.length) { el.innerHTML = personal+'<div id="rankMsg">В этой категории пока нет рекордов.</div>'; return; }
     var leaders = rows.slice(0,3).map(function(r,i) {
       return '<div class="rank-leader podium-' + (i+1) + (own&&r.own===own?' me':'') + '"><span class="rank-medal" aria-label="Место ' +
         (i+1) + '">' + String(i+1) + '</span><strong>' + esc(r.n) + '</strong><small>' +
-        esc(r.c || '') + ' · ур. ' + (+r.l || 0) + '</small><b>' + value(r) + '</b></div>';
+        rowLabel(r) + '</small><b>' + value(r) + '</b></div>';
     }).join('');
     el.innerHTML = personal+'<div class="rank-caption">Топ 100 · ' + (tab==='g'?'Врата · лучшая пройденная сложность':f[1]) + '</div>' +
       '<div class="rank-podium">' + leaders + '</div>' +
       rows.slice(3).map(function (r, i) {
         var cls = 'rr' + (own&&r.own===own?' me':'');
         return '<div class="' + cls + '"><span class="rn">' + (i + 4) + '</span><span>' +
-          esc(r.n) + '<span class="rc">' + esc(r.c || '') + ' · ур. ' + (+r.l || 0) +
+          esc(r.n) + '<span class="rc">' + rowLabel(r) +
           '</span></span><span class="rv">' + value(r) + '</span></div>';
       }).join('');
     el.scrollTop = 0;
   }
   function showBoard(){
     for(const b of boardNav.children)b.setAttribute('aria-pressed',String(b.value===group));
-    $$('rankTitle').textContent='Сезон 1 · '+boards[group];
+    $$('rankTitle').textContent='Сезон 1 · '+filters[group];
     const active=group===heroBoard()&&saveReady;
     const previous=active&&group===STORY_BOARD&&oath().storyRank!==STORY_BOARD;
     rule.classList.toggle('previousRun',previous);
     rule.textContent=active&&unranked(S)?'Тестовый герой играет без рейтинга.':
-      previous?'Этот герой начал раньше и играет вне зачёта. Для рейтинга создай нового героя в свободной ячейке.':
-      group===STORY_BOARD?'Новый герой → Одна жизнь → Сюжет с Мирой. Рекорд — максимальная глубина победы над боссом.':
-      group==='s1-hard'?'Путь «Сразу в бой». Побеждай боссов по порядку.':
-      'Путь за рекордом с возрождениями. Глубина засчитывается после победы над боссом.';
-    data=Array.isArray(results)?results.filter(r=>r.mode===group):results;
+      previous?'Герой ранней версии вне зачёта. Рекорды сохраняются на устройстве.':
+      group==='all'?'Все режимы сезона. На площади стоят три лидера по пройденной глубине.':
+      group===STORY_BOARD?'Прежний зачёт «Одной жизни». Ранее созданные герои сохраняют свой результат.':
+      group==='s1-hard'?'Без воскрешения. Побеждай боссов по порядку.':
+      group==='s1-open'?'Герои с выбором сложности. Для зачёта победи первого босса.':
+      'Единая сложность с возрождениями. Засчитываются победы над боссами.';
+    data=Array.isArray(results)&&group!=='all'?results.filter(r=>r.mode===group):results;
     draw();
   }
   var results=null;
@@ -33135,28 +33239,72 @@ const socialChat=(function(){
   var boardNav=document.createElement('div');boardNav.id='seasonModes';
   boardNav.setAttribute('role','group');boardNav.setAttribute('aria-label','Зачёт сезона');
   rule.before(boardNav);
-  Object.entries(boards).forEach(([id,label])=>{
+  Object.entries(filters).forEach(([id,label])=>{
     const b=document.createElement('button');b.type='button';b.className='btn sm';b.value=id;
-    b.textContent=label.replace(' — ','\n');
+    b.id='rank-mode-'+id;b.textContent=label.replace(' — ','\n');
     b.onclick=()=>{group=id;showBoard()};boardNav.appendChild(b);
   });
-  async function load(){
-    if(Array.isArray(results)&&Date.now()-loadT<60000){showBoard();return}
-    const epoch=++rankEpoch;
-    results=null;showBoard();
-    try{
-      const res=await fetch(URL,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(22000)});
-      const j=await res.json();
-      if(epoch!==rankEpoch)return;
-      if(!res.ok||!Array.isArray(j?.top))throw Error('rank');
-      results=j.top.filter(r=>r&&Object.hasOwn(boards,r.mode)&&typeof r.n==='string'&&!testNick(r.n)&&Number.isSafeInteger(+r.d)&&+r.d>0&&+r.d<=100000);
-      loadT=Date.now()
-    }catch{if(epoch!==rankEpoch)return;results='err';lookout.record('RANK_UNAVAILABLE')}
-    showBoard()
+  // One stable depth ordering for the plaza and the table. Preserve board identities.
+  function rowLabel(r){
+    return esc(r.c||'Странник')+' · ур. '+r.l+(group==='all'?' · '+boards[r.mode]:'');
   }
+  function standings(list,key){
+    const number=(x,y)=>rankValue(y,key)-rankValue(x,key);
+    const order=(x,y)=>number(x,y)||(key==='g'?y.gateWaves-x.gateWaves:0)||
+      y.d-x.d||y.l-x.l||y.m-x.m||x.n.localeCompare(y.n,'ru')||x.own.localeCompare(y.own);
+    const best=new Map();
+    for(const row of list){
+      if(rankValue(row,key)<=0)continue;
+      const id=row.own||row.mode+'/'+row.n.toLowerCase();
+      if(!best.has(id)||order(row,best.get(id))<0)best.set(id,row)
+    }
+    return [...best.values()].sort(order)
+  }
+  const int=v=>Number.isSafeInteger(+v)&&+v>0?+v:0;
+  function normalize(r){
+    if(!r||!Object.hasOwn(boards,r.mode)||typeof r.n!=='string')return null;
+    const n=r.n.trim().slice(0,32),d=int(r.d);
+    if(!n||testNick(n)||window.nickBad(n)||!d||d>100000)return null;
+    return {n,d,mode:r.mode,c:typeof r.c==='string'?r.c.slice(0,40):'',own:String(r.own||''),
+      l:int(r.l),m:int(r.m),g:int(r.g),gateWaves:int(r.gateWaves)}
+  }
+  let reading=null;
+  function publishTable(rows){
+    results=rows;
+    if(!rb.hidden)showBoard();
+    document.dispatchEvent(new Event('season-scores'))
+  }
+  function load(){
+    if(Array.isArray(results)&&Date.now()-loadT<60000){if(!rb.hidden)showBoard();return Promise.resolve()}
+    const epoch=rankEpoch;
+    if(reading?.epoch===epoch){if(!rb.hidden)showBoard();return reading.promise}
+    if(results==='err')results=null;
+    if(!rb.hidden)showBoard();
+    const promise=(async()=>{
+      try{
+        const res=await fetch(URL,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(22000)});
+        const j=await res.json();
+        if(epoch!==rankEpoch)return;
+        if(!res.ok||!Array.isArray(j?.top))throw Error('rank');
+        loadT=Date.now();
+        publishTable(j.top.map(normalize).filter(Boolean))
+      }catch{
+        if(epoch!==rankEpoch)return;
+        publishTable('err');lookout.record('RANK_UNAVAILABLE')
+      }finally{if(reading?.epoch===epoch)reading=null}
+    })();
+    reading={epoch,promise};
+    return promise
+  }
+  window.seasonLeaders=async()=>{
+    await load();
+    if(reading&&reading.epoch===rankEpoch)await reading.promise;
+    return Array.isArray(results)?standings(results,'d').slice(0,3).map(({n,c,d,mode})=>({n,c,d,mode:boards[mode]})):null
+  };
   function open(){
     if(!rb.hidden)return;
-    group=heroBoard()||'s1-hard';
+    group='all';tab='d';
+
     was=S.paused;S.paused=true;rb.hidden=false;
     send(true);load()
   }
@@ -33310,7 +33458,7 @@ const socialChat=(function(){
   // Keep the entry reachable when the legacy HUD tools are hidden.
   var autoEntry = mk('button', 'btn sm');
   autoEntry.type = 'button';
-  autoEntry.textContent = 'Авто всё';
+  autoEntry.id='menuAutoStore';autoEntry.textContent = 'Авто всё · Магазин';
   autoEntry.onclick = function () {
     var pop = g('apPop');
     if (!pop) return;
@@ -33661,7 +33809,7 @@ const socialChat=(function(){
   var wb = $('wStart') && $('wStart').parentNode;
   if (wb) {
     var mw = document.createElement('div'); mw.id = 'wMode';
-    mw.innerHTML = '<button type="button" data-mode="deep" class="on">⚔ СЮЖЕТ И БОЙ</button><button type="button" data-mode="travel">' + islandSigils.compass + ' ПУТЕШЕСТВИЕ</button>';
+    mw.innerHTML = '<button type="button" data-mode="deep" class="on">⚔ ГЛУБИНЫ</button><button type="button" data-mode="travel">' + islandSigils.compass + ' ПУТЕШЕСТВИЕ</button>';
     wb.parentNode.insertBefore(mw, wb);
     installHallEntry(wb);
     mw.addEventListener('click', function (e) {

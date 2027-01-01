@@ -8,35 +8,16 @@ window.makePassage=function(A,outfits){
     const d=modal(k,t,()=>{if(!A.state().dead)A.state().paused=paused;done?.()});
     return d;
   }
-  function mira(npc){
-    const d=show('Гавань Рассвета   /   Память','Мира');
-    const body=d.body,rows=A.fallenList();
-    tag(body,'p',rows.length?'«Назови имя. Дороги меняются, но камень всегда будет недалеко от первого костра на глубине гибели».':'«Здесь я храню имена тех, кто выбрал одну жизнь. Пока все твои герои живы».');
+  function mira(){
+    const d=show('Деревня Рассвета','Память героев');
+    tag(d.body,'p','В Зале павших хранятся имена и лучшие результаты героев режима «Одна жизнь».');
     if(A.enabled){
-      const label=tag(body,'label',null,'heartCheck'),check=tag(label,'input');check.type='checkbox';check.checked=!!preference('visitors');
+      const label=tag(d.body,'label',null,'heartCheck'),check=tag(label,'input');check.type='checkbox';check.id='villageReadWords';check.checked=!!preference('visitors');
       label.append('Читать послания других игроков');
-      check.onchange=()=>{preference('visitors',check.checked);if(site)loadOthers(site)};
+      check.onchange=()=>{preference('visitors',check.checked);if(site)loadOthers(site)}
     }
-    const selection=tag(body,'div');
-    function list(){
-      selection.replaceChildren();
-      for(const row of rows){
-        const div=tag(selection,'article',null,'hEntry');
-        tag(div,'b',row.name+'  ·  '+row.title+'  ·  глубина '+row.depth);
-        if(row.avenged){tag(div,'small','Отомщён · '+row.avenged);continue}
-        tag(div,'small',row.cause?'Последний удар · '+row.cause:'Запись из Зала павших');
-        const active=quest().echoId===row.id;
-        const line=tag(div,'div',null,'heartRow');
-        btn(line,active?'Отпустить':'Дать слово',()=>{
-          quest().echoId=active?null:row.id;A.save();list();
-        },active?'':'heartGold');
-
-      }
-    }
-    list();
-    tag(body,'small','Дай слово отомстить и победи босса на той же глубине. Вещи остаются у павшего.');
-    if(npc)btn(d.foot,'О сюжете',()=>{d.addEventListener('close',()=>{skip=true;try{A.talk(npc)}finally{skip=false}},{once:true});d.close()});
-    btn(d.foot,'Зал павших',()=>A.hall());return d
+    for(const row of A.fallenList().slice(0,20))tag(d.body,'p',row.name+' · '+row.title+' · глубина '+row.depth);
+    return d
   }
   function summon(r,remote=false){
     const c=site;
@@ -55,11 +36,7 @@ window.makePassage=function(A,outfits){
       const detail=tag(b,'details');
       tag(detail,'summary','Хроника похода');
       tag(detail,'p',[r.title+' · ур. '+r.level,'Побед · '+r.kills,'Пройдено глубин · '+r.cleared,r.cause&&'Последний удар · '+r.cause].filter(Boolean).join('\n'));
-      if(r.source==='tale'||r.words==null){
-        const more=tag(b,'details');tag(more,'summary','Что мне сделать для тебя?');tag(more,'p',a.wish+'\n'+a.bye);
-      }
-      if(!r.avenged&&quest().echoId!==r.id)btn(d.foot,'Я отомщу',e=>{quest().echoId=r.id;A.save();e.currentTarget.textContent='Слово дано';e.currentTarget.disabled=true},'heartGold');
-      if(!r.avenged)tag(b,'small','Победа над боссом этой глубины исполнит данное слово.');
+
     }else{
       for(const [act,label] of [['hide','Скрыть'],['report','Пожаловаться']])btn(d.foot,label,async()=>{
         try{await A.api(act,{id:r.id});if(c===site){site.remote=site.remote.filter(a=>a.id!==r.id);place(c)}d.close()}
@@ -175,6 +152,6 @@ window.makePassage=function(A,outfits){
       if(!site||site.accepted||!site.mine.length)return false;
       askBoss(false);return true
     },
-    miraOffer(npc){if(skip||!A.deep()||!A.fallenList().length)return false;mira(npc);return true}
+    miraOffer(){return false}
   }
 };

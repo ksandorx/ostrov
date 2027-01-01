@@ -149,7 +149,7 @@ window.createHeart=function(A){
   function funeral(r){
     const d=modal('Гавань Рассвета   /   Последний огонь',r.name);
     const sea=tag(d.body,'div',null,'hSea');tag(sea,'i');
-    tag(d.body,'p','Мира зажигает фонарь. «Я сохраню твоё имя. И твои слова».');
+    tag(d.body,'p','Результат сохранён в Зале павших.');
     tag(d.body,'blockquote',r.words||'Минута тишины');
     tag(d.body,'small','Волны уносят свет за пределы гавани. В Зале павших остаётся запись об этом походе.');
     btn(d.foot,'Проститься',()=>d.close(),'heartGold')
@@ -178,8 +178,8 @@ window.createHeart=function(A){
               Object.assign(r,write(r.id,{donated:true}));update()
             }catch(e){give.disabled=false;tag(card,'small',e.message)}
           });
-          tag(card,'small',(remote?'Один дар в сутки на аккаунт ВК. Герою нужно при жизни зайти в сетевую гавань. ':'')+'Мира зажжёт фонарь и передаст памятный дар другому игроку. Письмо останется у тебя.')
-        }else if(r.donated)tag(card,'small','Мира приняла твой дар. В гавани горит ещё один фонарь.');
+          tag(card,'small',(remote?'Один дар в сутки на аккаунт ВК. Герою нужно при жизни зайти в сетевую гавань. ':'')+'Памятный дар получит другой игрок. Письмо останется у тебя.')
+        }else if(r.donated)tag(card,'small','Дар передан. В гавани горит ещё один фонарь.');
       }
     }
     update();

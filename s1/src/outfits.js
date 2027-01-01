@@ -70,6 +70,10 @@ window.makeOutfits=function(A){
       mixer=new T.AnimationMixer(model);
       const start=name=>mixer.clipAction(T.AnimationClip.findByName(gltf.animations,name)).play();
       idle=start('idle_sword');walk=start('km_walk_forward_sword');walk.weight=0;
+      if(profile.monument){
+        mixer.update(.4);
+        frame.traverse(part=>{if(part.isMesh)part.material=profile.monument});
+      }
     }).catch(e=>{root.userData.error=String(e);console.error(e)});
     function tick(dt,t,moving=false){
       if(!mixer)return;
