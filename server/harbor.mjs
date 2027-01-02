@@ -179,7 +179,7 @@ export function createHarbor(file=process.env.OSTROV_HARBOR_STORE,{verify,env=pr
         Object.assign(who,{inTown:true,seen:now(),x,z,credit:2})
       }
       Object.assign(who,{name,look});
-      return {...pack(uid),spawn:{x:who.x,z:who.z}}
+      return {...pack(uid),spawn:{x:who.x,z:who.z},fullPier:true}
     }
     if(m.act==='depart'){depart(who);return true}
     demand(who.inTown||['read','words','remove','hide','report'].includes(m.act),'Сначала войди в гавань.');
@@ -225,7 +225,9 @@ export function createHarbor(file=process.env.OSTROV_HARBOR_STORE,{verify,env=pr
       if(!local){
         const distance=Math.hypot(who.x-x,who.z-z);
         const available=Math.min(24,who.credit+Math.max(0,now()-who.seen)*.0085);
-        demand(Math.abs(x)<=8.4&&z>=-6.4&&z<=9.4&&distance<=available,'Подойди ближе.');
+        // Keep the old square accessible. Only the narrow wooden deck continues into the sea.
+        const maxZ=Math.abs(x)<=1.2?14.1:9.4;
+        demand(Math.abs(x)<=8.4&&z>=-7.6&&z<=maxZ&&distance<=available,'Подойди ближе.');
         who.credit=available-distance;
       }
       who.x=x;who.z=z;who.seen=now();

@@ -44,6 +44,17 @@
 .hFigure{width:100%;height:clamp(240px,49vh,430px);touch-action:none;cursor:grab;border-radius:12px;background:radial-gradient(ellipse at 50% 40%,#695641,#2c201d 58%,#120d0b);display:block}
 .hFigure.hSpirit{background:radial-gradient(ellipse,#487370,#122326 64%,#101417);height:194px;filter:saturate(.64)}
 .heartPane.hAtelier{width:min(94vw,812px)}
+#atelier header>div{flex:1}
+#atelierHint{width:37px;height:37px;padding:0;border-radius:50%;font-size:20px}
+#atelier .hStudio>*{min-width:0}
+#atelier .hStudio label{display:block}
+#atelier .hStudio .heartCheck{display:flex}
+#atelier .atelierStatus{font-size:14px;line-height:1.35;color:#abe1be;margin:10px 0}
+#atelier .atelierStatus.locked{color:#ffcb88}
+#atelier .heartRow{gap:6px}
+#atelier button.hPaint[aria-pressed=true]{outline:2px solid #fff3cc;outline-offset:1px}
+#atelier footer{flex-direction:row-reverse;justify-content:space-between}
+#atelierHelp .hEntry p{margin-bottom:0}
 .hStudio{display:grid;grid-template-columns:42% 1fr;gap:14px}
 .hStudio label,.hStudio .heartRow{margin:6px 0}
 .heartPane select,.heartPane input[type=number]{background:#1b100d;color:#ffe9ca;border:1px solid #986738;padding:7px;border-radius:7px;width:100%;min-height:36px;font:inherit}
@@ -61,9 +72,40 @@ body #stage #nbar #havenDoor[hidden],#hudQuick #hudQuick-home[hidden]{display:no
 }
 .heartPane.hHaven{display:flex;flex-direction:column;position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;padding:0;border:0;border-radius:0;margin:0;overflow:hidden;background:#1f1611}
 .hHaven:not([open]){display:none!important}
-.hHaven header{padding:9px 16px}.hHaven header h2{font-size:23px}
+#villageHub>header{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));padding:0;gap:7px;background:none;border:0}
+#villageHub>header button{width:40px;height:40px;min-height:40px;border-radius:12px;padding:0;font:22px/1 sans-serif;color:#ffe9b7;background:#20150ed9;border-color:#dea364bc}
+#villageHub .hNote:empty{display:none}
+#villageHub #villagePortal,#villageDirectoryPortal{color:#bcfff8;border-color:#78dedb;background:#072835de}
+#villageHub #villageBlood,#villageDirectoryBlood{color:#ffceae;border-color:#fa7955;background:#3e100ade}
+#villageHub .villageStick,#villageHub .villageStick i{pointer-events:none;position:absolute;border-radius:50%;border:1px solid #fff9;background:#130b0344;width:96px;height:96px;margin:-49px}
+#villageHub .villageStick i{left:50%;top:50%;width:36px;height:36px;margin:-19px;background:#ffe8b18c}
+#villageArena input{padding:10px 0;accent-color:#ff8259}
+#villageArena .hDirectory button{text-align:center}
+@media(max-height:540px) and (min-width:510px){
+  #villageArena,#villageDirectory{width:min(700px,96vw);font-size:13px;line-height:1.22}
+  #villageArena header,#villageDirectory header{padding:7px 12px 4px}
+  #villageArena header small,#villageDirectory header small{display:none}
+  #villageArena h2,#villageDirectory h2{font-size:21px}
+  #villageArena section,#villageDirectory section{padding:0 12px 8px}
+  #villageArena footer{padding:0 12px 8px}
+  #villageArena input{padding:5px 0}
+  #villageArena p{margin:4px 0}
+  #villageArena .hDirectory,#villageDirectory .hDirectory{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #villageDirectory .hDirectory button,#villageArena .hDirectory button{font-size:13px;padding:5px;min-height:36px}
+  #villageDirectory .hDirectory button small{display:none}
+  #atelier header,#atelier footer{padding:6px 12px}
+  #atelier .hStudio{display:grid;grid-template-columns:34% minmax(0,1fr)}
+  #atelier .hFigure{height:200px}
+  #atelier .hStudio>div:first-child{position:sticky;top:3px;align-self:start}
+}
+@media(max-height:660px) and (max-width:509px){
+  #villageDirectory .hDirectory button small{display:none}
+  #villageDirectory header,#villageArena header{padding:8px 12px}
+  #villageArena h2,#villageDirectory h2{font-size:21px}
+  #villageArena,#villageDirectory{font-size:14px}
+  #villageDirectory .hDirectory button,#villageArena .hDirectory button{font-size:13px;padding:5px;min-height:36px}
+}
 .hHaven section{flex:1;min-height:0;position:relative;padding:0;overflow:hidden}
-.hHaven footer{justify-content:center;padding:10px;background:linear-gradient(#35251b,#211710)}
 .hHarborCanvas,.hLabels{position:absolute;inset:0;display:block;touch-action:none;width:100%;height:100%}
 .hLabels{pointer-events:none}
 .hHaven button.hPin{pointer-events:auto;position:absolute;transform:translate(-50%,-100%);background:#20150edb;color:#ffe0a2;white-space:nowrap;min-height:29px;font-size:13px;border:1px solid #e8ad66aa;box-shadow:0 2px 6px #0006;padding:5px 9px;border-radius:6px}
@@ -77,37 +119,19 @@ body #stage #nbar #havenDoor[hidden],#hudQuick #hudQuick-home[hidden]{display:no
 .hMap strong{font:700 19px Georgia,serif}.hMap canvas{display:block;width:100%;background:#e1bd80;margin:8px 0}
 .heartPane.hCrypt{width:min(94vw,880px)}
 .hRoom{width:100%;height:clamp(210px,46vh,470px);display:block;border-radius:10px;background:#121526;touch-action:none}
-@media(max-width:680px),(max-height:520px){.hHaven header{padding:4px 10px}.hHaven header h2{font-size:18px}.hHaven button.hPin{padding:4px 6px;font-size:12px}.hHaven footer{display:grid;grid-template-columns:1fr 1fr;padding:6px;gap:4px}.hHaven footer button{font-size:13px;padding:6px 3px;min-height:35px}.hHaven header small{font-size:10px}}
-@media(max-width:680px) and (min-height:521px){.hHaven footer button:nth-child(3):last-child{grid-column:1/-1}}
-@media(max-height:520px){.hHaven footer{display:flex;flex-wrap:nowrap}.hHaven header small{display:none}.hHaven footer button{flex:1}.hHaven .hNote{bottom:2px;font-size:12px}}
+@media(max-width:680px),(max-height:520px){#villageHub button.hPin{padding:4px 6px;font-size:12px;min-height:29px}#villageHub .hNote{font-size:12px}}
 #villageHub.villageBackdrop{z-index:10;pointer-events:none}
 #villageHub.villageBackdrop>*:not(section),#villageHub.villageBackdrop .hLabels,#villageHub.villageBackdrop .hNote{visibility:hidden}
 #villageHub .hPin{transform-origin:50% 100%}
 #villageHub .hVisitor{background:#102e2eeb}
-#villageHub footer button,#villageDirectory button{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
-#villageHub footer>button{padding:9px 14px;min-height:42px}
-#villageHub footer{flex:none}
-#villageHub>header{flex:none}
-#villageHub>header small{letter-spacing:.07em}
+#villageDirectory button{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 #villageHub .hNote{box-sizing:border-box}
 #villageDirectory .hDirectory button{margin:0;padding:9px}
 #villageDirectory .hDirectory small{margin:4px 0 0}
-@media(max-width:680px){
-  #villageHub footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px 9px max(6px,env(safe-area-inset-bottom))}
-  #villageHub footer>button{padding:6px 4px;font-size:13px;min-height:37px}
-  #villageHub header small{font-size:10px}
-  #villageHub button.hPin{font-size:12px;min-height:28px;padding:4px 6px}
-}
-@media(min-width:512px) and (max-height:520px){
-  #villageHub footer{display:flex;gap:5px;padding:5px 8px}
-  #villageHub footer>button{flex:1;padding:5px 6px;font-size:12px;min-height:35px}
-}
 
 /* Площадь героев */
 #villageHub .hChampion{position:absolute;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;color:#ffe5a0;background:#261706e8;border:1px solid #d6a64f;border-radius:4px;padding:3px 8px;font:bold 13px var(--font-body);max-width:45%;overflow:hidden;text-overflow:ellipsis}
 #villageHub .hChampion:first-child{color:#fff3c0;border-color:#ffe48b}
-#villageHub footer{flex-wrap:wrap;gap:5px}
-#villageHub footer>button{padding-inline:10px}
 #villageGuide .hEntry p{margin:3px 0 0;line-height:1.42}
 #villageGuide .hEntry b,.autoShop strong{color:#fed297}
 .autoShop{display:grid;grid-template-columns:1fr;gap:7px;line-height:1.4;padding:10px;border:1px solid #815e38;border-radius:9px;color:#eddfce;background:#20150f;font-size:14px}
@@ -116,7 +140,6 @@ body #stage #nbar #havenDoor[hidden],#hudQuick #hudQuick-home[hidden]{display:no
 #apPop{box-sizing:border-box}
 #apPop .aphead{display:flex;flex-wrap:wrap;gap:4px}
 #apPop .aphead button{flex:1;min-width:100px;padding:7px 4px;font-size:13px}
-@media(max-width:680px){#villageHub footer #villagePortal:nth-child(5){grid-column:1/-1}}
 @media(min-width:540px) and (max-height:460px){
   #rankBox #rankCbox #seasonModes{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
   #rankBox #rankCbox #rankList{min-height:84px}
@@ -124,5 +147,5 @@ body #stage #nbar #havenDoor[hidden],#hudQuick #hudQuick-home[hidden]{display:no
   #rankBox #rankCbox #rankList .rank-leader{padding:4px;font-size:12px}
   #rankBox #rankCbox #rankList .rank-caption{margin-top:0}
 }
-@media(max-width:680px){#villageHub .hChampion{font-size:11px;padding:3px 4px}#villageHub footer>button{padding-inline:4px}}
-@media(min-width:512px) and (max-height:520px){#villageHub footer{flex-wrap:nowrap}}
+@media(max-width:680px){#villageHub .hChampion{font-size:11px;padding:3px 4px}}
+#villageHub.villageBackdrop .hPin,#villageHub.villageBackdrop .hChampion{visibility:hidden!important}

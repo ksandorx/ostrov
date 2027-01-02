@@ -6,7 +6,7 @@ window.makeOutfits=function(A){
   const sets=['Походный','Зарница','Серебряная стража','Солнечный орден'],armor=['helm','armor','shoulders','boots','gloves','pants'];
   const paints=[0,0xff8251,0x6bb2ff,0x70e2ae,0xe99aff,0xffdb70,0xb6bacb];
   const journal=()=>A.state().villageJournal??={},prefs=()=>journal().atelier||{};
-  const catalog=()=>preference('catalog')||{s1:true,a1:true},memo=new WeakMap();
+  const catalog=()=>({...preference('catalog'),s1:true,a1:true}),memo=new WeakMap();
   const compatible=it=>!!it&&(it.slot==='weapon'&&!it.wt||it.slot==='off'&&it.ot===1);
   function discover(it){
     if(!it)return;let key;
@@ -19,7 +19,8 @@ window.makeOutfits=function(A){
   function transform(slot,it,c){
     if(!it||c['hide'+slot])return null;
     const isSword=compatible(it),skin=isSword?c.sword:armor.includes(slot)?c.set:0;
-    return {...it,skin:skin||0,tint:(isSword?c.blade:c.paint)||0,plus:Math.min(it.plus||0,c.shine??10)}
+    const tint=slot==='weapon'||isSword?c.blade:armor.includes(slot)?c.paint:0;
+    return {...it,skin:skin||0,tint:tint||0,plus:Math.min(it.plus||0,c.shine??10)}
   }
   function visual(slot,it){
     if(!it)return it;
@@ -28,6 +29,13 @@ window.makeOutfits=function(A){
     if(prev&&prev.c===c&&prev.plus===it.plus&&prev.tier===it.tier)return prev.out;
     const out=transform(slot,it,c);memo.set(it,{c,plus:it.plus,tier:it.tier,out});return out
   }
+  function appearance(c=prefs()){
+    // The base costume is wearable without looted armor. Never change equipment stats or the creator's defaults.
+    const a={...A.state().appearance};
+    if(c.set)a.suit=c.set;
+    if(c.dye)a.dye=c.dye;
+    return a
+  }
   function look(c=prefs()){
     const s=A.state(),clothes={},sea=s.villageJournal?.island2?.ocean?.story;
     for(const slot of B.slots){
@@ -35,7 +43,7 @@ window.makeOutfits=function(A){
       const {id,tier,wt,ot,skin,plus,tint}=o;
       clothes[slot]={id:(id>>>0)%1000000000,tier:tier||0,wt,ot,skin,plus,tint}
     }
-    return {cls:s.cls,gen:s.gen,appearance:{...s.appearance},clothes,fold:!!(sea?.fold||c.hideWings),wings:sea?.wings?(sea.wingStyle||0)+1:0,cloak:!c.hideCloak}
+    return {cls:s.cls,gen:s.gen,appearance:appearance(c),clothes,fold:!!(sea?.fold||c.hideWings),wings:sea?.wings?(sea.wingStyle||0)+1:0,cloak:!c.hideCloak}
   }
   function cape(frame,visible=!A.state().villageJournal?.atelier?.hideCloak){
     const entry=B.outfits.get(frame);if(!entry||!frame.userData.outfit)return;
@@ -115,56 +123,102 @@ window.makeOutfits=function(A){
     d.addEventListener('close',()=>{cancelAnimationFrame(req);figure.dispose();renderer.dispose();renderer.forceContextLoss()},{once:true});
     return change
   }
+  function unlockSet(i){
+    return i===2?'«Серебряная стража» открывается при находке редкой или комплектной брони.':'Для «Солнечного ордена» найди легендарную, мифическую или божественную броню.'
+  }
+  function unlockSword(i){
+    return i===24?'«Голос глубин» доступен по старому эскизу из усыпальницы.'+(A.enabled?' Проверь аукцион на общей площади.':''):
+      'Подбирай одноручные мечи. Каждый открывает один из 23 эскизов.'+(A.enabled?' Эскиз также можно получить на аукционе общей площади.':'')
+  }
+  function help(){
+    const d=A.identify(A.modal('Портной','Как открыть облики'),'atelierHelp');
+    for(const [title,body] of [
+      ['Одежда','Походный образ, «Зарница» и все цвета доступны сразу. Меняется одежда героя, даже если на нём нет брони.'],
+      ['Новые комплекты',unlockSet(2)+' '+unlockSet(3)+' Подойдут шлем, наплечники, нагрудник, перчатки, штаны или сапоги.'],
+      ['Клинки','«Исход» доступен сразу. '+unlockSword(1)+' '+unlockSword(24)],
+      ['Как надеть','Выбери открытый образ и нажми «Надеть облик». Для формы клинка нужен одноручный меч в любой руке. Цвет оружия выбирается отдельно. Характеристики не меняются.'],
+      ['Мои образы','«Записать» сохраняет сочетание в ячейке на этом устройстве. Чтобы применить его, выбери номер и нажми «Надеть облик».']
+    ]){
+      const section=tag(d.body,'div',null,'hEntry');tag(section,'b',title);tag(section,'p',body)
+    }
+    btn(d.foot,'Понятно',()=>d.close(),'heartGold').id='atelierHelpDone'
+  }
   function open(){
-    const d=A.modal('Мастерская   /   Облики','Зеркало портного',null,'hAtelier'),wrap=tag(d.body,'div',null,'hStudio');
+    const d=A.identify(A.modal('Мастерская   /   Облики','Зеркало портного',null,'hAtelier'),'atelier');
+    const hint=btn(d.querySelector('header'),'?',help);
+    hint.id='atelierHint';hint.title='Как открыть облики';hint.setAttribute('aria-label',hint.title);
+    hint.after(d.querySelector('.heartX'));
+    const wrap=tag(d.body,'div',null,'hStudio');
     const left=tag(wrap,'div'),c={...prefs()},s=A.state(),items=Object.values(s.eq);
     [...items,...s.bag,...s.stash].forEach(discover);
-    const owned=catalog(),canBlade=items.some(compatible),hasArmor=armor.some(k=>s.eq[k]);
+    const owned=catalog(),canBlade=items.some(compatible);
     const preview=portrait(d,left,look(c)),right=tag(wrap,'div');
     tag(left,'small','Потяни, чтобы повернуть. Двойной щелчок приближает.');
-    const note=tag(d.body,'small'),apply=btn(d.foot,'Надеть облик',()=>{
-      journal().atelier={...c};A.save();d.close()
+    const note=tag(right,'div',null,'atelierStatus');
+    note.id='atelierStatus';note.setAttribute('role','status');
+    const apply=btn(d.foot,'Надеть облик',()=>{
+      if(apply.disabled)return;
+      const custom=!!(c.set||c.dye||c.paint||c.blade||c.sword||c.hideCloak||c.hidehelm||c.hideshoulders);
+      journal().atelier={...c,custom};
+      B.redress();A.save();d.dataset.applied='true';d.close()
     },'heartGold');
+    apply.id='atelierApply';apply.setAttribute('aria-describedby',note.id);
+    btn(d.foot,'Вернуть исходный',()=>{Object.keys(c).forEach(k=>delete c[k]);build();refresh()}).id='atelierReset';
     function menu(label,values,k){
       const box=tag(right,'label',label),sel=tag(box,'select');
+      sel.id='atelierSelect-'+k;sel.setAttribute('aria-label',label);
       for(const [i,t] of values.entries())sel.add(new Option(t,i));
       sel.value=c[k]||0;sel.onchange=()=>{c[k]=+sel.value;refresh()};return sel
     }
     function refresh(){
-      const p=look(c);
-      if(c.sword&&!canBlade)p.clothes.weapon={tier:2,skin:c.sword,tint:c.blade||0};
-      if(c.set)for(const slot of armor)if(!p.clothes[slot]&&!c['hide'+slot])p.clothes[slot]={tier:1,tint:c.paint||0,skin:c.set};
-      preview(p);
-      const error=c.sword&&!owned['s'+c.sword]?(c.sword===24?'Клинок хранится в усыпальнице.':A.enabled?'Найди клинок или купи эскиз на торгах.':'Найди такой клинок в походе, чтобы открыть его облик.'):
-        c.sword&&!canBlade?'Для этого облика нужен одноручный меч.':
-        c.set&&!owned['a'+c.set]?'Найди часть брони '+(c.set===2?'редкого':'высшего')+' качества.':
-        c.set&&!hasArmor?'Сначала надень доспехи.':'';
-      apply.disabled=!!error;note.textContent=error||'Меняется только вид надетых вещей. В зеркале показан весь комплект.';
+      preview(look(c));
+      const error=c.set&&!owned['a'+c.set]?unlockSet(c.set):c.sword&&!owned['s'+c.sword]?unlockSword(c.sword):'';
+      const waiting=c.sword&&!canBlade?'Одежда применится сразу. Форма клинка появится, когда наденешь одноручный меч.':'';
+      apply.disabled=!!error;
+      note.classList.toggle('locked',!!error);
+      note.textContent=error?'Только примерка. '+error:waiting||'Облик доступен. Характеристики героя сохранятся.';
     }
     function build(){
       right.replaceChildren();
-      menu('Клинок',['Как найден',...blades.map((n,i)=>(owned['s'+(i+1)]?'':'◇ ')+styles[i>>2]+' · '+n)],'sword');
-      menu('Доспехи',sets.map((n,i)=>i&&!owned['a'+i]?'◇ '+n:n),'set');
-      for(const [k,name] of [['blade','Сталь'],['paint','Отделка']]){
+      menu('Одежда',sets.map((n,i)=>i&&!owned['a'+i]?'Закрыто · '+n:n),'set');
+      menu('Форма клинка',['Исходная',...blades.map((n,i)=>(owned['s'+(i+1)]?'':'Закрыто · ')+styles[i>>2]+' · '+n)],'sword');
+      right.append(note);
+      for(const [k,name] of [['dye','Ткань'],['paint','Броня'],['blade','Оружие']]){
         const row=tag(right,'div',name,'heartRow');
-        paints.forEach((v,i)=>{
-          const sw=btn(row,'',()=>{c[k]=v;build();refresh()},'hPaint');sw.title=['Исходный','Медь','Лёд','Нефрит','Аметист','Янтарь','Сталь'][i];sw.setAttribute('aria-label',name+' · '+sw.title);sw.style.background=v?'#'+v.toString(16):'linear-gradient(45deg,#65393a,#efbb63,#406359)';sw.setAttribute('aria-pressed',(c[k]||0)===v)
+        const fabric=k==='dye';
+        (fabric?B.dyes:paints).forEach((v,i)=>{
+          const value=fabric?i:v;
+          const sw=btn(row,'',()=>{
+            c[k]=value;
+            for(const button of row.querySelectorAll('button'))button.setAttribute('aria-pressed',button===sw);
+            refresh()
+          },'hPaint');
+          sw.id='atelierColor-'+k+'-'+i;
+          sw.title=fabric?B.dyeNames[i]:['Исходный','Медь','Лёд','Нефрит','Аметист','Янтарь','Сталь'][i];
+          sw.setAttribute('aria-label',name+' · '+sw.title);sw.style.background=v?'#'+v.toString(16):'linear-gradient(45deg,#65393a,#efbb63,#406359)';
+          sw.setAttribute('aria-pressed',(c[k]||0)===value)
         })
       }
       const limit=menu('Показывать заточку до',['Без сияния',...Array.from({length:10},(_,i)=>'+'+(i+1))],'shine');
       limit.value=c.shine??10;
       const checks=tag(right,'div',null,'heartRow');for(const [k,label] of [['helm','Шлем'],['Cloak','Плащ'],['Wings','Крылья'],['shoulders','Наплечники']]){
-        const l=tag(checks,'label',null,'heartCheck'),box=tag(l,'input');box.type='checkbox';box.checked=!c['hide'+k];tag(l,'span',label);
+        const l=tag(checks,'label',null,'heartCheck'),box=tag(l,'input');
+        box.id='atelierShow-'+k;box.setAttribute('aria-label','Показать · '+label);
+        box.type='checkbox';box.checked=!c['hide'+k];tag(l,'span',label);
         box.onchange=()=>{c['hide'+k]=!box.checked;refresh()}
       }
       const row=tag(right,'div','Образы','heartRow');
       for(let i=1;i<=3;i++){
         const key='style'+i,prior=preference(key);
-        if(prior)btn(row,String(i),()=>{Object.keys(c).forEach(k=>delete c[k]);Object.assign(c,prior);build();refresh()});
-        btn(row,'Записать '+i,()=>{preference(key,c);build()})
+        if(prior){
+          const load=btn(row,String(i),()=>{Object.keys(c).forEach(k=>delete c[k]);Object.assign(c,prior);build();refresh()});
+          load.id='atelierLoad'+i;load.setAttribute('aria-label','Выбрать образ '+i)
+        }
+        btn(row,'Записать '+i,()=>{preference(key,c);build()}).id='atelierSave'+i
       }
+      document.dispatchEvent(new Event('village-layout'))
     }
-    build();refresh()
+    build();refresh();return d
   }
   function learn(bag){
     const c=catalog();for(const it of bag)if(it.skin)c['s'+it.skin]=true;preference('catalog',c)
@@ -178,5 +232,5 @@ window.makeOutfits=function(A){
     }
     return {wood,stone}
   }
-  return {actor,portrait,open,visual,cape,look,blades,discover,learn,surfaces,fold:()=>!!A.state().villageJournal?.atelier?.hideWings}
+  return {actor,portrait,open,help,appearance,visual,cape,look,blades,discover,learn,surfaces,fold:()=>!!A.state().villageJournal?.atelier?.hideWings}
 };

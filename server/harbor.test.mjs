@@ -56,6 +56,22 @@ test('Public mode requires storage, a permitted origin and signed, fresh VK data
   await assert.rejects(b('arrive',{name:'Свет'}));a.close();
   assert.equal((await b('arrive',{name:'Свет'})).coins,100);
 });
+test('A visitor can walk to the last plank, but cannot leave the pier into the water',async t=>{
+  let time=Date.now();
+  t.mock.method(Date,'now',()=>time);
+  const {login}=db(),walker=await login(101),viewer=await login(202);
+  const town=await walker('arrive',{name:'Иван'});
+  const {spawn}=await viewer('arrive',{name:'Гость'});
+  assert.equal(town.fullPier,true);
+  time+=2400;
+  await walker('walk',{x:0,z:141});
+  await assert.rejects(walker('walk',{x:14,z:140}),/Подойди ближе/);
+  const data=await viewer('walk',{x:Math.round(spawn.x*10),z:Math.round(spawn.z*10)});
+  assert.equal(data.people.find(p=>p.id===walker.id).z,14.1);
+  time+=3000;
+  await walker('walk',{x:0,z:-76});
+  walker.close();viewer.close()
+});
 test('Conflicting revisions and failed writes cannot confirm a transfer',async()=>{
   const {storage,login,start}=db();
   const a=await login(101),b=await login(202);await a('arrive',{name:'Лис'});

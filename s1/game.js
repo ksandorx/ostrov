@@ -1,4 +1,4 @@
-/* © Разработка игр CG · Остров Заката · 4.5.0 · vk.ru/craftgamescg · См. RIGHTS.txt */
+/* © Разработка игр CG · Остров Заката · 4.5.1 · vk.ru/craftgamescg · См. RIGHTS.txt */
 
 // Decorative inline icons share the label's colour and scale with the interface.
 const islandSigils=(()=>{
@@ -1809,7 +1809,15 @@ function pressureTick(g,dt,dist,safe){
       y+=( -1.6-y)*gulf;
       if(x>=23.5&&x<=36.5&&Math.abs(z-11)<=1.32)y=1.42;
     }
+    if(P.plaza){
+      const bank=z-harborShore(x);
+      y=lerp(y,P.plaza,sstep(-4,-2,bank));
+      y-=1.4*sstep(-1.6,1.8,bank);
+    }
     return y;
+  }
+  function harborShore(x){
+    return 9.2+1.1*Math.sin(x*.48)+.45*Math.sin(x*.94)+.04*Math.abs(x);
   }
   var H = hRaw, HG = null, GN = 0, GS = 0.5;
   function buildHeightGrid() {
@@ -1851,7 +1859,10 @@ function pressureTick(g,dt,dist,safe){
     return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
   }
   function roadDist(x, z) {
-    if(P.plaza&&x*x+(z+.8)*(z+.8)<4.4*4.4)return 0;
+    if(P.plaza){
+      if(x*x+(z+.8)*(z+.8)<4.4*4.4||Math.abs(x)<4.5&&Math.abs(z+9)<1.5)return 0;
+      if(Math.abs(x)<1.55&&z>-9||z>harborShore(x)-1.4)return 0;
+    }
     if(P.trail?.dist){
       if(Math.abs(x)>HALF||Math.abs(z)>HALF)return 20;
       return P.trail.dist[Math.round(2*(z+HALF))*P.trail.size+Math.round(2*(x+HALF))];
@@ -2369,6 +2380,7 @@ function pressureTick(g,dt,dist,safe){
     while (spots.length < count && tries < maxT) {
       tries++;
       var x = area ? area.x + (rand() - 0.5) * area.radius * 2 : (rand() - 0.5) * (HALF * 2 - 12), z = area ? area.z + (rand() - 0.5) * area.radius * 2 : (rand() - 0.5) * (HALF * 2 - 12), y = H(x, z);
+      if(P.plaza&&Math.abs(x)<6.8&&z>-13)continue;
       if(area?.clearing){
         var ax=FIRE.x-area.x,az=FIRE.z-area.z;
         var along=Math.max(0,Math.min(1,((x-area.x)*ax+(z-area.z)*az)/(ax*ax+az*az||1)));
@@ -8654,14 +8666,17 @@ function depthMap(p){
       H = hRaw; HG = null;
       chooseSites(5);
       if(haven){
-        P.plaza=true;
-        addPlat(0,-.8,H(0,-.8),8.6,11.4);
+        P.plaza=H(0,-.8);
+        addPlat(0,-.8,P.plaza,10.6,12.4);
       }
       buildHeightGrid();
       buildTerrain();
       var terrain = root.children[0];
       FIRE = P.hub;
-      buildVillageHouses(true,haven?[[-13,-11,.40],[5.5,-11,-.40],[-16,4,1.21],[10,4,-1.34]]:[[-10,-5],[6,-6],[-11,9],[8,10]]);
+      // House coordinates are relative to the campfire, unlike the town square.
+      const plots=haven?[[-10,-10,.40],[10,-10,-.40],[-12,2,1.21],[12,2,-1.34]]
+        .map(([x,z,a])=>[x-FIRE.x,z-FIRE.z,a]):[[-10,-5],[6,-6],[-11,9],[8,10]];
+      buildVillageHouses(true,plots);
       for(let j=0;j<4;j++){
         const area={x:-19+j*11,z:-15,radius:5};
         scatter('pine',10,null,area);scatter('autumn',5,null,area);
@@ -8692,7 +8707,7 @@ function depthMap(p){
       });
       resources.splice(0,resources.length,...owned);
       var heights = HG, count = GN, step = GS, half = HALF;
-      return { root: root, terrain: terrain, resources: resources, height: function (x, z) {
+      return { root,terrain,resources,shore:harborShore,plaza:P.plaza,height: function (x, z) {
         var fx = clamp((x + half) / step, 0, count - 0.001), fz = clamp((z + half) / step, 0, count - 0.001);
         var ix = fx | 0, iz = fz | 0, a = iz * (count + 1) + ix, b = a + count + 1;
         return lerp(lerp(heights[a], heights[a+1], fx-ix), lerp(heights[b], heights[b+1], fx-ix), fz-iz);
@@ -12625,7 +12640,9 @@ function packDialog(changed=false){
   }
 
   function dressHero(frame,profile=S){
-    const cls=Object.hasOwn(heroStyles,profile.cls)?profile.cls:'wanderer', female=profile.gen==='f', look=validLook(profile.appearance);
+    const tailored=profile===S&&heart?.outfits&&$('create').hidden;
+    const cls=Object.hasOwn(heroStyles,profile.cls)?profile.cls:'wanderer',female=profile.gen==='f';
+    const look=validLook(tailored?heart.outfits.appearance():profile.appearance);
     const signature=JSON.stringify([cls,profile.gen,look]);
     const old=outfits.get(frame);
     if(old?.signature===signature)return;
@@ -12988,7 +13005,7 @@ function packDialog(changed=false){
     });
   }
   function wantsWayfarer(path) {
-    return isMonk() || !path && (S.cls || saveReady);
+    return isMonk() || !path && (S.cls || saveReady) || !!S.villageJournal?.atelier?.custom;
   }
   function usingWayfarer() { return !!knightModel && knightModel.parent === pm; }
   function knightPlay(name, oneShot) {
@@ -13664,7 +13681,7 @@ function packDialog(changed=false){
       knightModel.traverse(function (o) { if (o.isMesh && o.material) { var mats = Array.isArray(o.material) ? o.material : [o.material]; mats.forEach(function (m) { if (m.map) {
             lightCharacter(m);          } }); } });
       gltf.animations.forEach(function (clip) { knightClips[clip.name] = clip; });
-      if (wantsWayfarer(S.path) && (!S.evo || isMonk())) buildHero(S.path, S.look, S.tier);
+      if (wantsWayfarer(S.path) && (!S.evo || isMonk() || S.villageJournal?.atelier?.custom)) buildHero(S.path, S.look, S.tier);
     }, undefined, function (err) { wayfarerFailed=true;pm.visible=true;console.error('Wayfarer GLB', err); });
   }
   var platePalette=[0xd2c3ad,0x9bd5bb,0x88beff,0xffbc66,0xd59eff,0xffe5a1];
@@ -21898,7 +21915,7 @@ function drakeVellum(){
     sh='<button type="button" class="btn sm'+(S.petCloak?' go':'')+'" data-pact="cloak" aria-pressed="'+!!S.petCloak+'">Плащ невидимости · '+(S.petCloak?'Показать питомцев':'Скрыть питомцев')+'</button><p class="note">Скрытые спутники продолжают помогать. Верхом ты видишь своего скакуна.</p>';
     sh+='<div class="note">Рысь · 5-я глубина · Олень · 9-я · Енот · 12-я. Повторные встречи через 21 глубину.</div>';
     var cr0 = S.petChR | 0; if(slN.loot>=0)sh += '<div class="pchr"><span>Автооткрытие сундуков</span>' + CHEST_RANGES.map(function (a) { return '<button type="button" class="btn sm' + (cr0 === a[0] ? ' go' : '') + '" data-pact="chr" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
-    if (!p) d = '<div class="note">' + (S.pets.length ? 'Выберите питомца в коллекции.' : 'Спроси Миру о питомцах в деревне. Найди дикого зверя, нажми на него, затем надень оберег и возьми спутника в команду.') + '</div>';
+    if (!p) d = '<div class="note">' + (S.pets.length ? 'Выберите питомца в коллекции.' : 'В Глубинах подойди к дикому зверю и нажми на него. После приручения надень оберег и возьми спутника в команду.') + '</div>';
     else {
       var sp = PET_SP[p.s], col = { c: petHex(p.s, p.c) }, act = si === S.petAct, need = petNeed(p.l), pc = p.l >= PET_MAXL ? 100 : Math.round(p.x / need * 100);
       d = '<div class="pdh"><div class="pt big" style="--c:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petFace(p) + '</div><div><div class="pdn" style="color:#' + ('000000' + col.c.toString(16)).slice(-6) + '">' + petName(p.s, p.c) + '</div><div class="note" style="margin:0">' + ROLE_N[sp.role] + ' · сила ×' + sp.pw + ' · уровень ' + p.l + ' / ' + PET_MAXL + '</div></div></div>';
@@ -24528,7 +24545,7 @@ function drakeVellum(){
     e.preventDefault();
     if(firstPerson||S.paused)return;
     var pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
-    wheelGoal=clamp((wheelGoal??radius)*Math.exp(clamp(pixels,-140,140)*.00085),5,42);
+    wheelGoal=wheelDistance(wheelGoal??radius,pixels);
     lookUntil=performance.now()+800;
   }, { passive: false });
   var walkKeys={}, walking=false, striking=false, jumpY=0,jumpSpeed=0,jumps=0;
@@ -27333,11 +27350,22 @@ function abandonShoreFight(){
     var turn=angLerp(theta,heading,1)-theta;
     if (Math.abs(turn)>.15) theta+=Math.sign(turn)*Math.min(.65*dt,Math.abs(turn)*dt*2);
   }
+  function wheelDistance(distance,pixels){
+    return clamp(distance*Math.exp(clamp(pixels,-140,140)*.00085),5,42);
+  }
+  function orbitAngles(yaw,tilt,dx,dy){
+    return {yaw:yaw-dx*.006*camSens,tilt:clamp(tilt-dy*.005*camSens,.45,1.3)};
+  }
+  function positionOrbit(cam,target,yaw,tilt,distance){
+    const flat=distance*Math.sin(tilt);
+    cam.position.set(target.x+flat*Math.sin(yaw),target.y+distance*Math.cos(tilt),target.z+flat*Math.cos(yaw));
+  }
   function orbitCamera(dx, dy) {
     lookUntil=performance.now()+3000;
-    theta -= dx * 0.006 * camSens;
+    const angles=orbitAngles(theta,phi,dx,dy);
+    theta=angles.yaw;
     if (firstPerson) firstPitch = Math.max(-1.35, Math.min(1.35, firstPitch - dy * .005 * camSens));
-    else phi = Math.min(1.3, Math.max(.45, phi - dy * .005 * camSens));
+    else phi=angles.tilt;
   }
   let creatorZoom=false,creatorDetail=0,spinTarget=0,spinYaw=0,spinDrag=false;
   function tickCreation(dt){
@@ -27367,7 +27395,7 @@ function abandonShoreFight(){
         camera.top=half;camera.bottom=-half;camera.right=half*camera.aspect;camera.left=-camera.right;camera.updateProjectionMatrix();
       }
       camera.position.set(camTarget.x+radius*Math.sin(theta),camTarget.y+radius/Math.sqrt(2),camTarget.z+radius*Math.cos(theta));
-    }else camera.position.set(camTarget.x + radius * Math.sin(phi) * Math.sin(theta), camTarget.y + radius * Math.cos(phi), camTarget.z + radius * Math.sin(phi) * Math.cos(theta));
+    }else positionOrbit(camera,camTarget,theta,phi,radius);
     if(LV.castle&&S.villageJournal?.kingdom?.house){
       const blend=Math.max(0,Math.min(1,(6-Math.hypot(player.x-FIRE.x-7,player.z-FIRE.z-32.75))/3));
       camera.position.x+=(camTarget.x+1.4*Math.sin(theta)-camera.position.x)*blend;
@@ -30600,7 +30628,7 @@ const square=(()=>{
     sun.castShadow = renderer.shadowMap.enabled && !arenaLightEffects();
     const warming=!!pendingLevelWarm;
     if(warming)warmLevelMaterials(true);
-    const drawWorld=!warming&&!document.hidden&&(!S.paused||transitioning||frame.sceneId!==worldRoot.uuid||
+    const drawWorld=!warming&&!document.hidden&&!heart?.city?.active()&&(!S.paused||transitioning||frame.sceneId!==worldRoot.uuid||
       frame.bufferWidth!==renderer.domElement.width||frame.bufferHeight!==renderer.domElement.height||
       !frame.lastWorldDraw||spinActive||(creating&&!NOFX)||t-frame.lastWorldDraw>=.10);
     if(drawWorld){
@@ -31159,7 +31187,25 @@ function giftTrack(o,g){
   })();
   setTimeout(function () { var h = $('hint'); if (h) h.classList.add('gone'); }, 20000);
   heart=window.createHeart({
-    assets:{village:buildCoopVillage,forge,dressHero,outfits,costumeSource,replica,monkDetails,slots:SLOTS},
+    townView:{orbitAngles,positionOrbit,wheelDistance,
+      read:()=>({yaw:theta,tilt:phi,distance:radius}),
+      apply:view=>{
+        if(firstPerson||iso)return;
+        theta=view.yaw;phi=view.tilt;radius=view.wheel??view.distance;wheelGoal=null;
+        lookUntil=performance.now()+3000;
+      }},
+    canDescend:()=>!!(LV?.cleared&&portal?.active&&!LV.world&&!LV.arena&&!transitioning),
+    descend:()=>{depthRequested=true;enterPortal()},
+    townArena:{
+      difficulty:()=>ARENA_DIF,name:difName,
+      enter:(dif,waves)=>{
+        ARENA_DIF=dif;arenaSaveDif();GATE_SEEN=true;
+        try{localStorage.setItem('sunset-gate-seen','1')}catch{}
+        arenaEnter(waves)
+      }
+    },
+    assets:{village:buildCoopVillage,forge,dressHero,outfits,costumeSource,replica,monkDetails,slots:SLOTS,
+      dyes:lookLists.dye,dyeNames:swatchNames.dye,redress:()=>buildHero(S.path,S.look,S.tier)},
     leaders:()=>window.seasonLeaders(),mountAutoStore,market:{itemName,sellPrice,toStash,fromStash,sellBag,sharpen,sharpCost,openPanel,sfx,refreshAll,mayMelt,meltConfirm,questGear},
     world:()=>({hero:player,home:LV?.galleryStart||HERO0,ground:H,canStand,free:(x,z)=>!obsBlocked(x,z,.34),altar,scene,camera,root:worldRoot,track,world:P}),
     talk:npc=>talkToVillager(npc),summon:()=>spawnDragon(),atAltar:()=>useAltar(),pause:()=>{clearWalk();player.dest=player.pending=player.target=null},
@@ -31574,7 +31620,7 @@ function giftTrack(o,g){
 // Версия игры и история обновлений.
 /* ===== версия игры и «Что нового» ===== */
 (function () {
-   var VERSION = '4.5.0';
+   var VERSION = '4.5.1';
   $('welcomeVersion').textContent='Сезон 1 · '+VERSION;
   var NEWS_SEEN_KEY = 'sunset-news-seen-'+VERSION;
   function groupLink(text) {
@@ -31591,7 +31637,7 @@ function giftTrack(o,g){
     toast('Нужна передышка? Вне боя нажми «Домой». Из деревни можно вернуться на то же место.', '#ffdc91');
   });
   var LOG = [
-    ["4.5.0 · Деревня Рассвета","Площадь героев",["В центре деревни стоят три золотые статуи. Имена берутся из общего рейтинга глубины за сезон.","Поворачивай камеру перетаскиванием. Колесо и щипок меняют расстояние. Мастера и обучение доступны в деревне без заданий.","В меню «Авто всё» можно получить 15 минут за каждый подтверждённый просмотр. Игра больше не ограничивает число просмотров в сутки."]],
+    ["4.5.1 · Деревня Рассвета","Площадь героев",["Три золотые статуи у деревьев показывают лидеров сезона по глубине. Подойди ближе, чтобы увидеть имена.","В центре деревни стоят синий портал в Глубины и Кровавые врата на арену. В меню ☰ есть обучение и список мастеров.","В меню «Авто всё» можно получить 15 минут за каждый подтверждённый просмотр. Игра больше не ограничивает число просмотров в сутки."]],
     ["4.4.6 · Глубины","Простор для боя и портал домой",["Вместо запутанных коридоров теперь открытые поля. Мосты стали шире, а лагеря можно обходить с разных сторон.","Вне боя нажми «Домой», чтобы попасть на площадь Деревни Рассвета. На твёрдой земле герой сам спешится. Если уйти пока нельзя, появится подсказка.","Кнопка «Назад» на площади вернёт тебя на то же место в глубинах, пока игра открыта."]],
     ["4.4.5 · Графика","Проверка FPS",["В одиночной игре открой «Графика» и нажми «Проверить FPS». На время замера бой остановится. Игра сравнит настройки в одной сцене и вернёт исходную картинку.","Если есть заметный выигрыш, нажми «Применить и запомнить».","В режиме «Авто» появилась лёгкая поверхность земли для браузеров, которые рисуют на процессоре. Исправили отключение деревьев и камней."]],
     ["4.4.4 · Графика","Плавнее в бою",["В Кровавых вратах скопления сундуков теперь меньше нагружают игру. Вблизи видны все детали, содержимое и правила подбора сохранились.","Игра пропускает участки местности за пределами кадра.","В настройках графики выбери «Авто». Если частота кадров падает, игра снизит разрешение и постепенно вернёт чёткость, когда нагрузка спадёт."]],
@@ -31867,7 +31913,7 @@ function giftTrack(o,g){
   var MEMO = [
     [islandSigils.bag + ' Инвентарь (кнопка «Герой»)', ['Нажми на вещь и надень её вручную. Стрелка ▲ у вещи значит «лучше надетой».', 'Вещи продаются вручную из рюкзака.', '«Продать белые» очищает рюкзак одним нажатием: закреплённые, заточенные вещи, книги и расширения рюкзака сохраняются. Другие массовые продажи требуют подтверждения.', 'Ценное убирай в сундук («Всё в сундук»).']],
     ['✨ Навыки', ['Книги падают из лагерей и сундуков. В окне «Герой» → «Навыки» можно изучить все подходящие книги из рюкзака одним нажатием; повторная книга усиливает навык.', 'Открой «Герой» → «Навыки», тапни пустую ячейку внизу, потом навык. В бою жми цифры 1–9.']],
-    [islandSigils.paw + ' Питомцы', ['Найди дикого зверя, подойди и нажми «Приручить». Выбрать спутника можно у конюха в деревне или через меню «Питомцы».', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
+    [islandSigils.paw + ' Питомцы', ['Найди дикого зверя, подойди и нажми «Приручить». В деревне выбери ☰ → «Питомцы и ездовые животные», в походе открой «Питомцы».', 'Кролик и Черепаха лечат (ставь в «Хил»), Слизень таскает добычу (ставь в «Грузчик»).']],
     ['Авто всё', ['Кнопка «А» включает и выключает автобой по твоему маршруту. Чтобы вернуть все стандартные шаги и начать, открой ⚙ → «Авто всё» → «Всё сразу».', 'Начальные 30 минут расходуются во время работы автобоя. В магазине деревни можно получить ещё 15 минут за полный просмотр, если ВК предлагает ролик.']],
     ['⚔ Бой и глубины', ['Чтобы пройти глубину, не нужно зачищать всю карту: призови босса на алтаре, победи его и войди в портал. Лагеря дают лут и опыт.', 'Глубина засчитывается (для звёзд и рейтинга), когда побеждён босс алтаря.', 'Быстрые пути у лагерей открываются после победы над боссами глубин: +5 после 10, +10 после 25, +25 после 50, +50 после 100, +100 после 200. Вернуться можно кнопкой ↩ внизу.', 'Каждая 10-я глубина: ' + islandSigils.crown + ' Король гоблинов. 50, 150, 250…: ⚔ Рыцари (5 разных). 100, 200, 300…: ' + islandSigils.dragon + ' Драконы.', 'Кровавые врата: арена волнами. Сложность 1–100, чем выше, тем лучше награда.']],
     [islandSigils.skull + ' Мучение', ['Открывается перерождениями: каждое перерождение +1 уровень, предела нет.', 'Включается в «Тренировка и перерождение». Карты становятся склепами, карта открывается по мере хода.', 'Враги сильнее, но золото, опыт и лут лучше. Победа над боссом алтаря в Мучении умножает звёзды при перерождении.', 'Только в Мучении падают уникальные вещи Мучения.']],
